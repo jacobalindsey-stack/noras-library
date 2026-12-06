@@ -1,8 +1,8 @@
 // Steady sound on iPhone and iPad, for the games on noralindsey.com that make
-// their own sound with Web Audio. Load it before the game's own scripts:
-//
-//   <script src="/shared/steady-sound.js"></script>
-//
+// their own sound with Web Audio. Load it before the game's own scripts, with a
+// script tag whose src is /shared/steady-sound.js, right after <meta charset>.
+// (No closing script tag may appear in this file: Blackthorn builds it into
+// its own page, where one would end the game's script early.)
 // It changes nothing about how a game sounds. It only:
 //  - lets sound play with the iPhone's silent switch on, the way a video does;
 //  - wakes the sound on every tap, click or key (iOS only starts sound from one);
