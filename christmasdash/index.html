@@ -146,6 +146,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #toast{position:absolute;left:50%;top:calc(70px + var(--st));transform:translateX(-50%);padding:8px 18px;border-radius:999px;background:rgba(14,14,46,.82);
   box-shadow:0 0 0 2px rgba(255,207,74,.7);font-size:clamp(18px,2.4vw,24px);font-weight:600;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none!important}
 #toast.on{opacity:1}
+#hud[data-mode="house"] #toast{top:calc(112px + var(--st))}
 #arrow{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;pointer-events:none!important;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 #reticle{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:3px solid rgba(255,255,255,.75);box-shadow:0 0 12px rgba(255,255,255,.5);pointer-events:none!important;opacity:0;transition:opacity .15s}
 #reticle.on{opacity:1}
@@ -210,6 +211,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 @media (max-height:520px){
   :root{--bs:.72}
   #list{--hs:.82;top:calc(66px + var(--st))}
+  #hud[data-mode="house"] #toast{top:calc(82px + var(--st))}
   #tasks{--hs:.8;width:auto;padding:6px 10px}
   #tasks .town{font-size:17px}
   #tasks ul{display:flex;gap:6px;margin-top:4px}

@@ -91,6 +91,7 @@ export class UI {
     this.mode(null);
   }
   mode(m) {
+    this.hud.dataset.mode = m || '';
     this.fl.hidden = m !== 'flight';
     this.hh.hidden = m !== 'house';
     this.pauseBtn.hidden = !(m === 'flight' || m === 'house');

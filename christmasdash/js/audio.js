@@ -159,6 +159,53 @@ function vox(t, dest, sp) {
 }
 const P = (pos) => (Array.isArray(pos) ? pos : pos ? [pos.x, pos.y, pos.z] : null);
 
+// ------------------------------------------------------------------ Santa's laugh
+// A deep, warm "HO ho hooo": a soft glottal buzz (not a harsh sawtooth) shaped
+// by the mouth's resonances for "oh", each syllable starting with a breathy h,
+// rising a touch and falling like a real belly laugh, the last one longest.
+const glottal = new WeakMap();
+function glottalWave(c) {
+  if (glottal.has(c)) return glottal.get(c);
+  const N = 48, re = new Float32Array(N), im = new Float32Array(N);
+  for (let n = 1; n < N; n++) im[n] = 1 / Math.pow(n, 1.35);
+  const w = c.createPeriodicWave(re, im); glottal.set(c, w); return w;
+}
+export function santaLaugh(c, dest, t, k = 1, nb) {
+  const sylls = [
+    { at: 0.0, dur: 0.25, f0: [[0, 110], [0.05, 122], [0.25, 98]] },
+    { at: 0.31, dur: 0.23, f0: [[0, 106], [0.05, 116], [0.23, 94]] },
+    { at: 0.6, dur: 0.46, f0: [[0, 102], [0.07, 110], [0.46, 79]] },
+  ];
+  if (!nb) { nb = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const out = c.createGain(); out.gain.value = 0.16 * k; out.connect(dest);
+  for (const sy of sylls) {
+    const t0 = t + sy.at, t1 = t0 + sy.dur;
+    // the mouth: soft top end, then the "oh" resonances gliding toward "oo"
+    const tilt = c.createBiquadFilter(); tilt.type = 'lowpass'; tilt.frequency.value = 2800; tilt.Q.value = 0.4;
+    const fm = [[540, 450, 3.2, 22], [940, 800, 4.5, 18], [2450, 2350, 6, 10], [3300, 3200, 7, 5], [170, 170, 0.8, -8]].map(([fa, fb, q, gdb]) => {
+      const f = c.createBiquadFilter(); f.type = 'peaking'; f.Q.value = q; f.gain.value = gdb;
+      f.frequency.setValueAtTime(fa, t0); f.frequency.linearRampToValueAtTime(fb, t1); return f;
+    });
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 75; hp.Q.value = 0.6;
+    tilt.connect(fm[0]); fm[0].connect(fm[1]); fm[1].connect(fm[2]); fm[2].connect(fm[3]); fm[3].connect(fm[4]); fm[4].connect(hp);
+    const sg = c.createGain(); sg.gain.value = 0.0001; hp.connect(sg); sg.connect(out);
+    sg.gain.setValueAtTime(0.0001, t0); sg.gain.linearRampToValueAtTime(1, t0 + 0.045); sg.gain.linearRampToValueAtTime(0.8, t0 + sy.dur * 0.6); sg.gain.linearRampToValueAtTime(0.0001, t1 + 0.05);
+    // the voice
+    const o = c.createOscillator(); o.setPeriodicWave(glottalWave(c));
+    sy.f0.forEach(([tt, hz], i) => i === 0 ? o.frequency.setValueAtTime(hz, t0 + tt) : o.frequency.linearRampToValueAtTime(hz, t0 + tt));
+    const wob = c.createOscillator(); wob.frequency.value = 5.8; const wg = c.createGain(); wg.gain.value = 5; wob.connect(wg); wg.connect(o.detune);
+    const vg = c.createGain(); vg.gain.setValueAtTime(0.0001, t0); vg.gain.linearRampToValueAtTime(0.9, t0 + 0.05); vg.gain.linearRampToValueAtTime(0.75, t1 - 0.05); vg.gain.linearRampToValueAtTime(0.0001, t1);
+    o.connect(vg); vg.connect(tilt);
+    // the breathy h at the start of each syllable, coloured by the same mouth
+    const n = c.createBufferSource(); n.buffer = nb; n.loop = true;
+    const nh = c.createBiquadFilter(); nh.type = 'highpass'; nh.frequency.value = 500;
+    const ng = c.createGain(); ng.gain.setValueAtTime(0.0001, t0 - 0.02); ng.gain.linearRampToValueAtTime(0.5, t0 + 0.01); ng.gain.linearRampToValueAtTime(0.06, t0 + 0.07); ng.gain.linearRampToValueAtTime(0.03, t1 - 0.05); ng.gain.linearRampToValueAtTime(0.0001, t1 + 0.04);
+    n.connect(nh); nh.connect(ng); ng.connect(tilt);
+    o.start(t0); wob.start(t0); n.start(t0 - 0.02, Math.random() * 0.5);
+    o.stop(t1 + 0.1); wob.stop(t1 + 0.1); n.stop(t1 + 0.1);
+  }
+}
+
 // ------------------------------------------------------------------ the sounds
 export const S = {
   // UI
@@ -261,12 +308,8 @@ export const S = {
   rustle(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 2.5 }); for (let i = 0; i < 4; i++) noise(t + i * 0.08, 0.12, 'bandpass', 3000 + Math.random() * 1500, 0.8, 0.12, d); },
   // ---- voices
   ho(pos, k = 1) {
-    if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 4, wet: 0.5 });
-    [0, 0.32, 0.64].forEach((dt, i) => {
-      const f = i === 2 ? 98 : 118;
-      noise(t + dt, 0.07, 'bandpass', 1300, 0.6, 0.12 * k, d, 0.01);
-      vox(t + dt + 0.05, d, { dur: i === 2 ? 0.42 : 0.24, f0: [[0, f * 1.08], [0.22, f]], fm: [[0, 480, 820, 2600], [0.2, 450, 780, 2500]], amp: [[0, 0], [0.03, 0.4 * k], [i === 2 ? 0.34 : 0.18, 0.3 * k], [i === 2 ? 0.42 : 0.24, 0]], breath: 0.12 });
-    });
+    if (!ok()) return; const t = ctx.currentTime + 0.02, d = out(P(pos), { ref: 4, wet: 0.45 });
+    santaLaugh(ctx, d, t, k, noiseBuf);
   },
   shh(pos) { if (!ok()) return; const t = ctx.currentTime; noise(t, 0.6, 'highpass', 2600, 0.8, 0.18, out(P(pos), { ref: 2 }), 0.08, 0.2); },
   sneeze(pos) {
