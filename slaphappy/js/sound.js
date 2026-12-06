@@ -319,6 +319,8 @@ export function stopMusic() {
 }
 function schedule() {
   if (!mus || !ctx) return;
+  // after a hitch or a sleep, carry on from now instead of playing every missed beat at once
+  if (mus.next < now() - 0.3) mus.next = now() + 0.05;
   while (mus.next < now() + 0.16) { playStep(mus, mus.step, mus.next); mus.next += mus.dur; mus.step++; }
 }
 function playStep(m, step, t) {
