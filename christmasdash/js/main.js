@@ -29,6 +29,11 @@ class Game {
     this.mode = 'loading'; this.paused = false; this.t = 0; this.speed = 1;
     this.applySettings();
     this.input.onKey = (c) => this.key(c);
+    // save whenever the page is put away (switching apps, closing the tab, the iPad sleeping)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.persist(); });
+    addEventListener('pagehide', () => this.persist());
+    // and every half minute while flying, so candy magic and Elfy finds are kept
+    setInterval(() => { if (this.mode === 'flight' && !this.paused) this.persist(); }, 30000);
     this.input.onRelease = () => { Object.values(this.ui.hold).forEach(h => h.release && h.release()); };
     window.CD = this;
   }
@@ -131,7 +136,8 @@ class Game {
   }
   refreshHud() { if (this.mode === 'flight') this.flight.refreshHud(); if (this.mode === 'house') this.house.refreshHud(); }
   eraseAll() { SV.wipe(); location.reload(); }
-  persist() { SV.store(this.save); }
+  persist() { return SV.store(this.save); }
+  saveNow() { const ok = this.persist(); this.ui.toast(ok ? 'Game saved!' : 'Couldn\'t save on this device', 2); return ok; }
   fadeTo(on, style, cb) {
     const f = $('#fade'); f.className = 'on' + (style ? ' ' + style : '');
     setTimeout(() => { cb && cb(); requestAnimationFrame(() => requestAnimationFrame(() => { f.className = style ? style : ''; })); }, 420);

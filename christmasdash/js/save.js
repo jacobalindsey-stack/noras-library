@@ -20,5 +20,5 @@ export function load() {
     return s;
   } catch (e) { return fresh(); }
 }
-export function store(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+export function store(s) { try { s.savedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
 export function wipe() { try { localStorage.removeItem(KEY); } catch (e) {} }

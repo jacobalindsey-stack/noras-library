@@ -221,6 +221,7 @@ export class UI {
         <div class="setrow"><div><span class="lbl">Move buttons</span><span class="note">Drag any button to where your thumbs like it. Saved separately for sideways and upright.</span></div><div class="seg"><button data-a="edit">Move</button><button data-a="reset">Reset</button></div></div>
         <div class="setrow"><div><span class="lbl">Sound</span></div>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Music</span></div>${seg('music', [[true, 'On'], [false, 'Off']])}</div>
+        <div class="setrow"><div><span class="lbl">Save game</span><span class="note">Your deliveries, stars, elves and candy magic. The game also saves by itself after every house and side quest. A house counts once Santa is back up the chimney.</span><span class="note" data-k="saved">${savedLine(this.G.save.savedAt)}</span></div><div class="seg"><button data-a="save">Save now</button></div></div>
         <div class="setrow"><div><span class="lbl">Start over</span><span class="note">Erase every delivery and star on this device.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
       </div>`,
       buttons: [{ label: 'Done', cls: 'green', fn: onClose }],
@@ -233,6 +234,11 @@ export class UI {
     c.querySelector('.dial').addEventListener('input', e => { st.sens = parseFloat(e.target.value); this.G.applySettings(); });
     c.querySelector('[data-a="edit"]').addEventListener('click', e => { e.stopPropagation(); w.remove(); this.editLayout(onClose); });
     c.querySelector('[data-a="reset"]').addEventListener('click', e => { e.stopPropagation(); S.click(); st.layout = {}; this.G.applySettings(); this.applyLayout(true); this.toast('Buttons back where they started'); });
+    c.querySelector('[data-a="save"]').addEventListener('click', e => {
+      e.stopPropagation(); S.click(); const ok = this.G.saveNow();
+      const ln = c.querySelector('[data-k="saved"]'); ln.textContent = ok ? savedLine(this.G.save.savedAt) : 'This device wouldn\'t let the game save.';
+      const b = e.currentTarget; b.textContent = ok ? 'Saved ✓' : 'Try again'; setTimeout(() => { b.textContent = 'Save now'; }, 1600);
+    });
     c.querySelector('[data-a="erase"]').addEventListener('click', e => {
       e.stopPropagation(); S.click(); w.remove();
       this.card({ title: 'Start over?', html: '<p>This erases every delivery, star and elf on this device.</p>', buttons: [{ label: 'Keep it', cls: 'green', fn: onClose }, { label: 'Erase', fn: () => this.G.eraseAll() }] });
@@ -273,6 +279,11 @@ export class UI {
       G.applySettings(); this.mode(prevMode); G.refreshHud && G.refreshHud(); onDone && onDone();
     });
   }
+}
+function savedLine(at) {
+  if (!at) return 'Not saved yet.';
+  const d = new Date(at), today = new Date().toDateString() === d.toDateString();
+  return 'Last saved ' + (today ? 'today' : d.toLocaleDateString([], { month: 'short', day: 'numeric' })) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.';
 }
 // a little picture of an elf for cards and bubbles (drawn in 2D)
 export function drawElfFace(c, o = {}) {
