@@ -370,17 +370,19 @@ export class Wind extends Loop {
   rebuild() {
     if (!ctx) return; this.kill && this.kill();
     const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 400; bp.Q.value = 0.6;
-    const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2400; hp.Q.value = 6;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 400; bp.Q.value = 0.5;
+    const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2400; hp.Q.value = 3;
     const g = ctx.createGain(); g.gain.value = 0; const g2 = ctx.createGain(); g2.gain.value = 0;
     s.connect(bp); bp.connect(g); g.connect(amb); s.connect(hp); hp.connect(g2); g2.connect(amb);
     s.start(); this.n = { s, bp, hp, g, g2 };
     this.kill = () => { try { s.stop(); } catch (e) {} };
   }
   set(speed, turn = 0) {
-    if (!ctx || !this.n) return; const t = ctx.currentTime, k = Math.min(1, speed / 45);
-    this.n.g.gain.setTargetAtTime(0.06 + k * 0.3, t, 0.15); this.n.bp.frequency.setTargetAtTime(250 + k * 900, t, 0.2);
-    this.n.g2.gain.setTargetAtTime(Math.min(0.12, Math.abs(turn) * 0.1 + k * 0.03), t, 0.2); this.n.hp.frequency.setTargetAtTime(1800 + k * 1600 + Math.abs(turn) * 600, t, 0.2);
+    // quiet at cruising speed, rising with boosts and dashes, in slow soft gusts
+    if (!ctx || !this.n) return; const t = ctx.currentTime, k = Math.min(1, speed / 50);
+    const gust = 0.7 + 0.3 * Math.sin(t * 0.61) * Math.sin(t * 0.23 + 1);
+    this.n.g.gain.setTargetAtTime((0.012 + k * k * 0.13) * gust, t, 0.35); this.n.bp.frequency.setTargetAtTime(220 + k * 650, t, 0.3);
+    this.n.g2.gain.setTargetAtTime(Math.min(0.045, Math.abs(turn) * 0.04 + k * k * 0.012) * gust, t, 0.3); this.n.hp.frequency.setTargetAtTime(1600 + k * 1200 + Math.abs(turn) * 500, t, 0.3);
   }
   mute(on) { if (!ctx || !this.n) return; this.n.g.gain.setTargetAtTime(0, ctx.currentTime, 0.2); this.n.g2.gain.setTargetAtTime(0, ctx.currentTime, 0.2); }
 }
