@@ -166,6 +166,28 @@ Jacob: multiplayer as Mrs. Claus.
   button explains Add to Home Screen (the page already says it can run as a
   home-screen app). Opened from the home screen, the button doesn't show.
 
+## Phones upright or sideways, and walking with the stick (Dec 6 2026, late)
+
+- **No turn-sideways card.** An iPhone plays held either way. Upright, the
+  top row is EASY, the clock and pause; the list sits under EASY on the left,
+  the meters and the little map under pause on the right, and messages go
+  under them. The flight camera opens its view on a tall screen (the square
+  root of how tall it is, capped at 112 degrees), so the sky ahead isn't a
+  letterbox. The house camera shows up to 6.4 m of the room and follows Santa
+  across it. House buttons: GIFTS bottom right, ELF RUSH above it, the four
+  elves in a square between it and TIPTOE. Toy Wrap: bigger toys, the belt
+  lower, nearer the paper buttons.
+- **Small sideways phones** (Safari's bars and the notch leave about
+  750 x 340): the title, cards, menus and settings are smaller, the round
+  buttons shrink with the screen's height (`--bs` from 0.6 up), and messages
+  go in the gap between the list and the little map.
+- **Walking in houses is the flying stick.** Put a thumb down anywhere and
+  slide: up to half the ring is a tiptoe, up to nine tenths a walk, the rim a
+  run (the ring is 12% of the short side, 50-100 px). The middle follows the
+  thumb past the rim. Up the screen is away from the camera. The Tiptoe button
+  still keeps Santa at a tiptoe. Quick taps still pick something to walk over
+  to and use, or a spot on the floor.
+
 ## Files
 
 `js/main.js` modes and saving · `js/flight.js` sleigh, landing, takeoff, Elfy

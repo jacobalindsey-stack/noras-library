@@ -101,6 +101,7 @@ export class House {
   exit() {
     if (!this.active) return;
     this.active = false;
+    this.hideStick();
     stopLoops(l => l instanceof Spot);
     setTension(0);
     this.G.ui.hideCue.hidden = true;
@@ -519,8 +520,9 @@ export class House {
     this.world.step(1 / 60, dt, 4);
     for (const d of this.dyn) { if (d.gone) continue; d.mesh.position.copy(d.body.position); d.mesh.quaternion.copy(d.body.quaternion); }
     // ---- sequences (caught, magic, elf rush, leaving) take over
-    if (this.seq) { this.seq(dt); }
+    if (this.seq) { this.hideStick(); this.seq(dt); }
     else if (!this.ended) { this.moveSanta(dt); this.updateAct(); }
+    else this.hideStick();
     animSanta(s.obj, dt, s.anim || 'idle', s.speed || 0);
     // the kinematic Santa pushes things
     const sb = s.body; const np = new CANNON.Vec3(s.pos.x, 0, s.pos.z);
@@ -541,6 +543,7 @@ export class House {
     this.hud(dt);
   }
 
+  hideStick() { if (this.stickOn) { this.stickOn = false; this.G.ui.stick(0, 0, 0, 0, 0); } }
   // ---- Santa's movement
   moveSanta(dt) {
     const G = this.G, s = this.santa, inp = G.input;
@@ -550,20 +553,27 @@ export class House {
     let dir = null, pace = 'walk';
     // taps pick something to walk to (and use)
     for (const tp of inp.takeTaps()) this.tap(tp.x, tp.y);
+    // a thumb stick from wherever the thumb lands (like steering the sleigh):
+    // slide a little to tiptoe, further to walk, all the way to run. The middle
+    // follows the thumb past the rim, so a slide back always turns Santa round.
     const held = inp.held;
-    if (held && performance.now() - held.t0 > 140) {
-      const P = this.floorAt(held.x, held.y);
-      if (P) {
+    this.ringOn = false;
+    if (held && (held.moved > 12 || performance.now() - held.t0 > 140)) {
+      const k = clamp(0.12 * Math.min(innerWidth, innerHeight), 50, 100);
+      if (held.hx === undefined) { held.hx = held.sx; held.hy = held.sy; }
+      let dx = held.x - held.hx, dy = held.y - held.hy; const d = Math.hypot(dx, dy);
+      if (d > k) { const f = (d - k) / d; held.hx += dx * f; held.hy += dy * f; dx = held.x - held.hx; dy = held.y - held.hy; }
+      const mx = dx / k, my = dy / k, mag = Math.min(1, Math.hypot(mx, my));
+      G.ui.stick(held.hx, held.hy, held.x, held.y, k); this.stickOn = true;
+      if (mag > 0.14) {
         s.path = null; s.act = null;
-        const d = Math.hypot(P.x - s.pos.x, P.z - s.pos.z);
-        this.ringOn = true; this.ringAt = P;
-        if (d > 0.25) {
-          pace = tipT ? 'tip' : d < 1.5 ? 'tip' : d < 3.2 ? 'walk' : 'run';
-          if (this.lineFree([s.pos.x, s.pos.z], [P.x, P.z])) dir = _v.set(P.x - s.pos.x, 0, P.z - s.pos.z).normalize().clone();
-          else { if (!s.hpath || this.t - s.hpathT > 0.3) { s.hpath = this.path(s.pos, P); s.hpathT = this.t; } if (s.hpath && s.hpath.length) { let n = s.hpath[0]; if (Math.hypot(n.x - s.pos.x, n.z - s.pos.z) < 0.25) { s.hpath.shift(); n = s.hpath[0]; } if (n) dir = _v.set(n.x - s.pos.x, 0, n.z - s.pos.z).normalize().clone(); } }
-        }
+        // up the screen is away from the camera, across the floor
+        const cf = _v.set(0, 0, -1).applyQuaternion(this.camera.quaternion); cf.y = 0; cf.normalize();
+        dir = new THREE.Vector3(-cf.z * mx - cf.x * my, 0, cf.x * mx - cf.z * my).normalize();
+        pace = tipT || mag < 0.5 ? 'tip' : mag < 0.88 ? 'walk' : 'run';
+        this.ringOn = true;
       }
-    } else { this.ringOn = false; s.hpath = null; }
+    } else this.hideStick();
     const ax = inp.axis();
     if (!dir && (ax.x || ax.y)) { s.path = null; s.act = null; dir = new THREE.Vector3(ax.x, 0, -ax.y).normalize(); pace = tipT || (ax.analog && ax.mag < 0.62) ? 'tip' : inp.key('KeyQ') || inp.padHeld(2) ? 'run' : 'walk'; }
     if (!dir && s.path && s.path.length) {
@@ -1067,14 +1077,19 @@ export class House {
     const W = innerWidth, H = innerHeight, cam = this.camera;
     const bs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bs')) || 1;
     const port = H > W;
-    const left = port ? 12 : 120 * bs + 10, right = port ? 12 : 250 * bs + 10, top = port ? 120 : 96, bottom = port ? 230 * bs : 12;
+    const left = port ? 12 : 120 * bs + 10, right = port ? 12 : 250 * bs + 10, top = port ? 165 : 96, bottom = port ? 40 + 220 * bs : 12;
     const fw = Math.max(200, W - left - right), fh = Math.max(160, H - top - bottom);
     const R = this.roomAt(this.santa.pos.x);
-    const cx = clamp(lerp(R.X0 + R.w / 2, this.santa.pos.x, 0.35), 3, this.W - 3);
+    // on an upright phone the whole room would be tiny: show most of it and follow Santa across
+    const needW = port ? Math.min(R.w + 1.2, 6.4) : R.w + 1.2;
+    const half = needW / 2 - 0.6, mid = R.X0 + R.w / 2;
+    let cx = lerp(mid, this.santa.pos.x, port ? 0.9 : 0.35);
+    if (port && R.w / 2 > half) cx = clamp(cx, R.X0 + half, R.X0 + R.w - half);
+    cx = clamp(cx, 3, this.W - 3);
     const pitch = 0.92;
     cam.aspect = W / H; cam.fov = 30;
     const vfov = cam.fov * Math.PI / 180, hfovTan = Math.tan(vfov / 2) * cam.aspect;
-    const needW = R.w + 1.2, needD = D * Math.sin(pitch) + WH * Math.cos(pitch) + 0.6;
+    const needD = D * Math.sin(pitch) + WH * Math.cos(pitch) + 0.6;
     const distW = needW / 2 / (hfovTan * fw / W), distH = needD / 2 / (Math.tan(vfov / 2) * fh / H);
     const dist = Math.max(distW, distH);
     const tgt = new THREE.Vector3(cx, 0.9, D * 0.52);

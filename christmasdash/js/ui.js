@@ -73,8 +73,8 @@ export class UI {
     this.meters.id = 'meters'; f.appendChild(this.meters);
     this.magicBar = $('#magicM i', this.meters); this.boostBar = $('#boostM i', this.meters); this.magicM = $('#magicM', this.meters);
     this.arrowEl = el('div', '', '<svg viewBox="0 0 24 24"><path d="M12 2 22 20 12 15 2 20z" fill="#ffd34a" stroke="#5a2a00" stroke-width="1.5"/></svg>'); this.arrowEl.id = 'arrow'; f.appendChild(this.arrowEl);
-    this.reticleEl = el('div'); this.reticleEl.id = 'reticle'; f.appendChild(this.reticleEl);
-    this.knobEl = el('div'); this.knobEl.id = 'knob'; f.appendChild(this.knobEl);
+    this.reticleEl = el('div'); this.reticleEl.id = 'reticle'; h.appendChild(this.reticleEl);
+    this.knobEl = el('div'); this.knobEl.id = 'knob'; h.appendChild(this.knobEl);
     this.mini = el('canvas', 'panel', ''); this.mini.id = 'mini'; this.mini.setAttribute('aria-label', 'Map'); f.appendChild(this.mini);
     this.mini.addEventListener('click', e => { e.stopPropagation(); this.G.maps.openTown(); });
     this.qchip = el('div', 'chip', ''); this.qchip.id = 'qchip'; this.qchip.style.cssText = 'left:50%;top:calc(12px + var(--st));transform:translateX(-50%)'; this.qchip.hidden = true; f.appendChild(this.qchip);
@@ -118,17 +118,17 @@ export class UI {
   }
   applySize() {
     const k = { S: 0.82, M: 1, L: 1.18 }[this.G.save.settings.size] || 1;
-    const small = innerHeight < 520 ? 0.72 : innerWidth < 700 ? 0.82 : 1;
+    // phones and small windows: the buttons shrink with the screen (by its height
+    // when sideways, by its width when upright), so every one stays on it
+    const W = innerWidth, H = innerHeight;
+    const small = Math.min(W, H) >= 700 ? 1 : H <= W ? Math.min(1, Math.max(0.6, H / 540)) : Math.min(1, Math.max(0.7, W / 475));
     document.documentElement.style.setProperty('--bs', (k * small).toFixed(3));
   }
   checkRotate() {
-    // phones play sideways (like Georgia Buns): show a reminder when upright
-    const phone = isTouch() && Math.min(screen.width, screen.height) < 600;
-    const upright = innerHeight > innerWidth;
-    let r = $('#rotate');
-    if (phone && upright) {
-      if (!r) { r = el('div', 'screen', '<div class="ph"></div><div style="font-size:24px;font-weight:700">Turn your phone sideways</div>'); r.id = 'rotate'; document.body.appendChild(r); }
-    } else if (r) r.remove();
+    // phones play upright or sideways now: clear the old turn-sideways card
+    const r = $('#rotate'); if (r) r.remove();
+    document.body.classList.toggle('phone', isTouch() && Math.min(screen.width, screen.height) < 600);
+    document.body.classList.toggle('upright', innerHeight > innerWidth);
   }
   // ---------------------------------------------------------------- flight
   setMini(on) { this.mini.hidden = !on; }
@@ -429,7 +429,7 @@ export class UI {
         <div class="setrow"><div><span class="lbl">Sound</span></div>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Music</span></div>${seg('music', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Save game</span><span class="note">This sleigh's deliveries, stars, reindeer, snow globes and candy canes. The game also saves by itself after every house, every find and every half minute. A house counts once Santa is back up the chimney.</span><span class="note" data-k="saved">${savedLine(this.G.save.savedAt)}</span></div><div class="seg"><button data-a="save">Save now</button></div></div>
-        <div class="setrow"><div><span class="lbl">Controls</span><span class="note">${isTouch() ? 'Put a thumb down anywhere on the sky and slide it to steer: the spot where it lands is the middle. In houses, tap where Santa should go.' : 'Fly: arrows or W A S D, Space boost, Z slow, F or Enter drop a present, X roll, C dash, M map, Q easy, Esc pause. Houses: arrows to walk, Shift tiptoe, Space use, 1-4 elves, R rush. Toy Wrap: 1-4 or A S D F.'} Game controller: left stick steers, hold A (or the right trigger) to boost and tap A to drop a present, B slow, X roll, Y dash, Back map, Start pause. In houses: push the stick gently to tiptoe, A use, B tiptoe, Y elf rush, bumpers and triggers for the elves. Toy Wrap: A green, B red, X blue, Y gold.</span></div></div>
+        <div class="setrow"><div><span class="lbl">Controls</span><span class="note">${isTouch() ? 'Put a thumb down anywhere on the sky and slide it to steer: the spot where it lands is the middle. In houses, put a thumb down and slide it to walk: a little to tiptoe, all the way to run. Tap something to walk over and use it.' : 'Fly: arrows or W A S D, Space boost, Z slow, F or Enter drop a present, X roll, C dash, M map, Q easy, Esc pause. Houses: arrows to walk, Shift tiptoe, Space use, 1-4 elves, R rush. Toy Wrap: 1-4 or A S D F.'} Game controller: left stick steers, hold A (or the right trigger) to boost and tap A to drop a present, B slow, X roll, Y dash, Back map, Start pause. In houses: push the stick gently to tiptoe, A use, B tiptoe, Y elf rush, bumpers and triggers for the elves. Toy Wrap: A green, B red, X blue, Y gold.</span></div></div>
         <div class="setrow"><div><span class="lbl">Erase this sleigh</span><span class="note">Starts this sleigh over. The other two sleighs are kept.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
       </div>`,
       buttons: [{ label: 'Done', cls: 'green', fn: onClose }],

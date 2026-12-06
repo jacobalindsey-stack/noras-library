@@ -68,9 +68,10 @@ export class WrapRun {
     this.cv.width = Math.round(this.W * r); this.cv.height = Math.round(this.H * r); this.cv.style.width = this.W + 'px'; this.cv.style.height = this.H + 'px';
     this.x.setTransform(r, 0, 0, r, 0, 0);
     const W = this.W, H = this.H;
-    this.bs = Math.min(W / 5.6, H * 0.19, 132);            // paper buttons
-    this.ts = Math.min(H * 0.17, W * 0.13, 150);            // toy size
-    this.by = Math.min(H * 0.6, H - this.bs * 1.35 - this.ts * 0.2); // top of the belt
+    const port = H > W;                                     // an upright phone: bigger toys, the belt nearer the buttons
+    this.bs = Math.min(W / (port ? 5.1 : 5.6), H * 0.19, 132); // paper buttons
+    this.ts = Math.min(H * 0.17, W * (port ? 0.17 : 0.13), 150); // toy size
+    this.by = Math.min(H * (port ? 0.66 : 0.6), H - this.bs * 1.35 - this.ts * 0.2); // top of the belt
     this.zx = W / 2; this.zw = this.ts * 1.7;               // the Wrap-o-Matic
     this.btns = PAPERS.map((p, i) => ({ i, x: W / 2 + (i - 1.5) * this.bs * 1.18, y: H - this.bs * 0.62, r: this.bs * 0.46 }));
   }

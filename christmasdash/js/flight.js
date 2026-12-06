@@ -29,6 +29,15 @@ export class Flight {
     this.G = G;
     const sc = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.12, 4000);
+    // on an upright phone the picture is tall and thin: open the view up so the
+    // sky ahead isn't seen through a letterbox (projections, taps and markers
+    // all go through updateProjectionMatrix, so they stay lined up)
+    const up = this.camera.updateProjectionMatrix.bind(this.camera);
+    this.camera.updateProjectionMatrix = function () {
+      if (this.aspect >= 1) return up();
+      const f = this.fov, t = Math.tan(f * Math.PI / 360) / Math.sqrt(this.aspect);
+      this.fov = Math.min(112, Math.atan(t) * 360 / Math.PI); up(); this.fov = f;
+    };
     this.rig = new THREE.Group(); sc.add(this.rig);
     this.camHolder = new THREE.Group(); this.rig.add(this.camHolder); this.camHolder.add(this.camera);
     // dashboard and lantern in first person
