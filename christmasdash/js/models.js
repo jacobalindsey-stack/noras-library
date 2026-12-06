@@ -76,14 +76,19 @@ export function makeSanta() {
 // pose: 'idle' | 'walk' | 'tip' | 'run' | 'eat' | 'drink' | 'place' | 'hide' | 'caught' | 'wave' | 'sit' | 'stuck'
 export function animSanta(s, dt, pose, speed = 0) {
   const u = s.userData; u.t += dt;
-  const rate = pose === 'tip' ? 5 : pose === 'run' ? 11 : 7.5;
+  const rate = pose === 'tip' ? 5.5 : pose === 'run' ? 11 : 7.5;
   if (pose === 'walk' || pose === 'tip' || pose === 'run') u.phase += dt * rate * Math.min(1.2, 0.4 + speed / 2.2);
   const ph = u.phase, sw = Math.sin(ph), cw = Math.cos(ph);
   const L = (a, b, k) => a + (b - a) * Math.min(1, k * dt * 10);
-  let legA = 0, armA = 0, lean = 0, bob = 0, armUp = 0, crouch = 0, headY = 0, armOut = 0.18, knee = 0;
-  if (pose === 'walk') { legA = sw * 0.55; armA = -sw * 0.5; bob = Math.abs(cw) * 0.04; lean = 0.05; }
-  else if (pose === 'run') { legA = sw * 0.9; armA = -sw * 0.9; bob = Math.abs(cw) * 0.09; lean = 0.22; }
-  else if (pose === 'tip') { legA = sw * 0.75; armA = 0; armUp = 1.15; bob = Math.max(0, sw) * 0.09 + 0.05; lean = -0.08; knee = Math.max(0, sw) * 0.4; armOut = 0.6; }
+  // a jolly, round man's walk: arms hang just clear of the belly and swing a
+  // little forward of it, the shoulders turn with the arms, the weight rocks
+  // from foot to foot and the head keeps looking where he's going.
+  // Tiptoeing is a hunched creep, mittens tucked in front of the belly,
+  // the head turning to check nobody's up.
+  let legA = 0, armA = 0, lean = 0, bob = 0, armUp = 0, crouch = 0, headY = 0, armOut = 0.2, knee = 0, twist = 0, roll = 0;
+  if (pose === 'walk') { legA = sw * 0.55; armA = -sw * 0.42; armUp = 0.1; bob = Math.abs(cw) * 0.045; lean = 0.06; twist = sw * 0.1; roll = cw * 0.035; }
+  else if (pose === 'run') { legA = sw * 0.9; armA = -sw * 0.8; armUp = 0.3; bob = Math.abs(cw) * 0.09; lean = 0.22; twist = sw * 0.16; roll = cw * 0.05; armOut = 0.26; }
+  else if (pose === 'tip') { legA = sw * 0.6; armA = -sw * 0.1; armUp = 0.5; bob = Math.max(0, sw) * 0.06 + 0.02; lean = 0.16; knee = Math.max(0, sw) * 0.4; crouch = 0.12; twist = sw * 0.05; roll = cw * 0.03; armOut = 0.22; headY = Math.sin(u.t * 1.7) * 0.35; }
   else if (pose === 'eat' || pose === 'drink') { armUp = 0; bob = Math.sin(u.t * 9) * 0.01; }
   else if (pose === 'place') { crouch = 0.35; lean = 0.5; }
   else if (pose === 'hide') { crouch = 0.42; lean = 0.25; armUp = 0.6; }
@@ -91,7 +96,7 @@ export function animSanta(s, dt, pose, speed = 0) {
   else if (pose === 'wave') { armUp = 0; }
   else if (pose === 'stuck') { legA = Math.sin(u.t * 18) * 0.35; armUp = 2.4 + Math.sin(u.t * 16) * 0.3; crouch = 0.3; }
   else if (pose === 'sit' || pose === 'drive') { knee = 0; armUp = pose === 'drive' ? 0.9 + Math.sin(u.t * 3) * 0.05 : 0.3; bob = Math.sin(u.t * 2.2) * 0.01; }
-  else { bob = Math.sin(u.t * 2.2) * 0.012; }
+  else { bob = Math.sin(u.t * 2.2) * 0.012; armUp = 0.06; }
   const sitting = pose === 'sit' || pose === 'drive' || (u.seated && pose !== 'run' && pose !== 'walk' && pose !== 'tip');
   u.legL.rotation.x = L(u.legL.rotation.x, sitting ? -1.45 : legA - knee * 0.3, 1.5); u.legR.rotation.x = L(u.legR.rotation.x, sitting ? -1.45 : -legA - knee * 0.3, 1.5);
   u.armL.rotation.x = L(u.armL.rotation.x, armA - armUp, 1.2); u.armR.rotation.x = L(u.armR.rotation.x, -armA - armUp, 1.2);
@@ -100,9 +105,11 @@ export function animSanta(s, dt, pose, speed = 0) {
   if (pose === 'wave') { u.armR.rotation.x = L(u.armR.rotation.x, -2.8, 1.5); u.armR.rotation.z = L(u.armR.rotation.z, 0.4 + Math.sin(u.t * 12) * 0.35, 2); }
   if (pose === 'place') { u.armL.rotation.x = L(u.armL.rotation.x, -1.2, 1.2); u.armR.rotation.x = L(u.armR.rotation.x, -1.2, 1.2); }
   u.torso.rotation.x = L(u.torso.rotation.x, lean, 1);
+  u.torso.rotation.y = L(u.torso.rotation.y, twist, 1.2);
+  u.body.rotation.z = L(u.body.rotation.z, roll, 1);
   u.body.position.y = L(u.body.position.y, bob - crouch * 0.4, 1.5);
   u.legL.position.y = u.legR.position.y = u.hipY || 0.74;
-  u.head.rotation.y = L(u.head.rotation.y, pose === 'tip' ? Math.sin(u.t * 1.7) * 0.5 : headY, 0.5);
+  u.head.rotation.y = L(u.head.rotation.y, headY - twist * 0.8, 0.5);
 }
 
 // ------------------------------------------------------------------ reindeer

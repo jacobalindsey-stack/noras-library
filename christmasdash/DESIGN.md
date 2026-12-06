@@ -187,6 +187,14 @@ Jacob: multiplayer as Mrs. Claus.
   thumb past the rim. Up the screen is away from the camera. The Tiptoe button
   still keeps Santa at a tiptoe. Quick taps still pick something to walk over
   to and use, or a spot on the floor.
+- **A more natural walk** (`animSanta()` in models.js). Walking: arms hang
+  just clear of the belly and swing a little forward of it, the shoulders turn
+  with the arms, the body rocks from foot to foot and the head keeps facing
+  where he's going. Tiptoe: a hunched creep with the mittens tucked in front of
+  the belly and the head turning to look around (it used to be both arms held
+  straight out, which read as sleepwalking). The arms are one piece with no
+  elbow, so poses that need a bent arm (a finger to the lips) look like an arm
+  sticking out: avoid them.
 
 ## Files
 
