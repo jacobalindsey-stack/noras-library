@@ -34,6 +34,19 @@ export const ICON = {
 const STAR_URL = "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#ffd34a" stroke="#8a4a00" stroke-width="1.2" d="m12 2 3 7 7 .6-5.4 4.7 1.7 7.2L12 17.8 5.7 21.5l1.7-7.2L2 9.6 9 9z"/></svg>') + "')";
 const ELF_ICONS = ['squeak', 'hush', 'fix', 'snooze'];
 
+// full screen: iPad Safari and computers can; iPhone Safari can't, so there the
+// button explains Add to Home Screen (that opens the game with no browser bars)
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const fsCan = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const standalone = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+const FS_ICON = on => `<svg class="fsi" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${on ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'}</svg>`;
+const fsLabel = () => `${FS_ICON(fsOn())} ${fsOn() ? 'Leave full screen' : 'Full screen'}`;
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+  document.querySelectorAll('.fsb').forEach(b => { b.innerHTML = fsLabel(); });
+  document.querySelectorAll('.fscorner').forEach(b => { b.innerHTML = FS_ICON(fsOn()); b.setAttribute('aria-label', fsOn() ? 'Leave full screen' : 'Full screen'); });
+}));
+
 export class UI {
   constructor(G) {
     this.G = G;
@@ -61,6 +74,7 @@ export class UI {
     this.magicBar = $('#magicM i', this.meters); this.boostBar = $('#boostM i', this.meters); this.magicM = $('#magicM', this.meters);
     this.arrowEl = el('div', '', '<svg viewBox="0 0 24 24"><path d="M12 2 22 20 12 15 2 20z" fill="#ffd34a" stroke="#5a2a00" stroke-width="1.5"/></svg>'); this.arrowEl.id = 'arrow'; f.appendChild(this.arrowEl);
     this.reticleEl = el('div'); this.reticleEl.id = 'reticle'; f.appendChild(this.reticleEl);
+    this.knobEl = el('div'); this.knobEl.id = 'knob'; f.appendChild(this.knobEl);
     this.mini = el('canvas', 'panel', ''); this.mini.id = 'mini'; this.mini.setAttribute('aria-label', 'Map'); f.appendChild(this.mini);
     this.mini.addEventListener('click', e => { e.stopPropagation(); this.G.maps.openTown(); });
     this.qchip = el('div', 'chip', ''); this.qchip.id = 'qchip'; this.qchip.style.cssText = 'left:50%;top:calc(12px + var(--st));transform:translateX(-50%)'; this.qchip.hidden = true; f.appendChild(this.qchip);
@@ -144,7 +158,17 @@ export class UI {
     a.style.left = x + 'px'; a.style.top = y + 'px'; a.style.transform = `rotate(${ang}rad)`;
   }
   questChip(text) { if (!text) { this.qchip.hidden = true; return; } this.qchip.hidden = false; if (this.qchip._t !== text) { this.qchip._t = text; this.qchip.textContent = text; } }
-  reticle(x, y, on) { const r = this.reticleEl; r.classList.toggle('on', !!on); if (on) { r.style.left = x + 'px'; r.style.top = y + 'px'; } }
+  reticle(x, y, on) { const r = this.reticleEl; r.classList.toggle('on', !!on); this.knobEl.classList.remove('on'); if (on) { r.style.width = r.style.height = r.style.marginLeft = r.style.marginTop = ''; r.style.left = x + 'px'; r.style.top = y + 'px'; } }
+  // the steering stick: a ring where the thumb landed, a dot under the thumb
+  stick(ox, oy, x, y, k) {
+    const r = this.reticleEl, n = this.knobEl, on = k > 0;
+    r.classList.toggle('on', on); n.classList.toggle('on', on);
+    if (!on) return;
+    const d = Math.round(k * 2);
+    r.style.width = r.style.height = d + 'px'; r.style.marginLeft = r.style.marginTop = -d / 2 + 'px';
+    r.style.left = ox + 'px'; r.style.top = oy + 'px';
+    n.style.left = x + 'px'; n.style.top = y + 'px';
+  }
   toast(text, sec = 2.2) {
     const t = this.toastEl; t.textContent = text; t.classList.add('on');
     clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), sec * 1000);
@@ -198,15 +222,38 @@ export class UI {
   clearScreens() { this.scr.innerHTML = ''; }
   screen(html, id, cls = 'screen') { const s = el('div', cls, html); if (id) s.id = id; this.scr.appendChild(s); return s; }
   loading(p) { const i = $('#loading .loadbar i'); if (i) i.style.width = Math.round(p * 100) + '%'; }
+  // ---------------------------------------------------------------- full screen
+  fsWanted() { return !standalone() && (fsCan() || IPHONE); }
+  toggleFull() {
+    const d = document, root = d.documentElement, fail = () => this.fsHelp();
+    try {
+      if (fsOn()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+      if (!fsCan()) { fail(); return; }
+      if (root.requestFullscreen) { const r = root.requestFullscreen({ navigationUI: 'hide' }); if (r && r.catch) r.catch(fail); }
+      else { root.webkitRequestFullscreen(); setTimeout(() => { if (!fsOn()) fail(); }, 600); }
+    } catch (e) { fail(); }
+  }
+  fsHelp() {
+    this.card({
+      title: 'Full screen',
+      html: IPHONE
+        ? '<p>iPhone Safari can\'t make a web page fill the screen. To play with no browser bars: tap the Share button, then <b>Add to Home Screen</b>, and start Christmas Dash from its new icon.</p><p class="small">The icon keeps its own sleighs and Hall of Fame, separate from Safari\'s.</p>'
+        : '<p>This browser won\'t let the game go full screen. Try opening it in a tab of its own.</p>',
+      buttons: [{ label: 'OK', cls: 'green' }],
+    });
+  }
+  // a button for the Paused menus
+  fsBtn() { return { label: fsLabel(), cls: 'ghost fsb', keep: true, fn: () => this.toggleFull() }; }
   title(o) {
     this.clearScreens();
-    const s = this.screen(`<h1 class="title-type">${NAMES.game}</h1><div class="go">
+    const s = this.screen(`${this.fsWanted() ? `<button class="fscorner" aria-label="${fsOn() ? 'Leave full screen' : 'Full screen'}">${FS_ICON(fsOn())}</button>` : ''}<h1 class="title-type">${NAMES.game}</h1><div class="go">
       <button class="btn gold play quick">⚡ QUICK DASH</button>
       <div class="qtown"><button class="arw" data-a="prevTown" aria-label="Other town">◀</button><span><b>${o.town}</b><small>${o.best}</small></span><button class="arw" data-a="nextTown" aria-label="Other town">▶</button></div>
       <div class="row main"><button class="btn green tb" data-a="story"><b>📖 Story</b><small>${o.storyLine}</small></button><button class="btn ghost tb" data-a="games"><b>🎮 Games</b><small>Races &amp; more</small></button><button class="btn ghost tb" data-a="together"><b>🤝 Together</b><small>With Mrs. Claus</small></button></div>
       <div class="row"><button class="btn small ghost" data-a="fame">🏆 Hall of Fame</button><button class="btn small ghost" data-a="book">📖 Book</button>${o.any ? '<button class="btn small ghost" data-a="sleighs">Sleighs</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div>
       <div class="kbd">Click or press Enter · works with a game controller too</div></div>`, 'title');
     $('.play', s).addEventListener('click', e => { e.stopPropagation(); S.click(); o.quick(); });
+    const fc = $('.fscorner', s); if (fc) fc.addEventListener('click', e => { e.stopPropagation(); S.click(); this.toggleFull(); });
     s.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); o[b.dataset.a](); }));
     return s;
   }
@@ -382,7 +429,7 @@ export class UI {
         <div class="setrow"><div><span class="lbl">Sound</span></div>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Music</span></div>${seg('music', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Save game</span><span class="note">This sleigh's deliveries, stars, reindeer, snow globes and candy canes. The game also saves by itself after every house, every find and every half minute. A house counts once Santa is back up the chimney.</span><span class="note" data-k="saved">${savedLine(this.G.save.savedAt)}</span></div><div class="seg"><button data-a="save">Save now</button></div></div>
-        <div class="setrow"><div><span class="lbl">Controls</span><span class="note">${isTouch() ? 'Hold a finger on the sky and slide to steer. In houses, tap where Santa should go.' : 'Fly: arrows or W A S D, Space boost, Z slow, F or Enter drop a present, X roll, C dash, M map, Q easy, Esc pause. Houses: arrows to walk, Shift tiptoe, Space use, 1-4 elves, R rush. Toy Wrap: 1-4 or A S D F.'} Game controller: left stick steers, hold A (or the right trigger) to boost and tap A to drop a present, B slow, X roll, Y dash, Back map, Start pause. In houses: push the stick gently to tiptoe, A use, B tiptoe, Y elf rush, bumpers and triggers for the elves. Toy Wrap: A green, B red, X blue, Y gold.</span></div></div>
+        <div class="setrow"><div><span class="lbl">Controls</span><span class="note">${isTouch() ? 'Put a thumb down anywhere on the sky and slide it to steer: the spot where it lands is the middle. In houses, tap where Santa should go.' : 'Fly: arrows or W A S D, Space boost, Z slow, F or Enter drop a present, X roll, C dash, M map, Q easy, Esc pause. Houses: arrows to walk, Shift tiptoe, Space use, 1-4 elves, R rush. Toy Wrap: 1-4 or A S D F.'} Game controller: left stick steers, hold A (or the right trigger) to boost and tap A to drop a present, B slow, X roll, Y dash, Back map, Start pause. In houses: push the stick gently to tiptoe, A use, B tiptoe, Y elf rush, bumpers and triggers for the elves. Toy Wrap: A green, B red, X blue, Y gold.</span></div></div>
         <div class="setrow"><div><span class="lbl">Erase this sleigh</span><span class="note">Starts this sleigh over. The other two sleighs are kept.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
       </div>`,
       buttons: [{ label: 'Done', cls: 'green', fn: onClose }],

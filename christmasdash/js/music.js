@@ -75,7 +75,7 @@ function adsr(g, t, a, peak, d, sus, rel, len) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(a + d, len) + rel);
   return t + Math.max(a + d, len) + rel;
 }
-function osc(ctx, type, f, t, end, dest, detune = 0) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune; o.connect(dest); o.start(t); o.stop(end + 0.05); return o; }
+function osc(ctx, type, f, t, end, dest, detune = 0) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune; o.connect(dest); o.onended = () => o.disconnect(); o.start(t); o.stop(end + 0.05); return o; }
 const INST = {
   celesta(ctx, dest, f, t, len, v) {
     const g = ctx.createGain(); const end = adsr(g, t, 0.003, 0.16 * v, 0.25, 0.25, 0.9, len * 0.6); g.connect(dest);
@@ -140,7 +140,15 @@ export function playSong(name, o = {}) {
   if (mainG) { const t = A.ctx.currentTime; mainG.gain.cancelScheduledValues(t); mainG.gain.setValueAtTime(0.0001, t); mainG.gain.exponentialRampToValueAtTime(1, t + (o.fade ?? 0.6)); }
 }
 export function stopSong(fade = 0.6) { state.song = null; M = null; if (mainG && A.ctx) mainG.gain.setTargetAtTime(0.0001, A.ctx.currentTime, fade / 3); }
-export function setTension(v) { state.tension = v; if (tensG && A.ctx) tensG.gain.setTargetAtTime(v * 0.9, A.ctx.currentTime, 0.4); }
+export function setTension(v) {
+  // the tense strings only play while something is tense; when a child first
+  // stirs they come in at once for the rest of the chord
+  if (v > 0.01 && state.tension <= 0.01 && M && M.curChord && A.ctx && tensG && M.ctx === A.ctx) {
+    const now = A.ctx.currentTime, left = M.chordEnd - now;
+    if (left > 0.25) { const c = M.curChord, root = 48 + c.root + state.key; INST.trem(A.ctx, tensG, hz(root + 12 + c.q[1]), now, left, 1); INST.trem(A.ctx, tensG, hz(root + 24), now, left, 0.8); }
+  }
+  state.tension = v; if (tensG && A.ctx) tensG.gain.setTargetAtTime(v * 0.9, A.ctx.currentTime, 0.4);
+}
 export function setDuck(v) { state.duck = v; if (mainG && A.ctx) mainG.gain.setTargetAtTime(Math.max(0.0001, v), A.ctx.currentTime, 0.3); }
 export function setKey(semi) { state.key = semi; }
 export function setTempo(k) { state.tempo = k; }
@@ -151,11 +159,16 @@ export function musicTick() {
   const ctx = A.ctx; buses();
   const song = SONGS[state.song]; if (!song) return;
   const bpb = song.beatsPerBar || 4;
+  if (M && M.ctx !== ctx) M = null; // the sound was rebuilt: start the tune again on the new clock
   if (!M) {
-    M = { t: ctx.currentTime + 0.12, mi: 0, beat: 0, hi: 0, hBeat: 0, harmLeft: 0, curChord: null, songBeats: song.melody.reduce((a, n) => a + n[1], 0), totalBeat: -(song.pickup || 0), bassStep: 0, done: false };
+    M = { ctx, t: ctx.currentTime + 0.12, mi: 0, beat: 0, hi: 0, hBeat: 0, harmLeft: 0, curChord: null, songBeats: song.melody.reduce((a, n) => a + n[1], 0), totalBeat: -(song.pickup || 0), bassStep: 0, done: false };
     M.melT = M.t; M.harT = M.t + (song.pickup || 0) * 60 / song.bpm; M.beatT = M.harT;
   }
   const spb = () => 60 / (song.bpm * state.tempo);
+  // after a hitch (a house loading, the iPad busy) skip ahead instead of
+  // playing every missed note at once
+  const lag = ctx.currentTime + 0.03 - Math.min(M.done ? Infinity : M.melT, M.harT);
+  if (lag > 0.15) { if (!M.done) M.melT += lag; M.harT += lag; if (M.chordEnd) M.chordEnd += lag; }
   const ahead = ctx.currentTime + 0.25;
   const key = state.key;
   // melody
@@ -176,10 +189,10 @@ export function musicTick() {
       if (M.done && song.once && M.hi >= song.harmony.length) { state.song = null; M = null; return; }
       const c = song.harmony[M.hi % song.harmony.length]; M.hi++;
       M.curChord = c; M.harmLeft = c.beats; M.chordStart = M.harT;
-      const len = c.beats * spb();
+      const len = c.beats * spb(); M.chordEnd = M.harT + len;
       const root = 48 + c.root + key;
       if (song.pad) c.q.forEach(iv => INST.pad(ctx, mainG, hz(root + 12 + iv), M.harT, len, song.pad));
-      INST.trem(ctx, tensG, hz(root + 12 + c.q[1]), M.harT, len, 1); INST.trem(ctx, tensG, hz(root + 24), M.harT, len, 0.8);
+      if (state.tension > 0.01) { INST.trem(ctx, tensG, hz(root + 12 + c.q[1]), M.harT, len, 1); INST.trem(ctx, tensG, hz(root + 24), M.harT, len, 0.8); }
       M.bassStep = 0;
       if (M.hi >= song.harmony.length && !song.once) M.hi = 0;
     }

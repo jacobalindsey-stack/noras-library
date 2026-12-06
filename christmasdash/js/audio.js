@@ -2,6 +2,17 @@
 // the world come from where they happen (3D panning, best with headphones),
 // and each place has its own echo: wide night air outside, wood rooms inside.
 let ctx = null, master, comp, sfx, mus, amb, revIn, conv, revOut, noiseBuf, stuckSince = 0;
+// iPhones, iPads and other phones get lighter sound so it never stutters:
+// simple left/right panning instead of the costly 3D kind, a roomier sound
+// buffer, a shorter echo and fewer sounds at once.
+const UA = navigator.userAgent;
+const IOS = /iP(hone|ad|od)/.test(UA) || (/Macintosh/.test(UA) && 'ontouchend' in document);
+export const LIGHT = IOS || /Android/.test(UA);
+const MAX_LIVE = LIGHT ? 56 : 160;
+let live = 0; // little sounds playing right now
+const busy = () => live > MAX_LIVE;
+// at most one change to a moving sound every so often (a change every frame piles up work)
+const due = (o, ms) => { const n = performance.now(); if (n - (o._at || 0) < ms) return false; o._at = n; return true; };
 export const prefs = { sound: true, music: true };
 export const A = { get ctx() { return ctx; }, get mus() { return mus; }, get revIn() { return revIn; }, get sfx() { return sfx; } };
 
@@ -9,7 +20,10 @@ function init(fresh) {
   if (ctx && !fresh) return true;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
   if (fresh && ctx) { try { ctx.close(); } catch (e) {} }
-  ctx = new AC({ latencyHint: 'interactive' });
+  try { ctx = new AC({ latencyHint: LIGHT ? 'balanced' : 'interactive' }); } catch (e) { ctx = new AC(); }
+  live = 0; lastCT = -1; still = 0; stale = false;
+  // iOS stops the sound for calls, alarms, Siri and other apps: pick it up again
+  ctx.onstatechange = () => { if (ctx && (ctx.state === 'interrupted' || ctx.state === 'suspended') && !document.hidden && !held) setTimeout(wake, 300); };
   comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
   master = ctx.createGain(); master.gain.value = prefs.sound ? 0.95 : 0;
   sfx = ctx.createGain(); sfx.gain.value = 1;
@@ -28,6 +42,7 @@ function init(fresh) {
 // iPhone and iPad only start sound from a finger lift or click, and the ring
 // switch mutes pages unless they say they are playing media.
 export function unlock() {
+  if (stale && ctx) { init(true); stuckSince = 0; }
   if (!init()) return;
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   if (ctx.state !== 'running') {
@@ -51,11 +66,29 @@ function silentLoop() {
   silentEl.play().catch(() => { silentEl = null; });
 }
 ['touchend', 'click', 'keydown', 'pointerup'].forEach(ev => document.addEventListener(ev, unlock, { passive: true, capture: true }));
+// a watchdog: sound that iOS paused is resumed, and sound whose clock has stopped
+// (it can come back from a sleep looking fine but silent) is rebuilt at the next tap
+let lastCT = -1, still = 0, stale = false, held = false, hiddenAt = 0;
+function wake() { if (!ctx || document.hidden || held || ctx.state === 'closed') return; try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+setInterval(() => {
+  if (!ctx || document.hidden || held) return;
+  if (ctx.state === 'running') {
+    const t = ctx.currentTime;
+    if (t === lastCT) { if (++still >= 2) stale = true; } else still = 0;
+    lastCT = t;
+  } else wake();
+}, 1000);
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
-  if (document.visibilityState === 'visible') { try { ctx.resume(); } catch (e) {} }
+  if (document.hidden) { hiddenAt = performance.now(); return; }
+  // back after a long while (the iPad slept): start fresh at the next tap
+  if (hiddenAt && performance.now() - hiddenAt > 30000) stale = true;
+  lastCT = -1; still = 0; wake();
 });
-export function suspend(on) { if (!ctx) return; try { on ? ctx.suspend() : ctx.resume(); } catch (e) {} }
+addEventListener('pageshow', () => { lastCT = -1; still = 0; wake(); });
+export function suspend(on) { if (!ctx) return; held = !!on; try { on ? ctx.suspend() : ctx.resume(); } catch (e) {} }
+export function soundStale() { stale = true; } // for tests: as if the iPad slept
+export const soundInfo = () => ({ state: ctx ? ctx.state : 'none', live, stale, light: LIGHT, rate: ctx ? ctx.sampleRate : 0 });
 export function setPrefs(o) {
   Object.assign(prefs, o); if (!ctx) return;
   master.gain.setTargetAtTime(prefs.sound ? 0.95 : 0, ctx.currentTime, 0.05);
@@ -69,7 +102,7 @@ let curRev = { decay: 1.6, wet: 0.35, bright: 0.5, pre: 0.02 };
 export function setReverb(o) {
   curRev = { ...curRev, ...o };
   if (!ctx) return;
-  const sr = ctx.sampleRate, len = Math.floor(sr * curRev.decay), b = ctx.createBuffer(2, len, sr);
+  const sr = ctx.sampleRate, len = Math.floor(sr * Math.min(curRev.decay, LIGHT ? 1.2 : 9)), b = ctx.createBuffer(2, len, sr);
   for (let ch = 0; ch < 2; ch++) {
     const d = b.getChannelData(ch); let lp = 0; const k = 0.15 + curRev.bright * 0.8;
     const pre = Math.floor(curRev.pre * sr);
@@ -90,19 +123,19 @@ export function setReverb(o) {
 const L = { x: 0, y: 0, z: 0 };
 export function setListener(px, py, pz, fx, fy, fz, ux = 0, uy = 1, uz = 0) {
   L.x = px; L.y = py; L.z = pz;
-  if (!ctx) return;
-  const l = ctx.listener, t = ctx.currentTime;
+  if (!ctx || !due(L, LIGHT ? 70 : 40)) return;
+  const l = ctx.listener, t = ctx.currentTime, k = LIGHT ? 0.05 : 0.03;
   if (l.positionX) {
-    l.positionX.setTargetAtTime(px, t, 0.02); l.positionY.setTargetAtTime(py, t, 0.02); l.positionZ.setTargetAtTime(pz, t, 0.02);
-    l.forwardX.setTargetAtTime(fx, t, 0.02); l.forwardY.setTargetAtTime(fy, t, 0.02); l.forwardZ.setTargetAtTime(fz, t, 0.02);
-    l.upX.setTargetAtTime(ux, t, 0.02); l.upY.setTargetAtTime(uy, t, 0.02); l.upZ.setTargetAtTime(uz, t, 0.02);
+    l.positionX.setTargetAtTime(px, t, k); l.positionY.setTargetAtTime(py, t, k); l.positionZ.setTargetAtTime(pz, t, k);
+    l.forwardX.setTargetAtTime(fx, t, k); l.forwardY.setTargetAtTime(fy, t, k); l.forwardZ.setTargetAtTime(fz, t, k);
+    l.upX.setTargetAtTime(ux, t, k); l.upY.setTargetAtTime(uy, t, k); l.upZ.setTargetAtTime(uz, t, k);
   } else { try { l.setPosition(px, py, pz); l.setOrientation(fx, fy, fz, ux, uy, uz); } catch (e) {} }
 }
 // where a sound goes: a 3D point (with echo) or straight to the ears
 function out(pos, o = {}) {
   const g = ctx.createGain(); g.gain.value = 1;
   if (pos) {
-    const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse';
+    const p = ctx.createPanner(); p.panningModel = LIGHT ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse';
     p.refDistance = o.ref || 2; p.maxDistance = 400; p.rolloffFactor = o.roll ?? 1.1;
     if (p.positionX) { p.positionX.value = pos[0]; p.positionY.value = pos[1]; p.positionZ.value = pos[2]; } else p.setPosition(pos[0], pos[1], pos[2]);
     g.connect(p); p.connect(o.bus || sfx);
@@ -115,8 +148,8 @@ function out(pos, o = {}) {
   return g;
 }
 export function movePanner(node, x, y, z) {
-  if (!node || !node._p || !ctx) return; const p = node._p, t = ctx.currentTime;
-  if (p.positionX) { p.positionX.setTargetAtTime(x, t, 0.03); p.positionY.setTargetAtTime(y, t, 0.03); p.positionZ.setTargetAtTime(z, t, 0.03); } else p.setPosition(x, y, z);
+  if (!node || !node._p || !ctx || !due(node, 60)) return; const p = node._p, t = ctx.currentTime;
+  if (p.positionX) { p.positionX.setTargetAtTime(x, t, 0.05); p.positionY.setTargetAtTime(y, t, 0.05); p.positionZ.setTargetAtTime(z, t, 0.05); } else p.setPosition(x, y, z);
 }
 
 // ------------------------------------------------------------------ building blocks
@@ -128,6 +161,7 @@ function env(g, t, a, peak, dec, hold = 0) {
 function tone(t, f, dur, type, gain, dest, a = 0.004, hold = 0) {
   const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
   const g = ctx.createGain(); env(g, t, a, gain, dur, hold); o.connect(g); g.connect(dest);
+  live++; o.onended = () => { live--; o.disconnect(); g.disconnect(); };
   o.start(t); o.stop(t + a + hold + dur + 0.05); return o;
 }
 function noise(t, dur, type, f, q, gain, dest, a = 0.003, hold = 0) {
@@ -135,6 +169,7 @@ function noise(t, dur, type, f, q, gain, dest, a = 0.003, hold = 0) {
   const bf = ctx.createBiquadFilter(); bf.type = type; bf.frequency.setValueAtTime(f, t); bf.Q.value = q;
   const g = ctx.createGain(); env(g, t, a, gain, dur, hold);
   s.connect(bf); bf.connect(g); g.connect(dest);
+  live++; s.onended = () => { live--; s.disconnect(); bf.disconnect(); g.disconnect(); };
   s.start(t, Math.random() * 1.5); s.stop(t + a + hold + dur + 0.05);
   return { s, bf, g };
 }
@@ -217,7 +252,7 @@ export const S = {
     const f = 880 * Math.pow(2, steps[Math.min(n, steps.length - 1)] / 12);
     tone(t, f, 0.35, 'sine', 0.13, d); tone(t, f * 2.76, 0.12, 'sine', 0.05, d); tone(t + 0.04, f * 1.5, 0.3, 'triangle', 0.05, d);
   },
-  sparkle(pos, k = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { wet: 0.5, ref: 4 }); [1568, 2093, 2637, 3136].forEach((f, i) => tone(t + i * 0.045, f * (0.95 + Math.random() * 0.1), 0.28, 'sine', 0.07 * k, d)); },
+  sparkle(pos, k = 1) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { wet: 0.5, ref: 4 }); [1568, 2093, 2637, 3136].forEach((f, i) => tone(t + i * 0.045, f * (0.95 + Math.random() * 0.1), 0.28, 'sine', 0.07 * k, d)); },
   chime() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.4 }); [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.09, f, 0.7, 'triangle', 0.09, d)); },
   fanfare() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.4 }); [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(t + i * 0.1, f, 0.55, 'triangle', 0.1, d); tone(t + i * 0.1, f * 2, 0.35, 'sine', 0.03, d); }); },
   star(i) { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.5 }); const f = [784, 988, 1319][i] || 1319; tone(t, f, 0.6, 'triangle', 0.13, d); tone(t, f * 2, 0.4, 'sine', 0.05, d); noise(t, 0.3, 'highpass', 6000, 1, 0.05, d); },
@@ -225,7 +260,7 @@ export const S = {
   newThing() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.5 }); [659, 784, 1047, 1319, 1568].forEach((f, i) => tone(t + i * 0.07, f, 0.5, 'sine', 0.08, d)); },
   // sleigh bells: a cluster of bright, slightly out-of-tune little bells
   jingle(pos, k = 1, n = 5) {
-    if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 3, wet: 0.35 });
+    if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 3, wet: 0.35 });
     for (let i = 0; i < n; i++) {
       const tt = t + Math.random() * 0.05, f = 2200 + Math.random() * 3200;
       tone(tt, f, 0.09 + Math.random() * 0.12, 'sine', 0.05 * k, d, 0.001);
@@ -238,7 +273,7 @@ export const S = {
   whee() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.3 }); for (let i = 0; i < 10; i++) tone(t + i * 0.05, 1200 + i * 220, 0.18, 'sine', 0.05, d); noise(t, 0.7, 'bandpass', 900, 1.2, 0.12, d, 0.2); },
   boost() { if (!ok()) return; const t = ctx.currentTime, d = out(null); const n = noise(t, 0.8, 'bandpass', 400, 1.5, 0.25, d, 0.05); n.bf.frequency.exponentialRampToValueAtTime(2400, t + 0.6); },
   dash() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.6 }); [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => { tone(t + i * 0.05, f, 0.6, 'triangle', 0.08, d); }); S.whee(); },
-  hooves(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 5 }); for (let i = 0; i < 8; i++) { const tt = t + i * 0.07 + Math.random() * 0.02; noise(tt, 0.06, 'lowpass', 900, 1, 0.25, d); tone(tt, 120, 0.05, 'sine', 0.2, d); } },
+  hooves(pos) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 5 }); for (let i = 0; i < 8; i++) { const tt = t + i * 0.07 + Math.random() * 0.02; noise(tt, 0.06, 'lowpass', 900, 1, 0.25, d); tone(tt, 120, 0.05, 'sine', 0.2, d); } },
   snowSlide(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 6 }); const n = noise(t, 1.1, 'lowpass', 2200, 0.6, 0.3, d, 0.08, 0.2); n.bf.frequency.exponentialRampToValueAtTime(500, t + 1.2); noise(t + 1.15, 0.25, 'lowpass', 400, 1, 0.35, d); },
   whoosh() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.3 }); const n = noise(t, 1.0, 'bandpass', 300, 1.2, 0.5, d, 0.15, 0.2); n.bf.frequency.exponentialRampToValueAtTime(1600, t + 0.4); n.bf.frequency.exponentialRampToValueAtTime(200, t + 1.2); },
   soot(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 3 }); noise(t, 0.45, 'lowpass', 700, 0.7, 0.45, d, 0.01); tone(t, 70, 0.25, 'sine', 0.35, d); },
@@ -292,7 +327,7 @@ export const S = {
     for (let i = 0; i < 12; i++) tone(t + 0.02 + Math.random() * 0.4, (ceramic ? 1500 : 2500) + Math.random() * 3500, 0.15 + Math.random() * 0.25, 'sine', 0.05, d, 0.001);
   },
   potCrash(pos) { if (!ok()) return; for (let i = 0; i < 6; i++) setTimeout(() => S.impact(pos, 'metal', 6 + Math.random() * 4), i * 90 + Math.random() * 60); },
-  marbles(pos, k = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 2 }); for (let i = 0; i < 14; i++) tone(t + Math.random() * 0.5, 2800 + Math.random() * 2400, 0.04, 'sine', 0.05 * k, d, 0.001); },
+  marbles(pos, k = 1) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 2 }); for (let i = 0; i < 14; i++) tone(t + Math.random() * 0.5, 2800 + Math.random() * 2400, 0.04, 'sine', 0.05 * k, d, 0.001); },
   squeak(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 3 }); const o = tone(t, 1100, 0.25, 'sine', 0.2, d, 0.01, 0.05); o.frequency.linearRampToValueAtTime(1900, t + 0.08); o.frequency.linearRampToValueAtTime(1300, t + 0.28); },
   thump(pos, k = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 3 }); const o = tone(t, 140, 0.25, 'sine', 0.45 * k, d); o.frequency.exponentialRampToValueAtTime(45, t + 0.22); noise(t, 0.12, 'lowpass', 500, 0.8, 0.25 * k, d); },
   flash(pos) { // the kids' trap camera: click, whine, pop
@@ -305,7 +340,7 @@ export const S = {
   munch(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 2 }); for (let i = 0; i < 5; i++) noise(t + i * 0.13, 0.07, 'bandpass', 1800 + Math.random() * 800, 1.2, 0.2, d); },
   gulp(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 2 }); for (let i = 0; i < 3; i++) { const o = tone(t + i * 0.22, 220, 0.1, 'sine', 0.25, d, 0.01); o.frequency.exponentialRampToValueAtTime(520, t + i * 0.22 + 0.09); } },
   crunch(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 2 }); for (let i = 0; i < 3; i++) noise(t + i * 0.16, 0.1, 'bandpass', 2600, 0.9, 0.22, d); },
-  rustle(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 2.5 }); for (let i = 0; i < 4; i++) noise(t + i * 0.08, 0.12, 'bandpass', 3000 + Math.random() * 1500, 0.8, 0.12, d); },
+  rustle(pos) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 2.5 }); for (let i = 0; i < 4; i++) noise(t + i * 0.08, 0.12, 'bandpass', 3000 + Math.random() * 1500, 0.8, 0.12, d); },
   // ---- voices
   ho(pos, k = 1) {
     if (!ok()) return; const t = ctx.currentTime + 0.02, d = out(P(pos), { ref: 4, wet: 0.45 });
@@ -372,7 +407,7 @@ export const S = {
   foghorn(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 40, roll: 0.5, wet: 0.9 }); tone(t, 98, 2.2, 'sawtooth', 0.12, d, 0.3, 1.2); tone(t, 147, 2.2, 'sawtooth', 0.06, d, 0.3, 1.2); },
   treeLit(pos) { if (!ok()) return; S.fanfare(); S.sparkle(pos, 2); setTimeout(() => S.ho(null, 0.6), 500); },
   // a snow globe somewhere near: a tiny music-box twinkle you can follow by ear
-  twinkle(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 8, roll: 1, wet: 0.6 }); [2093, 2637, 3136].forEach((f, i) => tone(t + i * 0.08, f, 0.5, 'sine', 0.09, d, 0.002)); },
+  twinkle(pos) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 8, roll: 1, wet: 0.6 }); [2093, 2637, 3136].forEach((f, i) => tone(t + i * 0.08, f, 0.5, 'sine', 0.09, d, 0.002)); },
   // a reindeer comes home to the team
   reindeer(pos) { if (!ok()) return; S.hooves(pos); S.jingle(pos, 1.6, 9); setTimeout(() => S.newThing(), 300); },
   // the Christmas Star lights: a rising shimmer and a big chord
@@ -404,7 +439,7 @@ export class Wind extends Loop {
   }
   set(speed, turn = 0) {
     // quiet at cruising speed, rising with boosts and dashes, in slow soft gusts
-    if (!ctx || !this.n) return; const t = ctx.currentTime, k = Math.min(1, speed / 50);
+    if (!ctx || !this.n || !due(this, 80)) return; const t = ctx.currentTime, k = Math.min(1, speed / 50);
     const gust = 0.7 + 0.3 * Math.sin(t * 0.61) * Math.sin(t * 0.23 + 1);
     this.n.g.gain.setTargetAtTime((0.012 + k * k * 0.13) * gust, t, 0.35); this.n.bp.frequency.setTargetAtTime(220 + k * 650, t, 0.3);
     this.n.g2.gain.setTargetAtTime(Math.min(0.045, Math.abs(turn) * 0.04 + k * k * 0.012) * gust, t, 0.3); this.n.hp.frequency.setTargetAtTime(1600 + k * 1200 + Math.abs(turn) * 500, t, 0.3);
@@ -437,19 +472,20 @@ export class Spot extends Loop {
   tick(dt) {
     if (!ok() || !this.vol) return;
     this.acc += dt; const t = ctx.currentTime;
-    if (this.kind === 'fire' && this.acc > 0.04) { this.acc = 0; if (Math.random() < 0.45) noise(t, 0.015 + Math.random() * 0.03, 'bandpass', 1500 + Math.random() * 3000, 1.5, 0.12 + Math.random() * 0.25, this.vol, 0.001); if (Math.random() < 0.03) noise(t, 0.12, 'lowpass', 300, 1, 0.3, this.vol); }
+    if (this.kind === 'fire' && this.acc > 0.04) { this.acc = 0; if (Math.random() < 0.45 && !busy()) noise(t, 0.015 + Math.random() * 0.03, 'bandpass', 1500 + Math.random() * 3000, 1.5, 0.12 + Math.random() * 0.25, this.vol, 0.001); if (Math.random() < 0.03) noise(t, 0.12, 'lowpass', 300, 1, 0.3, this.vol); }
     if (this.kind === 'tick' && this.acc > 1) { this.acc -= 1; this.tock = !this.tock; tone(t, this.tock ? 1900 : 2300, 0.03, 'square', 0.03, this.vol, 0.001); noise(t, 0.02, 'bandpass', 3000, 3, 0.12, this.vol); }
+    if ((this.kind === 'sea' || this.kind === 'snore' || this.kind === 'purr') && !due(this, 80)) return;
     if (this.kind === 'sea') { const k = 0.18 + 0.14 * Math.sin(t * 0.5) + 0.06 * Math.sin(t * 1.3); this.base.g.gain.setTargetAtTime(k, t, 0.3); this.base.f.frequency.setTargetAtTime(500 + k * 1800, t, 0.3); }
     if (this.kind === 'snore') { const ph = (t * 0.33) % 1; const k = ph < 0.45 ? Math.sin(ph / 0.45 * Math.PI) : 0; this.voice.gain.setTargetAtTime(k * 0.16, t, 0.08); this.base.g.gain.setTargetAtTime(k * 0.08 + (ph > 0.55 && ph < 0.9 ? 0.04 : 0), t, 0.1); this.vf.frequency.setTargetAtTime(60 + k * 25, t, 0.1); }
     if (this.kind === 'purr') { const k = 0.6 + 0.4 * Math.sin(t * 3.4); this.voice.gain.setTargetAtTime(k * 0.22, t, 0.1); this.base.g.gain.setTargetAtTime(k * 0.06, t, 0.1); }
-    if (this.kind === 'chimes' && this.acc > 0.3) { this.acc = 0; if (Math.random() < 0.18) { const f = [1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 5)]; tone(t, f, 1.2, 'sine', 0.04, this.vol, 0.002); } }
+    if (this.kind === 'chimes' && this.acc > 0.3) { this.acc = 0; if (Math.random() < 0.18 && !busy()) { const f = [1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 5)]; tone(t, f, 1.2, 'sine', 0.04, this.vol, 0.002); } }
   }
 }
 // sleigh bells that ring with the reindeer's stride
 export class SleighBells extends Loop {
   constructor() { super(); this.acc = 0; this.rate = 0; this.pos = null; }
   set(rate, pos) { this.rate = rate; this.pos = pos; }
-  tick(dt) { if (!ok() || this.rate <= 0) return; this.acc += dt * this.rate; if (this.acc >= 1) { this.acc -= 1; S.jingle(this.pos, 0.45 + Math.random() * 0.2, 4); } }
+  tick(dt) { if (!ok() || this.rate <= 0) return; this.acc += dt * this.rate; if (this.acc >= 1) { this.acc = Math.min(1, this.acc - 1); S.jingle(this.pos, 0.45 + Math.random() * 0.2, 4); } }
 }
 export function tickLoops(dt) { loops.forEach(l => l.tick && l.tick(dt)); }
 export function stopLoops(filter) { [...loops].forEach(l => { if (!filter || filter(l)) l.stop(); }); }

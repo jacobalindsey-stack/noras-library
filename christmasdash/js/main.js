@@ -255,12 +255,14 @@ class Game {
       const net = this.net;
       btns.push({ label: 'Back to the room', cls: 'gold', fn: () => { this.paused = false; if (net.host) net.send({ t: 'lobby' }); this.fadeTo(true, '', () => { this.endRun(); this.toTitle(); net.lobby(); }); } });
       btns.push({ label: 'Leave', cls: 'ghost', fn: () => { this.paused = false; net.leave(); } });
+      if (this.ui.fsWanted()) btns.push(this.ui.fsBtn());
       this.ui.card({ title: 'Paused', html: `<p class="small">${this.run.title} · ${this.run.where()} · Room ${net.link ? net.link.code : ''}</p><p class="small">The others keep flying.</p>`, buttons: btns });
       return;
     }
     if (this.run) {
       btns.push({ label: 'Settings', cls: 'ghost', fn: () => this.ui.settings(() => this.pausedCardAgain()) });
       btns.push({ label: 'Stop', cls: 'ghost', fn: () => { this.paused = false; this.quitRun(); } });
+      if (this.ui.fsWanted()) btns.push(this.ui.fsBtn());
       this.ui.card({ title: 'Paused', html: `<p class="small">${this.run.title} · ${this.run.where()}</p>`, buttons: btns });
       return;
     }
@@ -269,6 +271,7 @@ class Game {
     btns.push({ label: '📖 Book', cls: 'ghost', fn: () => this.book(() => this.pausedCardAgain()) });
     btns.push({ label: 'Settings', cls: 'ghost', fn: () => this.ui.settings(() => this.pausedCardAgain()) });
     btns.push({ label: 'Title', cls: 'ghost', fn: () => { this.persist(); this.paused = false; if (this.mode === 'house') this.house.exit(); this.flight.loadTown(this.save.town); this.flight.enter({ from: 'title' }); this.titleScreen(); } });
+    if (this.ui.fsWanted()) btns.push(this.ui.fsBtn());
     const sv = this.save;
     this.ui.card({ title: 'Paused', html: `<p class="small">${this.chapterName()} · 🍬 ${sv.canes} candy canes · ⭐ ${totalStars(sv)}</p>` + (this.mode === 'house' ? '<p>The house is holding its breath.</p>' : ''), buttons: btns });
   }

@@ -293,13 +293,18 @@ export class Flight {
     // ---- steering
     let sx = 0, sy = 0, steering = false;
     const p = inp.held;
-    const W = innerWidth, H = innerHeight, cy = H * 0.44;
     if (p) {
-      const k = 0.19 * Math.min(W, H) / (st.sens || 1);
-      sx = clamp((p.x - W / 2) / k, -1, 1); sy = clamp(-(p.y - cy) / k, -1, 1);
-      const dz = 0.07; sx = Math.abs(sx) < dz ? 0 : sx; sy = Math.abs(sy) < dz ? 0 : sy;
-      steering = true; ui.reticle(p.x, p.y, true);
-    } else ui.reticle(0, 0, false);
+      // a thumb stick that starts wherever the finger lands: that spot is the
+      // middle, and sliding away from it steers. Slide past the rim and the
+      // middle follows the finger, so turning back never needs a long slide.
+      const k = clamp(0.13 * Math.min(innerWidth, innerHeight), 55, 110) / (st.sens || 1);
+      if (p.ox === undefined) { p.ox = p.sx; p.oy = p.sy; }
+      let dx = p.x - p.ox, dy = p.y - p.oy; const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > k) { const f = (d - k) / d; p.ox += dx * f; p.oy += dy * f; dx = p.x - p.ox; dy = p.y - p.oy; }
+      sx = clamp(dx / k, -1, 1); sy = clamp(-dy / k, -1, 1);
+      const dz = 0.08; sx = Math.abs(sx) < dz ? 0 : sx; sy = Math.abs(sy) < dz ? 0 : sy;
+      steering = true; ui.stick(p.ox, p.oy, p.x, p.y, k);
+    } else ui.stick(0, 0, 0, 0, 0);
     const ax = inp.axis();
     if (ax.x || ax.y) { sx = ax.x; sy = ax.y; steering = true; }
     // Easy Flight: the sleigh flies itself to the picked place

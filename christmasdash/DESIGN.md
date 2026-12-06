@@ -143,6 +143,29 @@ Jacob: multiplayer as Mrs. Claus.
   names are sent. The private Claude test link can't reach it; it works on
   noralindsey.com or locally (`npx wrangler dev --port 8770`).
 
+## Jacob's three fixes (Dec 6 2026, evening)
+
+- **Touch steering is a thumb stick that starts where the thumb lands.** The
+  landing spot is the middle; sliding away from it steers, up to a full turn at
+  the ring's edge (13% of the short side of the screen, 55-110 px, divided by
+  the Steering setting). Slide past the ring and the middle follows the thumb,
+  so turning back never needs a long slide. A thumb held still anywhere flies
+  straight. The ring and a knob under the thumb show while steering.
+- **Sound that doesn't drop out on iPhone and iPad.** Phones and tablets get
+  equal-power panning (HRTF 3D panning on every bell, wave and fire was the
+  heaviest load), a roomier buffer and an echo capped at 1.2 s. Sound changes
+  made every frame (listener, wind, sea, moving spots) are spaced out to every
+  40-80 ms, which cut them from about 1,400 to about 470 a second. Little
+  sounds (bells, sparkles, hooves, crackles) are skipped when 56 are already
+  playing. The music skips ahead after a hitch instead of piling every missed
+  note into one moment, and starts afresh on a rebuilt sound. A watchdog
+  resumes sound that iOS paused (calls, Siri, other apps) and rebuilds sound
+  whose clock stopped or that was away over 30 s, at the next tap.
+- **Full screen** from a corner button on the title and a button in every
+  Paused menu. iPhone Safari has no full screen for web pages, so there the
+  button explains Add to Home Screen (the page already says it can run as a
+  home-screen app). Opened from the home screen, the button doesn't show.
+
 ## Files
 
 `js/main.js` modes and saving · `js/flight.js` sleigh, landing, takeoff, Elfy

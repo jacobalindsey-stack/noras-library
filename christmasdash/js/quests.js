@@ -271,7 +271,7 @@ function hoop(r, seed, cols = ['#ff5050', '#60ff90', '#60a0ff', '#ffd040']) {
   return g.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6), fog: false }), false);
 }
 const TIPS = () => isTouch() ? [
-  'Hold a finger on the screen and slide it to steer',
+  'Put a thumb down anywhere and slide it to steer',
   'Hold BOOST to fly faster',
   'Tap ROLL for a barrel roll!',
   'Hold SLOW to slow down',

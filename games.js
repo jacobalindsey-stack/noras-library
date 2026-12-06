@@ -239,7 +239,7 @@ window.NORA_GAMES = [
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '1-4 players · online',
     blurb: "It's Christmas Eve, a storm has scattered Santa's reindeer and the Christmas Star has gone dark. Fly the sleigh over snowy towns by night, slip down chimneys without waking anyone, find the lost reindeer and light the Star by morning. Or tap QUICK DASH for three minutes of presents down chimneys, race Mrs. Claus, the Yule Goat and Grandfather Frost, wrap toys in the workshop, and keep an eye on the rooftops: somebody shaggy is watching.",
-    howto: "Hold a finger (or the mouse) where you want to fly; BOOST, ROLL and SLOW are on the buttons, DROP tosses a present, and EASY lets the sleigh fly itself. Fly through the gold ring over a house to land. Inside, hold where Santa should go: close is a tiptoe, far is a run. Play together: take turns on one iPad, or make a room online and read out its code. Works with a game controller too.",
+    howto: "Put a thumb down anywhere on the sky (or hold the mouse) and slide it to steer; BOOST, ROLL and SLOW are on the buttons, DROP tosses a present, and EASY lets the sleigh fly itself. Fly through the gold ring over a house to land. Inside, hold where Santa should go: close is a tiptoe, far is a run. Play together: take turns on one iPad, or make a room online and read out its code. Works with a game controller too.",
     note: "From Nora's notebook: deliver the presents without waking anyone, traps set by the kids, and elves you earn with milk and cookies. Her own elf, Elfy, turns up when you least expect him.",
     shots: ['previews/christmasdash-play.jpg', 'previews/christmasdash-title.jpg'],
     href: 'christmasdash/',
