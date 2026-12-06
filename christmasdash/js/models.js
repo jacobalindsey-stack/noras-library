@@ -90,8 +90,10 @@ export function animSanta(s, dt, pose, speed = 0) {
   else if (pose === 'caught') { armUp = 2.6; bob = 0.06; }
   else if (pose === 'wave') { armUp = 0; }
   else if (pose === 'stuck') { legA = Math.sin(u.t * 18) * 0.35; armUp = 2.4 + Math.sin(u.t * 16) * 0.3; crouch = 0.3; }
+  else if (pose === 'sit' || pose === 'drive') { knee = 0; armUp = pose === 'drive' ? 0.9 + Math.sin(u.t * 3) * 0.05 : 0.3; bob = Math.sin(u.t * 2.2) * 0.01; }
   else { bob = Math.sin(u.t * 2.2) * 0.012; }
-  u.legL.rotation.x = L(u.legL.rotation.x, legA - knee * 0.3, 1.5); u.legR.rotation.x = L(u.legR.rotation.x, -legA - knee * 0.3, 1.5);
+  const sitting = pose === 'sit' || pose === 'drive' || (u.seated && pose !== 'run' && pose !== 'walk' && pose !== 'tip');
+  u.legL.rotation.x = L(u.legL.rotation.x, sitting ? -1.45 : legA - knee * 0.3, 1.5); u.legR.rotation.x = L(u.legR.rotation.x, sitting ? -1.45 : -legA - knee * 0.3, 1.5);
   u.armL.rotation.x = L(u.armL.rotation.x, armA - armUp, 1.2); u.armR.rotation.x = L(u.armR.rotation.x, -armA - armUp, 1.2);
   u.armL.rotation.z = L(u.armL.rotation.z, -armOut, 1); u.armR.rotation.z = L(u.armR.rotation.z, armOut, 1);
   if (pose === 'eat' || pose === 'drink') { u.armR.rotation.x = L(u.armR.rotation.x, -2.3 + Math.sin(u.t * 10) * 0.15, 1.5); u.armR.rotation.z = L(u.armR.rotation.z, 0.5, 1.5); }
@@ -99,7 +101,7 @@ export function animSanta(s, dt, pose, speed = 0) {
   if (pose === 'place') { u.armL.rotation.x = L(u.armL.rotation.x, -1.2, 1.2); u.armR.rotation.x = L(u.armR.rotation.x, -1.2, 1.2); }
   u.torso.rotation.x = L(u.torso.rotation.x, lean, 1);
   u.body.position.y = L(u.body.position.y, bob - crouch * 0.4, 1.5);
-  u.legL.position.y = u.legR.position.y = 0.74;
+  u.legL.position.y = u.legR.position.y = u.hipY || 0.74;
   u.head.rotation.y = L(u.head.rotation.y, pose === 'tip' ? Math.sin(u.t * 1.7) * 0.5 : headY, 0.5);
 }
 
@@ -165,90 +167,76 @@ export function animReindeer(d, dt, rate = 1, ground = false) {
   u.head.rotation.x = Math.sin(p + 1.4) * 0.06;
 }
 
-// ------------------------------------------------------------------ sleigh
-export function makeSleigh() {
-  const root = new THREE.Group();
-  const g = new Geo(31, 0.04);
-  // hull
-  g.box(1.5, 0.55, 2.3, C.red, T(0, 0.55, 0));
-  g.box(1.56, 0.08, 2.36, C.gold, T(0, 0.86, 0));
-  g.box(1.56, 0.08, 2.36, C.gold, T(0, 0.28, 0));
-  // curled front (dash) and tall back
-  g.box(1.5, 0.5, 0.3, C.red, T(0, 0.98, 1.05, -0.35));
-  g.box(1.56, 0.07, 0.36, C.gold, T(0, 1.22, 1.17, -0.35));
-  g.box(1.5, 1.0, 0.28, C.red, T(0, 1.15, -1.05, 0.15));
-  g.box(1.56, 0.08, 0.34, C.gold, T(0, 1.68, -1.13, 0.15));
-  // seat
-  g.box(1.3, 0.18, 0.8, C.redD, T(0, 0.9, -0.55));
-  g.box(1.3, 0.55, 0.18, C.redD, T(0, 1.15, -0.85, 0.1));
-  // runners
-  for (const s of [-0.6, 0.6]) {
-    g.box(0.1, 0.06, 2.7, C.gold, T(s, 0.0, 0));
-    g.torus(0.32, 0.05, 4, 10, C.gold, T(s, 0.32, 1.35, 0, Math.PI / 2, 0), Math.PI * 0.9);
-    for (const z of [-0.8, 0, 0.8]) g.box(0.06, 0.3, 0.06, C.gold, T(s, 0.15, z));
-  }
-  // swirls on the side
-  for (const s of [-1, 1]) for (const z of [-0.5, 0.4]) g.torus(0.16, 0.03, 3, 10, C.gold, T(s * 0.77, 0.58, z, 0, Math.PI / 2, 0));
-  root.add(g.mesh());
-  // gifts piled behind the seat
-  const gp = new Geo(32, 0.05);
-  const cols = ['#2f9a4e', '#3a6ad8', '#f2b838', '#e8e0f0', '#8a3ad8', '#d42636'];
-  for (let i = 0; i < 9; i++) { const w = 0.3 + (i % 3) * 0.08; gp.box(w, w * 0.9, w, cols[i % cols.length], T(-0.45 + (i % 3) * 0.42, 1.0 + Math.floor(i / 3) * 0.25, -1.4 + (i % 2) * 0.1, 0, i * 0.7, 0)); }
-  gp.ball(0.5, 1, '#a3201f', T(0, 1.25, -1.55, 0, 0, 0, 1.2, 1, 0.9));
-  root.add(gp.mesh());
+// ------------------------------------------------------------------ the sleigh lives in sleigh.js
+export { makeSleigh, makeDash } from './sleigh.js';
+
+// ------------------------------------------------------------------ Mrs. Claus
+// built like Santa (same joints) so the same motions work for her
+export function makeMrsClaus() {
+  const root = new THREE.Group(); root.name = 'mrsclaus';
+  const body = new THREE.Group(); root.add(body);
+  const leg = side => pivot(side * 0.12, 0.5, 0, part(g => { g.cyl(0.07, 0.06, 0.4, 6, '#f4f1ea', T(0, -0.2, 0)); g.box(0.15, 0.12, 0.26, '#5a1a1a', T(0, -0.46, 0.04)); }, 13 + side));
+  const legL = leg(-1), legR = leg(1); body.add(legL, legR);
+  body.add(part(g => {
+    g.cone(0.52, 0.75, 10, C.red, T(0, 0.62, 0));
+    g.cyl(0.53, 0.55, 0.1, 10, C.fur, T(0, 0.27, 0));
+    g.box(0.42, 0.55, 0.05, '#fbf6ee', T(0, 0.6, 0.27, -0.42));
+    g.box(0.36, 0.06, 0.06, '#d42636', T(0, 0.86, 0.17, -0.42));
+  }, 15));
+  const torso = new THREE.Group(); torso.position.y = 0.9; body.add(torso);
+  torso.add(part(g => {
+    g.sphere(0.27, 9, 7, C.red, T(0, 0.12, 0, 0, 0, 0, 1, 1.05, 0.9));
+    g.box(0.5, 0.18, 0.3, '#1f6a3a', T(0, 0.3, 0.02)); // green shawl
+    g.ball(0.04, 0, C.gold, T(0, 0.28, 0.2));
+  }, 16));
+  const arm = side => { const p = pivot(side * 0.26, 0.32, 0, part(g => { g.cyl(0.075, 0.07, 0.38, 6, C.red, T(0, -0.19, 0)); g.cyl(0.085, 0.085, 0.07, 6, C.fur, T(0, -0.39, 0)); g.ball(0.07, 1, C.skin, T(0, -0.47, 0)); }, 17 + side)); p.rotation.z = side * 0.15; return p; };
+  const armL = arm(-1), armR = arm(1); torso.add(armL, armR);
+  const head = new THREE.Group(); head.position.y = 0.52; torso.add(head);
+  head.add(part(g => {
+    g.sphere(0.19, 9, 7, C.skin, T(0, 0.06, 0));
+    g.sphere(0.2, 9, 6, '#f4f1ea', T(0, 0.13, -0.03, 0, 0, 0, 1.05, 0.85, 1.05)); // white hair
+    g.ball(0.11, 1, '#f4f1ea', T(0, 0.3, -0.1)); // the bun
+    g.torus(0.045, 0.012, 4, 10, '#c8a040', T(-0.07, 0.07, 0.18)); g.torus(0.045, 0.012, 4, 10, '#c8a040', T(0.07, 0.07, 0.18));
+    g.ball(0.022, 0, C.black, T(-0.07, 0.07, 0.17)); g.ball(0.022, 0, C.black, T(0.07, 0.07, 0.17));
+    g.ball(0.035, 0, C.cheek, T(-0.12, 0.0, 0.14)); g.ball(0.035, 0, C.cheek, T(0.12, 0.0, 0.14));
+    g.ball(0.035, 1, '#e88a7a', T(0, 0.02, 0.19));
+    g.box(0.06, 0.015, 0.02, '#a83a3a', T(0, -0.05, 0.17));
+  }, 18));
+  root.userData = { body, torso, head, armL, armR, legL, legR, phase: 0, pose: 'idle', t: 0, hipY: 0.5 };
   root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return root;
 }
-// the dashboard the player sees in first person, with gifts that jostle
-export function makeDash() {
-  // the inside of the sleigh's front, as Santa sees it: a red body that sweeps
-  // up into gold-trimmed sides, with the gifts tucked in behind the rim
+
+// ------------------------------------------------------------------ the Christmas Star
+export function makeStar() {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.42 : 1, a = i / 10 * Math.PI * 2 + Math.PI / 2; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? s.lineTo(x, y) : s.moveTo(x, y); }
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.1, bevelSegments: 2 });
+  g.center();
+  const mat = new THREE.MeshStandardMaterial({ color: '#8a8aa8', roughness: 0.35, metalness: 0.4, emissive: '#ffc840', emissiveIntensity: 0 });
+  const m = new THREE.Mesh(g, mat);
+  m.userData.setLit = k => { mat.emissiveIntensity = k * 4; mat.color.set(k > 0.5 ? '#fff0b0' : '#8a8aa8'); };
+  return m;
+}
+
+// ------------------------------------------------------------------ snow globes (to find while flying)
+let _globeGeo = null;
+export function makeSnowGlobe(seed = 1) {
   const root = new THREE.Group();
-  const g = new Geo(41, 0.025);
-  const HW = 1.75, BOT = -0.95;
-  const rim = x => 0.1 + 0.44 * Math.pow(Math.abs(x) / HW, 2.2);
-  const zc = x => -0.2 * (1 - (x / HW) * (x / HW));
-  const quad = (a, b, c, d, col) => { // a-b-c-d counter-clockwise seen from the camera
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); g.add(geo, col); geo.dispose();
-  };
-  const tube = (p0, p1, r, col) => {
-    const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1), len = a.distanceTo(b);
-    const m = new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1));
-    g.cyl(r, r, len + r, 6, col, m);
-  };
-  const N = 16;
-  for (let i = 0; i < N; i++) {
-    const x0 = -HW + (i / N) * HW * 2, x1 = -HW + ((i + 1) / N) * HW * 2;
-    const y0 = rim(x0), y1 = rim(x1), z0 = zc(x0), z1 = zc(x1);
-    const band = '#8e1422', red = i % 2 ? '#c8202f' : '#c21d2c';
-    quad([x0, BOT, z0], [x1, BOT, z1], [x1, y1 - 0.14, z1], [x0, y0 - 0.14, z0], red);
-    quad([x0, y0 - 0.14, z0], [x1, y1 - 0.14, z1], [x1, y1, z1], [x0, y0, z0], band);
-    tube([x0, y0 + 0.03, z0 + 0.02], [x1, y1 + 0.03, z1 + 0.02], 0.05, C.gold);
-    tube([x0, y0 - 0.16, z0 + 0.02], [x1, y1 - 0.16, z1 + 0.02], 0.018, C.gold);
+  if (!_globeGeo) {
+    const g = new Geo(990, 0.03);
+    g.cyl(0.55, 0.65, 0.35, 12, '#6a3a1a', T(0, 0.17, 0)); g.cyl(0.6, 0.6, 0.06, 12, '#f2c040', T(0, 0.32, 0));
+    g.cyl(0.42, 0.42, 0.06, 12, '#f4f8ff', T(0, 0.38, 0)); // snow inside
+    g.box(0.26, 0.2, 0.22, '#d42636', T(-0.05, 0.51, 0)); g.prism(0.3, 0.14, 0.26, '#f4f8ff', T(-0.05, 0.61, 0));
+    g.cone(0.12, 0.34, 6, '#1f7a3e', T(0.2, 0.58, 0.1));
+    _globeGeo = g.geometry();
   }
-  // the sides run back past Santa, dipping down as they go
-  for (const sd of [-1, 1]) {
-    const x = sd * HW, y0 = rim(HW), z0 = 0, z1 = 1.3, y1 = 0.12;
-    const a = [x, BOT, z0], b = [x, BOT, z1], c = [x, y1, z1], d = [x, y0, z0];
-    if (sd < 0) quad(a, b, c, d, '#b81b2a'); else quad(b, a, d, c, '#b81b2a');
-    tube([x, y0 + 0.03, z0], [x, y1 + 0.03, z1], 0.05, C.gold);
-    g.torus(0.16, 0.03, 3, 12, C.gold, T(x - sd * 0.03, -0.25, 0.55, 0, sd * Math.PI / 2, 0));
-    g.torus(0.09, 0.025, 3, 10, C.gold, T(x - sd * 0.03, -0.25, 0.75, 0, sd * Math.PI / 2, 0));
-  }
-  const m = g.mesh(); m.castShadow = false; m.receiveShadow = false; root.add(m);
-  // gifts tucked in behind the rim
-  const gifts = [];
-  [[-0.95, '#2f9a4e', '#d42636', 0.25], [-0.36, '#d42636', '#f2b838', 0.21], [0.4, '#3a6ad8', '#f2b838', 0.2], [0.98, '#7a3ab8', '#f4f1ea', 0.24]].forEach(([x, c1, c2, w], i) => {
-    const gg = new Geo(50 + i, 0.03);
-    gg.box(w, w * 0.85, w * 0.85, c1, T(0, w * 0.425, 0));
-    gg.box(w * 1.02, w * 0.87, w * 0.16, c2, T(0, w * 0.425, 0)); gg.box(w * 0.16, w * 0.87, w * 0.87, c2, T(0, w * 0.425, 0));
-    gg.torus(w * 0.14, w * 0.05, 3, 6, c2, T(-w * 0.12, w * 0.9, 0, 0, 0, 0.6)); gg.torus(w * 0.14, w * 0.05, 3, 6, c2, T(w * 0.12, w * 0.9, 0, 0, 0, -0.6));
-    const gm = gg.mesh(); gm.castShadow = false;
-    const y0 = rim(x) + 0.07 - w * 0.95;
-    const holder = new THREE.Group(); holder.position.set(x, y0, zc(x) + 0.16); holder.rotation.y = (i % 2 ? 0.25 : -0.2); holder.add(gm); root.add(holder);
-    gifts.push({ obj: holder, x, y0, vx: 0, vy: 0, ox: 0, oy: 0, rz: 0, vr: 0 });
-  });
-  root.userData.gifts = gifts;
+  root.add(new THREE.Mesh(_globeGeo, MAT.vc));
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), new THREE.MeshStandardMaterial({ color: '#d8ecff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false }));
+  glass.position.y = 0.72; root.add(glass);
+  const flakes = new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.35 }));
+  flakes.position.y = 0.72; root.add(flakes); root.userData.flakes = flakes;
   return root;
 }
 

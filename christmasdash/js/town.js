@@ -3,7 +3,7 @@
 // pools of light on the snow, chimney smoke, and the sea, ice or river.
 import { THREE, Geo, T, MAT, haloTexture, Puffs, beamMaterial } from './gfx.js';
 import { rng, fbm, smooth, clamp, lerp } from './util.js';
-import { makeTree, caneGeo, makeAnimal, makeBun } from './models.js';
+import { makeTree, caneGeo, makeAnimal, makeBun, makeElf, animElf, makeMrsClaus, animSanta, makeStar } from './models.js';
 
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -29,6 +29,13 @@ export function heightFn(style) {
     // the ski slope: a long even ramp up the north mountain
     const sx = Math.abs(x + 20);
     if (z < -150 && sx < 70) { const slope = (-z - 150) * 0.62; h = lerp(h, slope, (1 - ss(40, 70, sx)) * ss(-150, -190, z)); }
+    return h;
+  };
+  if (style === 'pole') return (x, z) => {
+    const d = Math.hypot(x, z);
+    let h = 1 + (fbm(x * 0.01 + 5, z * 0.01) - 0.5) * 5 * ss(70, 220, d);
+    h += (fbm(x * 0.03, z * 0.03) - 0.5) * 1.2;
+    h += ss(250, 540, d) * (70 + fbm(x * 0.005, z * 0.005 + 3) * 170);
     return h;
   };
   // countryside
@@ -135,7 +142,7 @@ export function buildTown(def, scene) {
     const y = (gp.getY(i) + gp.getY(i + 1) + gp.getY(i + 2)) / 3, xx = gp.getX(i), zz = gp.getZ(i);
     const ny = triNormalY(gp, i);
     let col = pal.snow;
-    if (y < 0.4 && style !== 'mountain') col = style === 'coast' ? pal.sand : pal.bank;
+    if (y < 0.4 && style !== 'mountain' && style !== 'pole') col = style === 'coast' ? pal.sand : pal.bank;
     if (ny < 0.72) col = pal.rock; // cliffs and steep slopes show rock
     else if (ny < 0.86 && y > 30) col = pal.snowShade;
     cc.set(col).multiplyScalar(0.94 + Math.random() * 0.1);
@@ -151,7 +158,7 @@ export function buildTown(def, scene) {
   } else if (style === 'mountain') {
     const ice = new THREE.Mesh(new THREE.CircleGeometry(72, 40), new THREE.MeshLambertMaterial({ color: '#9ab8ff', emissive: '#1a2a5a' }));
     ice.rotation.x = -Math.PI / 2; ice.position.set(130, 0.15, 50); ice.receiveShadow = true; town.group.add(ice);
-  } else {
+  } else if (style === 'country') {
     const rg = new THREE.PlaneGeometry(36, 1500, 1, 120); rg.rotateX(-Math.PI / 2);
     const rp = rg.attributes.position; for (let i = 0; i < rp.count; i++) { const zz = rp.getZ(i); rp.setX(i, rp.getX(i) + -150 + Math.sin(zz * 0.011) * 40); }
     rg.computeVertexNormals();
@@ -466,6 +473,132 @@ const LANDMARK = {
     town.pools.push([x - 5, z + 14, y + 0.2, 3.5, 0xffb060], [x + 5, z + 14, y + 0.2, 3.5, 0xffb060]);
   },
   pond(town, g, glow, add, x, y, z) { g.cyl(14, 14, 0.2, 18, '#8ab0e8', T(x, y + 0.15, z)); },
+
+  // ---------------------------------------------------------------- the North Pole
+  startower(town, g, glow, add, x, y, z) {
+    // a candy-striped tower with the Christmas Star on top
+    g.cyl(9, 10, 3, 14, '#8a92c8', T(x, y + 1.5, z)); g.cyl(9.2, 9.2, 0.5, 14, '#eef2ff', T(x, y + 3.1, z));
+    const n = 10, H = 42;
+    for (let i = 0; i < n; i++) { const r0 = 5.4 - i * 0.22, r1 = 5.4 - (i + 1) * 0.22; g.cyl(r1, r0, H / n, 14, i % 2 ? '#f4f1ea' : '#d42636', T(x, y + 3 + (i + 0.5) * H / n, z, 0, i * 0.3, 0)); }
+    const top = y + 3 + H;
+    g.cyl(4.4, 3.4, 1.2, 14, '#c8a040', T(x, top + 0.6, z)); g.torus(4.4, 0.25, 4, 18, '#f2c040', T(x, top + 1.3, z, Math.PI / 2));
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.cyl(0.12, 0.12, 1.2, 4, '#c8a040', T(x + Math.cos(a) * 4.2, top + 1.9, z + Math.sin(a) * 4.2)); glow.ball(0.25, 0, ['#ff4040', '#ffd040', '#40ff80', '#40a0ff'][i % 4], T(x + Math.cos(a) * 4.2, top + 2.6, z + Math.sin(a) * 4.2)); }
+    g.cyl(0.5, 0.7, 4, 6, '#c8a040', T(x, top + 3, z));
+    for (let i = 0; i < 6; i++) glow.quad(0.9, 1.4, '#ffd890', T(x + Math.sin(i) * 5.25, y + 6 + i * 6, z + Math.cos(i) * 5.25, 0, i, 0));
+    const star = makeStar(); star.position.set(x, top + 9.5, z); star.scale.setScalar(4.6); town.group.add(star);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: new THREE.Color(1.6, 1.3, 0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    halo.scale.setScalar(70); halo.position.copy(star.position); halo.visible = false; town.group.add(halo);
+    const light = new THREE.PointLight('#ffd890', 0, 260, 1.2); light.position.copy(star.position); town.group.add(light);
+    const S_ = town.landmarks.star = { obj: star, halo, light, pos: star.position.clone(), lit: 0, base: new THREE.Vector3(x, y, z) };
+    S_.set = k => { S_.lit = k; star.userData.setLit(k); halo.visible = k > 0.01; halo.material.opacity = k; light.intensity = k * 900; };
+    S_.set(0);
+    town.anim.push((t) => { star.rotation.y = t * 0.4; if (S_.lit > 0) halo.scale.setScalar(64 + Math.sin(t * 2) * 6 * S_.lit); });
+    town.cyls.push({ x, z, r: 6.5, y1: top + 4 }, { x, z, r: 4, y1: top + 13 });
+    town.perches.push(new THREE.Vector3(x + 4.2, top + 2, z));
+  },
+  workshop(town, g, glow, add, x, y, z) {
+    // Santa's workshop: a long red hall with a clock tower and big green doors
+    const W = 44, D = 20, Hh = 11;
+    g.box(W + 1, 1, D + 1, '#5a5a7a', T(x, y + 0.2, z));
+    g.box(W, Hh, D, '#b81e2c', T(x, y + Hh / 2, z));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(0.6, Hh, 0.6, '#f4f1ea', T(x + sx * W / 2, y + Hh / 2, z + sz * D / 2));
+    g.box(W + 0.6, 0.6, D + 0.6, '#f4f1ea', T(x, y + Hh, z));
+    g.prism(W, 8, D, '#1f5a3a', T(x, y + Hh, z), 0.8); g.prism(W - 0.2, 8, D, '#eef2ff', T(x, y + Hh + 0.25, z), 0.75);
+    // two rows of warm windows front and back
+    for (let i = 0; i < 9; i++) for (const row of [0, 1]) for (const side of [1, -1]) {
+      const wx = x - W / 2 + 3 + i * (W - 6) / 8, wy = y + 3 + row * 4.5;
+      if (row === 0 && side === 1 && Math.abs(wx - x) < 4) continue;
+      glow.quad(1.6, 2.2, ['#ffc070', '#ffb04a', '#ffd890'][(i + row) % 3], T(wx, wy, z + side * (D / 2 + 0.05), 0, side > 0 ? 0 : Math.PI, 0));
+      g.box(2, 0.25, 0.3, '#f4f1ea', T(wx, wy - 1.2, z + side * (D / 2 + 0.1)));
+    }
+    // big doors, candy-cane pillars and a wreath
+    g.box(6, 6.5, 0.3, '#1f6a3a', T(x, y + 3.25, z + D / 2 + 0.1)); g.box(0.2, 6.5, 0.35, '#f2c040', T(x, y + 3.25, z + D / 2 + 0.15));
+    for (const s of [-1, 1]) for (let k = 0; k < 8; k++) g.cyl(0.45, 0.45, 0.9, 8, k % 2 ? '#f4f1ea' : '#d42636', T(x + s * 4.2, y + 0.45 + k * 0.9, z + D / 2 + 0.8, 0, k * 0.5, 0));
+    g.torus(1.4, 0.4, 5, 12, '#1f7a3e', T(x, y + 8.2, z + D / 2 + 0.3)); g.box(0.8, 0.5, 0.2, '#d42636', T(x, y + 7, z + D / 2 + 0.6));
+    glow.quad(5.6, 6, '#ffd08a', T(x, y + 3.2, z + D / 2 + 0.02));
+    // the clock tower in the middle of the roof
+    g.box(7, 9, 7, '#b81e2c', T(x, y + Hh + 8, z)); g.box(7.6, 0.6, 7.6, '#f4f1ea', T(x, y + Hh + 12.6, z));
+    glow.cyl(2.2, 2.2, 0.2, 16, '#fff2c8', T(x, y + Hh + 9, z + 3.6, Math.PI / 2, 0, 0)); g.box(0.2, 1.6, 0.1, '#1a1a1a', T(x, y + Hh + 9.5, z + 3.75)); g.box(1.1, 0.2, 0.1, '#1a1a1a', T(x + 0.4, y + Hh + 9, z + 3.75));
+    g.hip(8, 6, 8, '#1f5a3a', T(x, y + Hh + 12.9, z)); g.hip(7.6, 5.8, 7.6, '#eef2ff', T(x, y + Hh + 13.1, z));
+    g.cyl(0.12, 0.12, 2.5, 4, '#c8a040', T(x, y + Hh + 20, z)); glow.ball(0.5, 0, '#ffd84a', T(x, y + Hh + 21.4, z));
+    // chimneys
+    for (const cx of [-14, 14]) { g.box(2, 7, 2, '#7a3a30', T(x + cx, y + Hh + 5, z - 3)); g.box(2.4, 0.4, 2.4, '#eef2ff', T(x + cx, y + Hh + 8.6, z - 3)); town.smoke.push(new THREE.Vector3(x + cx, y + Hh + 8.8, z - 3)); }
+    // string lights along the eaves
+    for (let i = 0; i <= 44; i++) glow.ball(0.22, 0, ['#ff4040', '#ffd040', '#40a0ff', '#40ff80', '#ff70d0'][i % 5], T(x - W / 2 + i, y + Hh - 0.3 - Math.sin(i / 44 * Math.PI * 6) * 0.25, z + D / 2 + 0.9));
+    town.boxes.push({ x0: x - W / 2 - 1, x1: x + W / 2 + 1, z0: z - D / 2 - 1, z1: z + D / 2 + 1.5, y0: y, y1: y + Hh + 8.5 });
+    town.cyls.push({ x, z, r: 5, y1: y + Hh + 21 });
+    town.pools.push([x, z + D / 2 + 4, y + 0.2, 6, 0xffc070], [x - 12, z + D / 2 + 3, y + 0.2, 4, 0xffb060], [x + 12, z + D / 2 + 3, y + 0.2, 4, 0xffb060]);
+    town.perches.push(new THREE.Vector3(x, y + Hh + 22, z));
+    town.landmarks.workshop = new THREE.Vector3(x, y, z + D / 2 + 3);
+    // elves at the door, waving at the sleigh
+    for (let i = 0; i < 4; i++) { const e = makeElf({ tunic: ['#2a9a54', '#d42636', '#3a6ad8', '#f2b838'][i], hat: ['#d42636', '#2a9a54', '#f2b838', '#3a6ad8'][i] }); e.scale.setScalar(2.4); e.position.set(x - 6 + i * 4, y + 0.3, z + D / 2 + 5 + (i % 2) * 1.5); town.group.add(e); const ph = i * 1.3; town.anim.push((t, dt) => { animElf(e, dt, Math.sin(t * 0.7 + ph) > 0 ? 'wave' : 'idle'); }); }
+  },
+  stables(town, g, glow, add, x, y, z) {
+    // the reindeer stables: eight stalls with a name lantern each
+    const W = 34, D = 12, Hh = 6;
+    g.box(W, Hh, D, '#8a4a2a', T(x, y + Hh / 2, z)); g.box(W + 0.4, 0.4, D + 0.4, '#f4f1ea', T(x, y + Hh, z));
+    g.prism(W, 5, D, '#c41e2e', T(x, y + Hh, z), 0.7); g.prism(W - 0.2, 4.9, D, '#eef2ff', T(x, y + Hh + 0.2, z), 0.65);
+    for (let i = 0; i < 8; i++) {
+      const sx = x - W / 2 + 2.1 + i * (W - 4.2) / 7;
+      g.box(3, 3.4, 0.2, '#5a2a14', T(sx, y + 1.7, z + D / 2 + 0.05)); g.box(3.2, 0.25, 0.3, '#f4f1ea', T(sx, y + 3.5, z + D / 2 + 0.1));
+      g.box(3.2, 0.2, 0.3, '#f4f1ea', T(sx, y + 1.7, z + D / 2 + 0.12, 0, 0, 0.8));
+      glow.box(0.4, 0.5, 0.4, '#ffd08a', T(sx, y + 4.4, z + D / 2 + 0.5));
+    }
+    g.box(5, 2.6, 4, '#d8b860', T(x + W / 2 + 4, y + 1.3, z + 2)); g.box(4, 2, 3.4, '#e8c870', T(x + W / 2 + 4, y + 3.2, z + 2)); // haystack
+    town.boxes.push({ x0: x - W / 2 - 1, x1: x + W / 2 + 1, z0: z - D / 2 - 1, z1: z + D / 2 + 1, y0: y, y1: y + Hh + 5.3 });
+    town.pools.push([x, z + D / 2 + 3, y + 0.2, 8, 0xffb060]);
+    town.landmarks.stables = new THREE.Vector3(x, y, z + D / 2 + 4);
+  },
+  cottage(town, g, glow, add, x, y, z) {
+    // Mrs. Claus's cottage, with cocoa on the go
+    const hp = { x, y, z, ry: 0, w: 12, d: 10, floors: 1, wall: '#f4ead8', roof: '#c41e2e', style: 'steep', seed: 88, lights: true, lit: 1, door: '#1f6a3a', trim: '#2f9a4e' };
+    const info = buildHouse(g, glow, glow, town.pools, hp); info.doorPos = hp.doorPos;
+    town.boxes.push(info.box); town.smoke.push(info.chimney);
+    for (let i = 0; i < 14; i++) { g.box(0.25, 1.2, 0.12, '#f4f1ea', T(x - 9 + i * 1.4, y + 0.6, z + 9)); }
+    g.box(19, 0.15, 0.1, '#f4f1ea', T(x, y + 0.9, z + 9));
+    const mc = makeMrsClaus(); mc.scale.setScalar(2); mc.position.set(info.doorPos[0] + 2, y + 0.2, info.doorPos[1] + 1.5); town.group.add(mc);
+    town.anim.push((t, dt) => { animSanta(mc, dt, Math.sin(t * 0.5) > -0.3 ? 'wave' : 'idle'); });
+    town.landmarks.cottage = new THREE.Vector3(info.doorPos[0], y, info.doorPos[1]);
+    town.landmarks.mrsClaus = mc;
+  },
+  plaza(town, g, glow, add, x, y, z) {
+    // the actual North Pole, striped, with a gold ball on top
+    g.cyl(22, 22, 0.4, 24, '#6a6a92', T(x, y + 0.1, z)); g.cyl(20, 20, 0.42, 24, '#e8eeff', T(x, y + 0.12, z));
+    g.cyl(2, 2.4, 1, 10, '#8a92c8', T(x, y + 0.5, z));
+    for (let i = 0; i < 12; i++) g.cyl(0.8, 0.8, 1, 10, i % 2 ? '#f4f1ea' : '#d42636', T(x, y + 1.5 + i, z, 0, i * 0.4, 0));
+    glow.ball(1.6, 1, '#ffd84a', T(x, y + 14.2, z));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; lamp(town, g, glow, x + Math.cos(a) * 20, y, z + Math.sin(a) * 20); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; const bx = x + Math.cos(a) * 12, bz = z + Math.sin(a) * 12; g.box(3, 0.5, 0.9, '#5a3a24', T(bx, y + 0.6, bz, 0, -a + Math.PI / 2, 0)); }
+    town.cyls.push({ x, z, r: 2.4, y1: y + 16 });
+    town.landmarks.plaza = new THREE.Vector3(x, y, z);
+    town.perches.push(new THREE.Vector3(x, y + 16, z));
+    for (let i = 0; i < 5; i++) { const e = makeElf({ tunic: ['#3a6ad8', '#2a9a54', '#d42636', '#8a3ad8', '#f2b838'][i], hat: ['#f2b838', '#d42636', '#2a9a54', '#2a9a54', '#d42636'][i] }); e.scale.setScalar(2.4); const a = i / 5 * Math.PI * 2; e.position.set(x + Math.cos(a) * 6, y + 0.3, z + Math.sin(a) * 6); e.rotation.y = -a - Math.PI / 2; town.group.add(e); const ph = i; town.anim.push((t, dt) => { animElf(e, dt, Math.sin(t * 0.9 + ph) > 0.2 ? 'wave' : 'idle'); }); }
+  },
+  bigtree(town, g, glow, add, x, y, z) {
+    const tree = makeTree(22, { pot: false, seed: 91 });
+    if (tree.userData.glow) tree.userData.glow.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(2, 2, 2) });
+    tree.position.set(x, y + 0.3, z); tree.traverse(o => { if (o.isMesh) o.castShadow = true; }); town.group.add(tree);
+    town.cyls.push({ x, z, r: 8, y1: y + 22 });
+    town.pools.push([x, z, y + 0.2, 8, 0xffc070]);
+    town.perches.push(new THREE.Vector3(x, y + 23, z));
+  },
+  icespires(town, g, glow, add, x0, y0, z0, lm) {
+    // tall ice crystals out on the plain (the storm hides behind them)
+    const ig = new Geo(4401, 0.08);
+    town.landmarks.spires = [];
+    lm.list.forEach(([x, z, h], i) => {
+      const y = town.H(x, z) - 1, r = rng(500 + i);
+      const lean = (r() - 0.5) * 0.12;
+      ig.cyl(0.4, h * 0.075 + 1.6, h, 5, '#a8c8ff', T(x, y + h / 2, z, lean, r() * 3, -lean));
+      ig.cone(h * 0.06 + 1.2, h * 0.5, 5, '#c8e0ff', T(x + h * 0.08, y + h * 0.25, z + 1.5, 0.25, r() * 3, -0.3));
+      ig.cone(h * 0.05 + 1, h * 0.4, 5, '#98b8f8', T(x - h * 0.07, y + h * 0.2, z - 1, -0.2, r() * 3, 0.3));
+      ig.box(2.6, 0.8, 2.6, '#eef4ff', T(x, y + h + 0.1, z, 0, r() * 3, 0));
+      town.cyls.push({ x, z, r: h * 0.075 + 2.2, y1: y + h + 0.5 });
+      town.landmarks.spires.push({ x, y, z, h, top: new THREE.Vector3(x, y + h + 0.5, z) });
+    });
+    const m = ig.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#1a3070', transparent: true, opacity: 0.92 }));
+    m.castShadow = true; town.group.add(m);
+  },
 };
 
 // ------------------------------------------------------------------ water

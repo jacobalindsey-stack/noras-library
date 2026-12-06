@@ -2,13 +2,15 @@
 // Candy Cane Dash, decorating the town tree, dropping presents to animals,
 // the bell run that plays Jingle Bells, and a visit to the Georgia Buns.
 import { THREE, Geo, T, MAT, haloTexture } from './gfx.js';
-import { makeTree, makePresent, makeAnimal, makeDog, animDog, caneGeo, GIFT_COLORS } from './models.js';
+import { makeTree, makePresent, makeAnimal, makeDog, animDog, caneGeo, GIFT_COLORS, makeReindeer, animReindeer } from './models.js';
+import { NAMES } from './names.js';
+import { isTouch } from './util.js';
 import { S } from './audio.js';
 import { playSong } from './music.js';
 import { clamp, lerp, rand } from './util.js';
 
 export function makeQuest(def, F) {
-  const Q = { dash: DashQuest, tree: TreeQuest, pets: PetsQuest, bells: BellsQuest, buns: BunsQuest }[def.type];
+  const Q = { dash: DashQuest, tree: TreeQuest, pets: PetsQuest, bells: BellsQuest, buns: BunsQuest, rings: RingsQuest, lost: LostQuest, storm: StormQuest }[def.type];
   return new Q(def, F);
 }
 class Quest {
@@ -41,7 +43,7 @@ class DashQuest extends Quest {
     const geo = caneGeo(3);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#6a4010' });
     this.canes = this.pts.map(p => { const m = new THREE.Mesh(geo, mat); m.position.copy(p); const h = halo(new THREE.Color(1.8, 1.3, 0.4), 10); m.add(h); this.add(m); return { m, p, taken: false }; });
-    this.got = 0; this.time = this.def.time || 60; this.idx = 0;
+    this.got = 0; this.time = (this.def.time || 60) * (this.G.level ? this.G.level.quest : 1); this.idx = 0;
     S.newThing(); this.G.ui.toast('Candy Cane Dash! GO!', 2);
   }
   update(dt, t) {
@@ -223,7 +225,7 @@ class BellsQuest extends Quest {
       const h = halo(new THREE.Color(1.6, 1.3, 0.5), 12); grp.add(h);
       this.add(grp); return { grp, m, ring, h, note: notes[i], rung: false, swing: 0 };
     });
-    this.i = 0; this.time = 0; this.limit = 90;
+    this.i = 0; this.time = 0; this.limit = 90; this.k = this.G.level ? this.G.level.quest : 1;
     S.newThing(); this.G.ui.toast('Fly through the bells!', 2.5);
   }
   update(dt, t) {
@@ -242,7 +244,7 @@ class BellsQuest extends Quest {
       b.rung = true; b.swing = 1.2; S.bell(b.grp.position, b.note, 1.4);
       for (let k = 0; k < 16; k++) F.sparks.emit(b.grp.position.x, b.grp.position.y, b.grp.position.z, (Math.random() - 0.5) * 7, Math.random() * 5, (Math.random() - 0.5) * 7, 0.6, 0.9, '#ffe080', 0, 2);
       this.i++;
-      if (this.i >= this.bells.length) { S.bell(F.pos, 392, 1.2); S.bell(F.pos, 494, 1); S.bell(F.pos, 587, 1); this.finish(this.time < 55 ? 3 : this.time < 75 ? 2 : 1); return; }
+      if (this.i >= this.bells.length) { S.bell(F.pos, 392, 1.2); S.bell(F.pos, 494, 1); S.bell(F.pos, 587, 1); this.finish(this.time < 55 * this.k ? 3 : this.time < 75 * this.k ? 2 : 1); return; }
     }
     this.G.ui.questChip(`${ICONS.bell} ${this.i}/${this.bells.length} · ${Math.floor(this.time)}s`);
     if (this.time > this.limit) this.finish(1);
@@ -260,4 +262,192 @@ class BunsQuest extends Quest {
   update() { this.G.ui.questChip(`${ICONS.gift} The Georgia Buns`); }
   end(done) { super.end(done); if (!done && this.F.burrowBeacon) this.F.burrowBeacon.g.visible = false; }
   targetPos() { return this.F.burrowBeacon ? this.F.burrowBeacon.at : null; }
+}
+
+// a glowing hoop of lights to fly through (practice rings, storm lanterns)
+function hoop(r, seed, cols = ['#ff5050', '#60ff90', '#60a0ff', '#ffd040']) {
+  const g = new Geo(seed, 0); g.torus(r, 0.38, 6, 30, '#ffe080', T(0, 0, 0));
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; g.ball(0.5, 0, cols[i % cols.length], T(Math.cos(a) * r, Math.sin(a) * r, 0)); }
+  return g.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6), fog: false }), false);
+}
+const TIPS = () => isTouch() ? [
+  'Hold a finger on the screen and slide it to steer',
+  'Hold BOOST to fly faster',
+  'Tap ROLL for a barrel roll!',
+  'Hold SLOW to slow down',
+  'Candy canes fill your candy magic. When it\'s full, press DASH!',
+  'Snow globes hide in every town. Listen for the twinkle!',
+  'Tap the little map to see the whole town',
+] : [
+  'Steer with the arrow keys or W A S D (or hold the mouse on the sky)',
+  'Hold Space to BOOST',
+  'Press X for a barrel roll!',
+  'Hold Z or Shift to slow down',
+  'Candy canes fill your candy magic. When it\'s full, press C to DASH!',
+  'Snow globes hide in every town. Listen for the twinkle!',
+  'Press M (or click the little map) to see the whole town',
+];
+
+// ------------------------------------------------------------------ the prologue: practice rings over the North Pole
+class RingsQuest extends Quest {
+  start() {
+    const F = this.F;
+    this.rings = F.def.rings.map(([x, y, z], i) => {
+      const grp = new THREE.Group(); grp.position.set(x, y, z);
+      const ring = hoop(6, 860 + i); grp.add(ring);
+      const h = halo(new THREE.Color(1.6, 1.3, 0.5), 18); grp.add(h);
+      this.add(grp); return { grp, ring, h, done: false };
+    });
+    this.i = 0; this.tips = TIPS();
+    this.G.ui.toast(this.tips[0], 5); S.newThing();
+  }
+  update(dt, t) {
+    const F = this.F; if (F.state !== 'fly') return;
+    const cw = F.camera.getWorldPosition(new THREE.Vector3());
+    this.rings.forEach((r, i) => { r.ring.lookAt(cw); const next = i === this.i; r.grp.visible = !r.done; r.ring.scale.setScalar(next ? 1 + Math.sin(t * 6) * 0.07 : 0.8); r.h.material.opacity = next ? 1 : 0.25; });
+    const r = this.rings[this.i];
+    this.G.ui.questChip(`✨ Practice rings ${this.i}/${this.rings.length}`);
+    if (r && r.grp.position.distanceTo(F.pos) < 9.5) {
+      r.done = true; S.bell(r.grp.position, [784, 880, 988, 1047, 1175, 1319, 1568][this.i % 7], 1.2); S.sparkle(null, 1);
+      for (let k = 0; k < 24; k++) F.sparks.emit(F.pos.x, F.pos.y, F.pos.z, (Math.random() - 0.5) * 9, Math.random() * 6, (Math.random() - 0.5) * 9, 0.6, 1, ['#ffd040', '#ff5050', '#60ff90'][k % 3], 0, 2);
+      this.i++;
+      if (this.i >= this.rings.length) { this.finish(); return; }
+      this.G.ui.toast(this.tips[this.i] || 'Through the ring!', 4.5);
+    }
+  }
+  finish() { this.end(true); this.F.quest = null; this.G.ringsDone(); }
+  targetPos() { const r = this.rings && this.rings[this.i]; return r ? r.grp.position : null; }
+}
+
+// ------------------------------------------------------------------ a lost reindeer: follow the hoofprints, and come in slowly
+let _hoof = null;
+function hoofTexture() {
+  if (_hoof) return _hoof;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,220,120,0.55)'); g.addColorStop(1, 'rgba(255,200,80,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#fff2b0';
+  for (const s of [-1, 1]) { x.beginPath(); x.ellipse(32 + s * 6, 32, 5, 10, s * 0.15, 0, Math.PI * 2); x.fill(); }
+  _hoof = new THREE.CanvasTexture(c); return _hoof;
+}
+class LostQuest extends Quest {
+  start() {
+    const F = this.F, L = this.L = F.def.lost;
+    this.st = this.G.save.towns[F.townIdx];
+    this.spot = clamp(this.st.lostAt || 0, 0, L.spots.length - 1);
+    this.name = NAMES.reindeer[L.r];
+    const d = this.deer = makeReindeer(40 + L.r); d.scale.setScalar(1.7); this.add(d);
+    this.glow = halo(new THREE.Color(1.4, 1.2, 0.5), 9); d.add(this.glow); this.glow.position.y = 0.4;
+    this.pos = this.spotPos(this.spot); d.position.copy(this.pos);
+    this.prints = [];
+    const L0 = L.from || [0, 0], from = this.spot > 0 ? this.spotPos(this.spot - 1) : new THREE.Vector3(L0[0], Math.max(F.town.H(L0[0], L0[1]), 0) + 25, L0[1]);
+    this.trail(from, this.pos);
+    this.hop = null; this.warnT = 0; this.joined = false;
+    S.newThing(); this.G.ui.toast(`Find ${this.name}! Follow the golden hoofprints`, 3.5);
+  }
+  spotPos(i) { const [x, z, y] = this.L.spots[i]; return new THREE.Vector3(x, y != null ? y : Math.max(this.F.town.H(x, z), 0) + 0.15, z); }
+  trail(a, b) {
+    this.prints.forEach(p => { this.F.scene.remove(p.s); }); this.prints = [];
+    const n = Math.max(4, Math.floor(a.distanceTo(b) / 16));
+    for (let i = 1; i < n; i++) {
+      const k = i / n, p = a.clone().lerp(b, k); p.y += Math.sin(k * Math.PI) * 18 + (1 - k) * 4 + 3;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: hoofTexture(), color: new THREE.Color(1.6, 1.3, 0.6), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+      s.scale.setScalar(4.5); s.position.copy(p); s.material.rotation = i * 0.5; this.F.scene.add(s); this.objs.push(s); this.prints.push({ s, p, got: false, ph: i });
+    }
+  }
+  update(dt, t) {
+    const F = this.F, d = this.deer;
+    this.prints.forEach(p => { if (p.got) return; p.s.material.opacity = 0.6 + Math.sin(t * 4 + p.ph) * 0.3; if (F.pos.distanceTo(p.p) < 7) { p.got = true; p.s.visible = false; S.pick(Math.min(8, p.ph)); } });
+    if (this.joined) return;
+    if (this.hop) { // leaping to the next hiding place
+      this.hop.t += dt; const k = Math.min(1, this.hop.t / 2.4);
+      d.position.lerpVectors(this.hop.a, this.hop.b, k); d.position.y += Math.sin(k * Math.PI) * 26;
+      d.rotation.y = Math.atan2(this.hop.b.x - this.hop.a.x, this.hop.b.z - this.hop.a.z);
+      animReindeer(d, dt, 1.4, false);
+      if (k >= 1) { this.hop = null; this.pos.copy(d.position); S.hooves(this.pos); }
+      return;
+    }
+    animReindeer(d, dt, 0.35, true);
+    d.rotation.y += Math.sin(t * 0.7) * dt * 0.4;
+    if (F.state !== 'fly') return;
+    const hd = Math.hypot(F.pos.x - this.pos.x, F.pos.z - this.pos.z), vd = Math.abs(F.pos.y - this.pos.y);
+    const last = this.spot >= this.L.spots.length - 1;
+    this.G.ui.questChip(`🦌 Find ${this.name}` + (last ? ' · come in slowly' : ''));
+    if (this.warnT > 0) this.warnT -= dt;
+    if (!last && hd < 34 && vd < 40) {
+      // off he goes to the next spot
+      this.spot++; this.st.lostAt = this.spot; this.G.persist();
+      const b = this.spotPos(this.spot);
+      this.hop = { a: this.pos.clone(), b, t: 0 }; this.trail(this.pos.clone(), b);
+      S.jingle(this.pos, 1.4, 7); S.hooves(this.pos);
+      this.G.ui.toast(this.spot === 1 ? `${this.name} leapt away! Follow the hoofprints` : `There he goes again! ${this.name} is shy: come in SLOWLY`, 3.5);
+      return;
+    }
+    if (last && hd < 16 && vd < 18) {
+      if (F.speed < 20.5) this.join();
+      else if (this.warnT <= 0) { this.warnT = 3; S.jingle(this.pos, 1, 4); this.G.ui.toast(`Too fast! ${this.name} is shy. Hold SLOW and come back`, 3); }
+    }
+  }
+  join() {
+    this.joined = true;
+    const F = this.F, wp = this.deer.position.clone();
+    this.end(true); F.quest = null;
+    this.G.reindeerFound(this.L.r, wp);
+  }
+  targetPos() { return this.deer ? this.deer.position.clone().add(new THREE.Vector3(0, 6, 0)) : null; }
+}
+
+// ------------------------------------------------------------------ the storm: lanterns home, the last reindeer, and the Star
+class StormQuest extends Quest {
+  start() {
+    const F = this.F, def = F.def;
+    this.lanterns = def.lanterns.map(([x, y, z], i) => {
+      const grp = new THREE.Group(); grp.position.set(x, y, z);
+      const lg = new Geo(880 + i, 0.02); lg.sphere(1.3, 10, 8, '#ff9a3a', T(0, 0, 0, 0, 0, 0, 1, 1.25, 1)); lg.cyl(0.7, 0.9, 0.3, 8, '#c8a040', T(0, 1.65, 0)); lg.cyl(0.9, 0.7, 0.3, 8, '#c8a040', T(0, -1.65, 0));
+      const lm = lg.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(2.2, 1.6, 1.1), fog: false }), false); grp.add(lm);
+      const ring = hoop(6.5, 900 + i, ['#ffb040', '#ffd890', '#ff7a3a']); grp.add(ring);
+      const h = halo(new THREE.Color(1.8, 1.1, 0.4), 26); grp.add(h);
+      this.add(grp); return { grp, ring, h, lm, done: false };
+    });
+    const spire = F.town.landmarks.spires[def.lost.spire];
+    this.bl = makeReindeer(47); this.bl.scale.setScalar(1.8); this.bl.position.copy(spire.top); this.add(this.bl);
+    this.blGlow = halo(new THREE.Color(1.4, 1.2, 0.6), 10); this.bl.add(this.blGlow); this.blGlow.position.y = 0.4;
+    this.blName = NAMES.reindeer[def.lost.r]; this.blFound = !!this.G.save.found[def.lost.r]; if (this.blFound) this.bl.visible = false;
+    const star = F.town.landmarks.star; this.star = star;
+    const sg = new THREE.Group(); sg.position.copy(star.pos); const sr = hoop(12, 960, ['#fff2a0', '#ffd040']); sg.add(sr); sg.visible = false; this.add(sg); this.starRing = { grp: sg, ring: sr };
+    this.i = 0; this.time = 0; this.lit = false;
+    F.setStorm(1); star.set(F.starGlow());
+    S.whoosh(); this.G.ui.toast('Follow the lanterns through the storm!', 3.5);
+  }
+  update(dt, t) {
+    const F = this.F;
+    const cw = F.camera.getWorldPosition(new THREE.Vector3());
+    this.lanterns.forEach((l, i) => { l.ring.lookAt(cw); const next = i === this.i; l.grp.visible = !l.done; l.ring.visible = next || i === this.i + 1; l.ring.scale.setScalar(next ? 1 + Math.sin(t * 5) * 0.06 : 0.75); l.h.material.opacity = next ? 1 : 0.4; l.grp.position.y += Math.sin(t * 1.3 + i) * 0.01; });
+    if (!this.blFound) { animReindeer(this.bl, dt, 0.6, true); this.bl.rotation.y = Math.sin(t * 0.8) * 0.8; }
+    this.starRing.ring.lookAt(cw);
+    if (F.state !== 'fly' || this.lit) return;
+    this.time += dt;
+    const l = this.lanterns[this.i];
+    if (l && l.grp.position.distanceTo(F.pos) < 10.5) {
+      l.done = true; this.i++; S.bell(l.grp.position, [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319][(this.i - 1) % 10], 1.1);
+      for (let k = 0; k < 20; k++) F.sparks.emit(F.pos.x, F.pos.y, F.pos.z, (Math.random() - 0.5) * 8, Math.random() * 5, (Math.random() - 0.5) * 8, 0.6, 1, ['#ffb040', '#ffd890'][k % 2], 0, 2);
+      if (this.i === 5 && !this.blFound) this.G.ui.toast(`Look! ${this.blName}, on top of the ice spire!`, 3.5);
+    }
+    if (!this.blFound && this.bl.position.distanceTo(F.pos) < 15) {
+      this.blFound = true; const wp = this.bl.position.clone(); this.bl.visible = false;
+      this.G.reindeerFound(this.F.def.lost.r, wp, true);
+    }
+    const ready = this.i >= this.lanterns.length && this.blFound;
+    this.starRing.grp.visible = ready;
+    this.G.ui.questChip(ready ? '⭐ Fly to the Christmas Star!' : `🏮 ${this.i}/${this.lanterns.length}` + (this.blFound ? ' · 🦌 8/8' : ` · find ${this.blName}`));
+    if (ready && F.pos.distanceTo(this.star.pos) < 16) {
+      this.lit = true;
+      const stars = this.time < 120 ? 3 : this.time < 180 ? 2 : 1;
+      this.G.save.storm = { best: Math.min(this.G.save.storm.best || 999, Math.round(this.time)), stars: Math.max(this.G.save.storm.stars || 0, stars) };
+      this.end(true); F.quest = null; F.lightStar(stars);
+    }
+  }
+  targetPos() {
+    if (this.i >= this.lanterns.length || (this.i >= 5 && !this.blFound)) return !this.blFound ? this.bl.position.clone().add(new THREE.Vector3(0, 5, 0)) : this.star.pos;
+    const l = this.lanterns[this.i]; return l ? l.grp.position : null;
+  }
 }

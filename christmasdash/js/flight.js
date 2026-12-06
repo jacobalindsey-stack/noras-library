@@ -4,12 +4,13 @@
 // rooftop landings that carry you into the chimney.
 import { THREE, makeSky, makeSnow, Puffs, haloTexture, MAT, Geo, T, beamMaterial } from './gfx.js';
 import { buildTown } from './town.js';
-import { makeReindeer, animReindeer, makeSleigh, makeDash, makeSanta, animSanta, makeElfy, animElf, makePresent, GIFT_COLORS, makeTree } from './models.js';
+import { makeReindeer, animReindeer, makeSanta, animSanta, makeElfy, animElf, makePresent, GIFT_COLORS, makeTree, makeSnowGlobe } from './models.js';
+import { makeSleigh, makeDash, updateDash } from './sleigh.js';
 import { S, Wind, SleighBells, Spot, setReverb, setListener, stopLoops } from './audio.js';
 import { playSong, setTempo, setKey } from './music.js';
 import { clamp, damp, angDiff, lerp, rand, smooth } from './util.js';
 import { TOWNS } from './towns.js';
-import { NAMES } from './names.js';
+import { NAMES, PAINTS } from './names.js';
 import { makeQuest } from './quests.js';
 import { drawElfFace } from './ui.js';
 
@@ -30,21 +31,21 @@ export class Flight {
     this.rig = new THREE.Group(); sc.add(this.rig);
     this.camHolder = new THREE.Group(); this.rig.add(this.camHolder); this.camHolder.add(this.camera);
     // dashboard and lantern in first person
-    this.dash = makeDash(); this.dash.position.set(0, -1.02, -1.75); this.camera.add(this.dash); this.seatPitch = -0.11;
+    this.seatPitch = -0.11;
+    this.paint = null; this.setPaint(G.save.paint || 'classic');
     const lg = new Geo(5, 0); lg.box(0.16, 0.24, 0.16, '#ffcf6a', T(0, 0.12, 0)); const lantern = lg.mesh(MAT.glow, false);
     const lf = new Geo(6, 0.02); lf.box(0.24, 0.05, 0.24, '#2a2020', T(0, 0.27, 0)); lf.box(0.24, 0.04, 0.24, '#2a2020', T(0, -0.02, 0)); lf.cyl(0.02, 0.02, 0.5, 4, '#c8a040', T(0, -0.3, 0)); lantern.add(lf.mesh(MAT.vc, false));
     lantern.visible = false;
     this.lantern = new THREE.PointLight('#ffb070', 3.2, 16, 1.6); this.lantern.position.set(0, 0.6, 0.4); this.camera.add(this.lantern);
     // the sleigh lamp: a warm glow on the team
     this.lamp = new THREE.SpotLight('#ffc080', 30, 26, 0.36, 0.6, 1.3); this.lamp.position.set(0, 1.3, 0.5); this.lamp.target.position.set(0, -1.4, -7); this.camera.add(this.lamp, this.lamp.target);
-    // the whole sleigh with Santa, for landings, takeoffs and the title
-    this.sleigh = makeSleigh(); sc.add(this.sleigh); this.sleigh.visible = false;
+    // Santa, for landings, takeoffs and the title (the sleigh itself is made in setPaint)
     this.santa = makeSanta(); this.santa.scale.setScalar(0.9); sc.add(this.santa); this.santa.visible = false;
-    // the team
+    // the team: all eight are made, and as many as Santa has found pull the sleigh
     this.deer = [];
-    const anchors = [[-0.8, -8.9, -1.25], [0.8, -8.9, -1.25], [-0.8, -4.9, -1.38], [0.8, -4.9, -1.38]];
-    anchors.forEach(([x, z, y], i) => { const d = makeReindeer(10 + i); d.scale.setScalar(1.1); d.userData.anchor = new THREE.Vector3(x, y, z); sc.add(d); this.deer.push(d); });
-    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
+    for (let i = 0; i < 8; i++) { const d = makeReindeer(10 + i); d.scale.setScalar(1.1); d.userData.anchor = new THREE.Vector3(); d.visible = false; sc.add(d); this.deer.push(d); }
+    this.setTeam(G.save.team || 4);
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 3), 3));
     this.reins = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: '#d8a840' })); this.reins.frustumCulled = false; sc.add(this.reins);
     // lights
     this.hemi = new THREE.HemisphereLight('#7a7cff', '#1a1640', 1.1); sc.add(this.hemi);
@@ -56,7 +57,8 @@ export class Flight {
     // Elfy
     this.elfyObj = makeElfy(); this.elfyObj.visible = false; sc.add(this.elfyObj);
     this.elfyHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: new THREE.Color(0.4, 1.6, 0.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.elfyHalo.scale.setScalar(14); sc.add(this.elfyHalo); this.elfyHalo.visible = false;
-    this.elfyDash = makeElfy(); this.elfyDash.scale.setScalar(0.42); this.elfyDash.position.set(0.95, 0.18, -0.05); this.elfyDash.rotation.y = -0.5; this.elfyDash.visible = false; this.dash.add(this.elfyDash);
+    this.elfyDash = makeElfy(); this.elfyDash.scale.setScalar(0.42); this.elfyDash.position.set(0.96, 0.22, -0.04); this.elfyDash.rotation.y = -0.5; this.elfyDash.visible = false; this.dash.add(this.elfyDash);
+    this.globeObjs = []; this.storm = 0; this.gust = new THREE.Vector3(); this.dawn = 0;
     this.town = null; this.townIdx = -1;
     this.state = 'off';
     this.pos = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.bank = 0; this.speed = 24;
@@ -64,15 +66,57 @@ export class Flight {
     this.fov = 70; this.elfyT = 30 + Math.random() * 30; this.elfy = null;
     this.beacons = []; this.tsec = 0;
   }
+  // ---------------------------------------------------------------- the sleigh and the team
+  setPaint(key) {
+    if (!PAINTS[key]) key = 'classic';
+    if (this.paint === key && this.dash) return;
+    this.paint = key;
+    const dispose = o => o && o.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); });
+    const oldDash = this.dash, oldSleigh = this.sleigh;
+    this.dash = makeDash(key); this.dash.position.set(0, -1.02, -1.75); this.camera.add(this.dash);
+    if (oldDash) {
+      this.dash.visible = oldDash.visible;
+      oldDash.children.filter(c => c === this.elfyDash || (this.quest && c === this.quest.hangPivot)).forEach(c => this.dash.add(c));
+      this.camera.remove(oldDash); dispose(oldDash);
+    }
+    this.sleigh = makeSleigh(key); this.scene.add(this.sleigh);
+    if (oldSleigh) { this.sleigh.visible = oldSleigh.visible; this.sleigh.position.copy(oldSleigh.position); this.sleigh.quaternion.copy(oldSleigh.quaternion); this.scene.remove(oldSleigh); dispose(oldSleigh); }
+    else this.sleigh.visible = false;
+  }
+  setTeam(n) {
+    // pairs from the sleigh out, with a single leader out front when the team is odd
+    this.teamN = clamp(n, 4, 8);
+    const pairs = Math.floor(this.teamN / 2), lead = this.teamN % 2;
+    let k = 0;
+    for (let row = 0; row < pairs; row++) for (const sx of [-0.8, 0.8]) { const d = this.deer[k++]; d.userData.anchor.set(sx, -1.38 + row * 0.12, -4.9 - row * 4); d.userData.row = row; d.userData.col = sx < 0 ? 0 : 1; d.visible = true; }
+    if (lead) { const d = this.deer[k++]; d.userData.anchor.set(0, -1.38 + pairs * 0.12, -4.9 - pairs * 4); d.userData.row = pairs; d.userData.col = 2; d.visible = true; }
+    for (; k < 8; k++) this.deer[k].visible = false;
+    this.team = this.deer.slice(0, this.teamN);
+    if (this.pos) this.snapDeer();
+  }
+  // how the upgrades and the team change the flying
+  stat(k) {
+    const U = this.G.save.upgrades || {}, lv = n => U[n] || 0, extra = this.teamN - 4;
+    if (k === 'speed') return 1 + lv('speed') * 0.06 + extra * 0.025;
+    if (k === 'drain') return 0.22 * (1 - lv('boost') * 0.17) * (1 - extra * 0.03);
+    if (k === 'fill') return 0.07 * (1 + lv('boost') * 0.25 + extra * 0.04);
+    if (k === 'magnet') return [0, 9, 15, 22][lv('magnet')];
+    if (k === 'magic') return 0.05 * (1 + lv('whistle') * 0.25);
+    return 1;
+  }
   // ---------------------------------------------------------------- town
-  loadTown(i) {
-    if (this.townIdx === i && this.town) return;
-    if (this.town) { this.town.dispose(); this.beacons.forEach(b => this.scene.remove(b.g)); this.beacons = []; if (this.gate) { this.scene.remove(this.gate); this.gate = null; } if (this.skyObj) this.scene.remove(this.skyObj); }
+  loadTown(i, force) {
+    if (this.townIdx === i && this.town && !force) return;
+    if (this.quest) { this.quest.end(false); this.quest = null; }
+    if (this.town) { this.town.dispose(); this.beacons.forEach(b => { this.scene.remove(b.g); this.scene.remove(b.star); }); this.beacons = []; if (this.gate) { this.scene.remove(this.gate); this.gate = null; } if (this.skyObj) this.scene.remove(this.skyObj); }
+    this.globeObjs.forEach(o => this.scene.remove(o.g)); this.globeObjs = [];
     stopLoops(l => l instanceof Spot);
     const def = TOWNS[i];
     this.def = def; this.townIdx = i;
     this.skyObj = makeSky(def.sky); this.scene.add(this.skyObj);
     this.scene.fog = new THREE.FogExp2(def.fog.color, def.fog.density);
+    this.skyBase = { top: new THREE.Color(def.sky.top), mid: new THREE.Color(def.sky.mid), hor: new THREE.Color(def.sky.horizon), fog: new THREE.Color(def.fog.color), fogD: def.fog.density, hemi: def.hemi[2], moon: def.moon[1] };
+    this.storm = 0; this.stormT = 0;
     this.hemi.color.set(def.hemi[0]); this.hemi.groundColor.set(def.hemi[1]); this.hemi.intensity = def.hemi[2];
     this.moon.color.set(def.moon[0]); this.moon.intensity = def.moon[1];
     this.moonDir = new THREE.Vector3(...def.sky.moonDir).normalize();
@@ -83,6 +127,9 @@ export class Flight {
     this.town.houses.forEach((h, k) => this.beacons.push(this.makeBeacon(h, k)));
     if (this.town.landmarks.burrow) { const b = this.town.landmarks.burrow; this.burrowBeacon = this.makeBeacon({ roofTop: b.roofTop, chimney: b.chimney, ry: 0, burrow: true }, 99); this.burrowBeacon.g.visible = false; this.beacons.push(this.burrowBeacon); }
     this.refreshDelivered();
+    this.buildGlobes();
+    if (this.town.landmarks.star) this.town.landmarks.star.set(this.starGlow());
+    if (def.style === 'pole' && this.G.save.chapter >= 5) this.setDawn(0.75);
     // the town tree gets its own light (dark until it's decorated)
     const tr = this.town.landmarks.tree;
     if (tr) {
@@ -126,6 +173,15 @@ export class Flight {
     if (this.treeLight) this.treeLight.intensity = 60;
     this.town.anim.push(t => { if (lit.userData.glow) lit.userData.glow.material.color.setScalar(1.6 + Math.sin(t * 3) * 0.5); });
   }
+  // how bright the Christmas Star is: dark after the storm, a little brighter with every house, blazing once it's lit
+  starGlow() { const sv = this.G.save; if (sv.chapter >= 5) return 1; let n = 0; sv.towns.forEach(t => n += Object.keys(t.houses).length); return Math.min(0.45, n * 0.03); }
+  // the quest that starts by itself at the North Pole (practice rings, or the storm)
+  autoQuest() {
+    if (this.def.style !== 'pole' || this.quest || this.state !== 'fly') return;
+    const m = this.G.poleMode();
+    if (m === 'prologue' && !this.G.save.pole.rings) this.startQuest({ id: 'rings', type: 'rings', title: 'Practice rings' });
+    if (m === 'storm') this.startQuest({ id: 'storm', type: 'storm', title: 'Through the storm' });
+  }
   questActive(type) { return this.quest && this.quest.type === type; }
   // ---------------------------------------------------------------- modes
   enter(o = {}) {
@@ -136,9 +192,10 @@ export class Flight {
     if (!this.wind) { this.wind = new Wind(); this.bells = new SleighBells(); }
     playSong(this.def.song, { fade: 1.2 });
     this.targetIdx = this.pickDefaultTarget();
-    G.ui.mode('flight'); this.refreshHud();
+    G.ui.mode(o.from === 'story' ? null : 'flight'); this.refreshHud();
     this.elfyClear();
-    if (o.from === 'title') this.startAttract();
+    if (o.from === 'story') { this.state = 'shot'; }
+    else if (o.from === 'title') this.startAttract();
     else if (o.from === 'house') this.startTakeoff(o.house);
     else if (o.from === 'town') this.startFresh(true);
     else this.startFresh(false);
@@ -148,10 +205,11 @@ export class Flight {
     const s = this.def.start;
     this.pos.set(s[0], s[1], s[2]); this.yaw = this.def.startYaw || 0; this.pitch = -0.08; this.bank = 0; this.speed = 24;
     this.firstPerson(); this.state = 'fly'; this.snapDeer();
-    if (arrive) { this.G.ui.toast(`${this.def.name} · ${this.def.kind}`, 3); S.chime(); }
+    if (arrive) { this.G.ui.toast(`${this.def.name}` + (this.def.kind ? ` · ${this.def.kind}` : ''), 3); S.chime(); }
+    this.autoQuest();
   }
   firstPerson() { this.dash.visible = true; this.sleigh.visible = false; this.santa.visible = false; this.camHolder.position.set(0, 0, 0); this.camHolder.quaternion.identity(); this.camera.position.set(0, 0, 0); this.camera.quaternion.identity(); this.camera.rotation.x = this.seatPitch; }
-  snapDeer() { this.applyRig(); this.deer.forEach(d => { d.position.copy(this.rig.localToWorld(d.userData.anchor.clone())); d.quaternion.copy(this.rig.quaternion).multiply(_q.setFromAxisAngle(UP, Math.PI)); }); }
+  snapDeer() { this.applyRig(); this.team.forEach(d => { d.position.copy(this.rig.localToWorld(d.userData.anchor.clone())); d.quaternion.copy(this.rig.quaternion).multiply(_q.setFromAxisAngle(UP, Math.PI)); }); }
   applyRig() { this.rig.position.copy(this.pos); this.rig.rotation.set(this.pitch, this.yaw, this.bank + this.spin(), 'YXZ'); this.rig.updateMatrixWorld(true); }
   spin() { if (this.rollT <= 0) return 0; const k = 1 - this.rollT / 0.75; return -this.rollDir * Math.PI * 2 * smooth(k); }
   fwd(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
@@ -178,12 +236,15 @@ export class Flight {
     else if (this.state === 'landing') this.landing(dt);
     else if (this.state === 'takeoff') this.takeoff(dt);
     else if (this.state === 'gate') this.gateFly(dt);
+    else if (this.state === 'shot') this.shotTick(dt);
+    else if (this.state === 'starlit') this.starlit(dt);
     // deer follow on springs
     this.updateDeer(dt);
     // world
     const cw = this.camera.getWorldPosition(_v2);
     this.skyObj.update({ position: cw }, t);
     this.snow.update({ position: cw }, t);
+    if (this.snow2 && this.snow2.visible) this.snow2.update({ position: cw }, t);
     this.town.update(t, dt, { position: cw });
     this.moon.target.position.copy(this.pos); this.moon.position.copy(this.pos).addScaledVector(this.moonDir, 260);
     this.sparks.update(dt);
@@ -227,17 +288,20 @@ export class Flight {
     const ax = inp.axis();
     if (ax.x || ax.y) { sx = ax.x; sy = ax.y; steering = true; }
     // Easy Flight: the sleigh flies itself to the picked place
-    if (G.easy && !steering && this.target) { const a = this.autopilot(); sx = a.sx; sy = a.sy; }
+    const nav = this.navPos();
+    if (G.easy && !steering && nav) { const a = this.autopilot(nav); sx = a.sx; sy = a.sy; }
     this.steer = sx;
     // ---- speed
-    const boost = (ui.hold.boost.held || inp.key('Space')) && this.stamina > 0.02;
-    const brake = ui.hold.brake.held || inp.key('KeyZ', 'ShiftLeft');
+    const boost = (ui.hold.boost.held || inp.key('Space') || inp.padHeld(0, 7)) && this.stamina > 0.02;
+    const brake = ui.hold.brake.held || inp.key('KeyZ', 'ShiftLeft') || inp.padHeld(1, 6);
     if (boost && !this.wasBoost) S.boost();
     this.wasBoost = boost;
-    if (boost) this.stamina = Math.max(0, this.stamina - dt * 0.22); else this.stamina = Math.min(1, this.stamina + dt * 0.07);
+    if (boost) this.stamina = Math.max(0, this.stamina - dt * this.stat('drain')); else this.stamina = Math.min(1, this.stamina + dt * this.stat('fill'));
     if (this.dashT > 0) this.dashT -= dt; if (this.jetT > 0) this.jetT -= dt; if (this.magnetT > 0) this.magnetT -= dt;
-    let vt = this.dashT > 0 ? 54 : this.jetT > 0 ? 50 : boost ? 40 : brake ? 12 : 24;
-    if (G.easy && !steering && this.target && this.targetDist < 90 && !boost) vt = Math.min(vt, 18);
+    const sp = this.stat('speed');
+    let vt = (this.dashT > 0 ? 54 : this.jetT > 0 ? 50 : boost ? 40 : brake ? 12 : 24) * (brake ? 1 : sp);
+    this.boosting = boost;
+    if (G.easy && !steering && nav && this.targetDist < 90 && !boost) vt = Math.min(vt, 18);
     this.speed = damp(this.speed, vt, boost || this.dashT > 0 ? 2.2 : 1.4, dt);
     // ---- turning
     const rate = 1.08 * (0.78 + 0.22 * clamp(24 / this.speed, 0.5, 1.4));
@@ -249,13 +313,24 @@ export class Flight {
     // ---- move
     const fv = this.fwd(_v);
     this.pos.addScaledVector(fv, this.speed * dt);
+    // ---- the storm pushes the sleigh about in gusts
+    if (this.storm > 0.05) {
+      this.stormT += dt;
+      const k = this.storm * (G.level ? G.level.wind : 1), t = this.stormT;
+      const gx = Math.sin(t * 0.31) * 0.6 + Math.sin(t * 0.83 + 1.7) * 0.4, gz = Math.cos(t * 0.27 + 0.5) * 0.4, gy = Math.sin(t * 0.61) * 0.25;
+      const burst = Math.max(0, Math.sin(t * 0.45)) ** 6;
+      if (burst > 0.4 && !this.gustOn) { this.gustOn = true; S.gust(); } else if (burst < 0.1) this.gustOn = false;
+      this.gust.set(gx * (4 + burst * 9), gy * 3, gz * 3).multiplyScalar(k);
+      this.pos.addScaledVector(this.gust, dt);
+      this.bank += -gx * 0.04 * k * (1 + burst); this.shake = Math.max(this.shake, burst * 0.35 * k);
+    } else this.gust.set(0, 0, 0);
     // ---- keep off the ground and under the clouds
     const gy = Math.max(this.town.H(this.pos.x, this.pos.z), this.def.style === 'coast' ? 0 : -3);
     const minY = gy + 5;
     if (this.pos.y < minY) { this.pos.y = damp(this.pos.y, minY, 10, dt); if (this.pitch < 0.12) this.pitch = damp(this.pitch, 0.2, 6, dt); }
     if (this.pos.y > 175) this.pitch = Math.min(this.pitch, -0.12);
     // ---- soft edge of the world: the sleigh turns home
-    const d = Math.hypot(this.pos.x, this.pos.z), R = 360;
+    const d = Math.hypot(this.pos.x, this.pos.z), R = this.def.style === 'pole' ? 330 : 360;
     if (d > R) { const want = Math.atan2(this.pos.x, this.pos.z); this.yaw += clamp(angDiff(this.yaw, want), -1, 1) * dt * clamp((d - R) / 40, 0, 2.5); if (d > R + 40 && !this.edgeToast) { ui.toast('Turning back to town'); this.edgeToast = true; } } else this.edgeToast = false;
     // ---- bumps: bounce along, never stop
     this.collide();
@@ -270,14 +345,15 @@ export class Flight {
     // ---- dash sparkles
     if (this.dashT > 0 || this.jetT > 0) for (let i = 0; i < 3; i++) { const b = this.rig.localToWorld(_v2.set((Math.random() - 0.5) * 3, -1.5, 2 + Math.random() * 2)); this.sparks.emit(b.x, b.y, b.z, (Math.random() - 0.5) * 2, Math.random(), (Math.random() - 0.5) * 2, 0.5, 1.2, ['#ff5050', '#ffd040', '#60ff90', '#60a0ff', '#ff70d0'][Math.floor(Math.random() * 5)], -0.2); }
     // ---- sound
-    this.wind.set(this.speed, sx);
+    this.wind.set(this.speed + this.storm * (16 + this.gust.length() * 2), sx);
     const lead = this.deer[0].position;
     this.bells.set(this.speed / 24 * 2.4, [lead.x, lead.y, lead.z]);
     setTempo(this.dashT > 0 ? 1.15 : 1); setKey(this.dashT > 0 ? 2 : 0);
-    // ---- collect candy canes
+    // ---- collect candy canes and snow globes
     this.canes(dt);
+    this.globes(dt);
     // ---- landing rings, gate
-    this.targetDist = this.target ? this.pos.distanceTo(this.target.pos) : 999;
+    this.targetDist = nav ? this.pos.distanceTo(nav) : 999;
     for (const b of this.beacons) {
       if (!b.g.visible || b.done) continue;
       if (this.pos.distanceTo(b.g.position) < 10) { this.startLanding(b); return; }
@@ -285,14 +361,18 @@ export class Flight {
     if (this.gate && this.pos.distanceTo(this.gate.position) < 16) { this.startGate(); return; }
     // ---- Elfy
     this.updateElfy(dt);
+    // ---- the dashboard: compass, clock, mittens
+    this.dashTick(dt, sx, boost);
+    G.maps.tickMini(dt, ui.mini);
     // ---- HUD
     ui.setMeters(G.save.magic, this.stamina);
     ui.setFlightButtons({ dash: G.save.magic >= 1 && this.dashT <= 0, drop: this.quest && this.quest.canDrop && this.quest.canDrop(), boostEmpty: this.stamina < 0.05 });
     this.edgeArrow();
     this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
   }
-  autopilot() {
-    const T_ = this.target.pos, dx = T_.x - this.pos.x, dz = T_.z - this.pos.z, hd = Math.hypot(dx, dz);
+  navPos() { const q = this.quest && this.quest.targetPos ? this.quest.targetPos() : null; return q || (this.target ? this.target.pos : null); }
+  autopilot(T_) {
+    const dx = T_.x - this.pos.x, dz = T_.z - this.pos.z, hd = Math.hypot(dx, dz);
     const want = Math.atan2(-dx, -dz), err = angDiff(this.yaw, want);
     let sx = clamp(-err * 1.8, -1, 1);
     let alt = hd > 80 ? Math.max(this.town.H(this.pos.x, this.pos.z) + 40, T_.y + 25) : T_.y;
@@ -365,14 +445,14 @@ export class Flight {
   updateDeer(dt) {
     // the team holds its place ahead of the sleigh and leans into turns
     const flip = _q.setFromAxisAngle(UP, Math.PI);
-    const ground = this.state === 'parked';
+    const ground = this.state === 'parked' || this.state === 'shot';
     const yawRate = this.prevYaw == null ? 0 : angDiff(this.prevYaw, this.yaw) / Math.max(dt, 1e-3); this.prevYaw = this.yaw;
     const pitchRate = this.prevPitch == null ? 0 : (this.pitch - this.prevPitch) / Math.max(dt, 1e-3); this.prevPitch = this.pitch;
-    const flying = this.state === 'fly' || this.state === 'attract' || this.state === 'swoop' || this.state === 'gate';
-    this.deer.forEach((d, i) => {
+    const flying = this.state === 'fly' || this.state === 'attract' || this.state === 'swoop' || this.state === 'gate' || this.state === 'starlit';
+    this.team.forEach((d, i) => {
       const u = d.userData;
       if (flying) {
-        const lead = i < 2 ? 1.6 : 1.0;
+        const lead = 1 + u.row * 0.3;
         const tx = u.anchor.x - clamp(yawRate, -1.5, 1.5) * 1.3 * lead, ty = u.anchor.y + clamp(pitchRate, -1, 1) * 0.35 * lead + Math.sin(this.tsec * 2.2 + i) * 0.06;
         if (!u.lo) u.lo = u.anchor.clone();
         const k = 1 - Math.exp(-3.5 * dt);
@@ -389,12 +469,19 @@ export class Flight {
       }
       animReindeer(d, dt, this.parkedRate ?? Math.max(0.6, this.speed / 24), ground);
     });
-    // reins from the sleigh to the team
-    const r = this.reins.geometry.attributes.position, A = this.deer;
-    const s1 = this.rig.localToWorld(_v.set(-0.45, -0.95, -1.95)), s2 = this.rig.localToWorld(_v2.set(0.45, -0.95, -1.95));
+    // reins from Santa's mittens (or the sleigh front) to the first pair, then pair to pair
+    this.reins.visible = this.state !== 'shot' || this.sleigh.visible;
+    const r = this.reins.geometry.attributes.position, A = this.team;
+    let s1, s2;
+    if (this.dash.visible && this.dash.userData.arms) { s1 = this.dash.userData.arms[0].grip.getWorldPosition(_v); s2 = this.dash.userData.arms[1].grip.getWorldPosition(_v2); }
+    else { s1 = this.rig.localToWorld(_v.set(-0.45, -0.95, -1.95)); s2 = this.rig.localToWorld(_v2.set(0.45, -0.95, -1.95)); }
     const h = i => A[i].position.clone().add(new THREE.Vector3(0, 0.05, 0));
-    const pts = [s1, h(2), s2, h(3), h(2), h(0), h(3), h(1)];
-    pts.forEach((p, i) => r.setXYZ(i, p.x, p.y, p.z)); r.needsUpdate = true;
+    const pts = [s1.clone(), h(0), s2.clone(), h(1)];
+    const pairs = Math.floor(A.length / 2);
+    for (let row = 1; row < pairs; row++) pts.push(h(row * 2 - 2), h(row * 2), h(row * 2 - 1), h(row * 2 + 1));
+    if (A.length % 2) { const L = h(A.length - 1); pts.push(h(A.length - 3), L, h(A.length - 2), L); }
+    for (let i = 0; i < 24; i++) { const p = pts[Math.min(i, pts.length - 1)]; const q = i < pts.length ? p : pts[pts.length - 1]; r.setXYZ(i, q.x, q.y, q.z); }
+    r.needsUpdate = true; this.reins.geometry.setDrawRange(0, pts.length);
   }
   parkDeerPos(i, def) {
     if (!this.park) return def;
@@ -403,7 +490,7 @@ export class Flight {
   // ---------------------------------------------------------------- canes
   canes(dt) {
     const G = this.G, P = this.pos;
-    const reach = this.rollT > 0 || this.dashT > 0 ? 8 : 5.2, mag = this.magnetT > 0 ? 34 : 0;
+    const reach = this.rollT > 0 || this.dashT > 0 ? 8 : 5.2, mag = this.magnetT > 0 ? 34 : this.stat('magnet');
     for (const c of this.town.canes) {
       if (c.taken) continue;
       const dx = c.x - P.x, dy = c.y - P.y, dz = c.z - P.z, d = Math.hypot(dx, dy, dz);
@@ -411,7 +498,8 @@ export class Flight {
       if (d < reach) {
         c.taken = true; c.back = 80;
         S.pick(this.combo); this.combo++; this.comboT = 2;
-        if (G.save.magic < 1) G.save.magic = Math.min(1, G.save.magic + 0.05);
+        G.save.canes = (G.save.canes || 0) + 1; G.save.canesAll = (G.save.canesAll || 0) + 1;
+        if (G.save.magic < 1) G.save.magic = Math.min(1, G.save.magic + this.stat('magic'));
         if (G.save.magic >= 1 && !this.magicToast) { this.magicToast = true; G.ui.toast('Candy magic full! Press DASH', 2.5); S.newThing(); }
         if (G.save.magic < 1) this.magicToast = false;
         for (let i = 0; i < 10; i++) this.sparks.emit(c.x, c.y, c.z, (Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6, 0.5, 0.7, i % 2 ? '#ff4050' : '#ffffff', 0, 2);
@@ -420,41 +508,132 @@ export class Flight {
       }
     }
   }
+  // ---------------------------------------------------------------- snow globes
+  buildGlobes() {
+    const def = this.def, i = this.townIdx; if (!def.globes) return;
+    const got = this.G.save.globes[i] || [];
+    def.globes.forEach(([x, z, dy], k) => {
+      if (got.includes(k)) return;
+      const g = makeSnowGlobe(k), y = Math.max(this.town.H(x, z), 0) + dy;
+      g.position.set(x, y, z); g.scale.setScalar(2.2);
+      const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: new THREE.Color(0.7, 1.1, 1.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      h.scale.setScalar(4.5); h.position.y = 0.7; g.add(h);
+      this.scene.add(g); this.globeObjs.push({ g, k, x, y, z, ping: Math.random() * 2, got: false });
+    });
+  }
+  globes(dt) {
+    for (const o of this.globeObjs) {
+      if (o.got) continue;
+      o.g.rotation.y += dt * 0.8; o.g.position.y = o.y + Math.sin(this.tsec * 1.5 + o.k) * 0.35;
+      if (o.g.userData.flakes) o.g.userData.flakes.rotation.x += dt * 0.6;
+      const d = this.pos.distanceTo(o.g.position);
+      // a twinkle you can hear when one is near
+      if (d < 50) { o.ping -= dt; if (o.ping <= 0) { o.ping = 1.1 + d / 25; S.twinkle([o.x, o.y, o.z]); } }
+      if (d < 6.8) this.takeGlobe(o);
+    }
+  }
+  takeGlobe(o) {
+    const G = this.G, sv = G.save;
+    o.got = true; this.scene.remove(o.g);
+    const list = sv.globes[this.townIdx]; if (!list.includes(o.k)) list.push(o.k);
+    sv.canes += 25; sv.canesAll += 25;
+    S.newThing(); S.sparkle([o.x, o.y, o.z], 2);
+    for (let i = 0; i < 40; i++) this.sparks.emit(o.x, o.y, o.z, (Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8, 0.6, 1.2, ['#ffffff', '#9ad8ff', '#ffd040'][i % 3], 0, 2);
+    G.globeFound(this.townIdx, list.length);
+  }
+  // ---------------------------------------------------------------- dashboard, sky, Santa in his seat
+  dashTick(dt, sx, boost) {
+    let heading = null;
+    const tp = this.quest && this.quest.targetPos ? this.quest.targetPos() : this.target ? this.target.pos : null;
+    if (tp) { const want = Math.atan2(-(tp.x - this.pos.x), -(tp.z - this.pos.z)); heading = angDiff(this.yaw, want); }
+    updateDash(this.dash, { heading, hours: this.G.storyHours(), steer: sx, boost: boost || this.dashT > 0, roll: this.rollT > 0, t: this.tsec }, dt);
+  }
+  // storm (0 calm .. 1 blizzard) and dawn (0 night .. 1 sunrise) both change the sky
+  applySky() {
+    const B = this.skyBase; if (!B) return;
+    const k = this.storm, w = this.dawn, U = this.skyObj.children[0].material.uniforms;
+    const dk = new THREE.Color('#1a1c30'), dm = new THREE.Color('#262a44'), dh = new THREE.Color('#3a3e5a');
+    const wt = new THREE.Color('#3a5aa8'), wm = new THREE.Color('#9a7ab8'), wh = new THREE.Color('#ffb08a');
+    U.top.value.copy(B.top).lerp(wt, w).lerp(dk, k); U.mid.value.copy(B.mid).lerp(wm, w).lerp(dm, k); U.hor.value.copy(B.hor).lerp(wh, w).lerp(dh, k);
+    this.scene.fog.color.copy(B.fog).lerp(new THREE.Color('#8a7aa8'), w * 0.8).lerp(new THREE.Color('#22263e'), k);
+    this.scene.fog.density = lerp(B.fogD, 0.0105, k);
+    this.hemi.intensity = lerp(B.hemi, B.hemi * 0.75, k) + w * 0.5; this.moon.intensity = lerp(B.moon, 0.3, k) * (1 - w * 0.3);
+    this.hemi.color.set(this.def.hemi[0]).lerp(new THREE.Color('#ffc8a8'), w * 0.6);
+    this.skyObj.children.forEach(c => { if (c.material && c.material === this.skyObj.userData.aurMat) c.visible = k < 0.3; });
+    if (this.skyObj.userData.stars) this.skyObj.userData.stars.material.opacity = 1;
+    const su = this.snow.material.uniforms; su.wind.value.set(2 + k * 34, -k * 6, 1 + k * 16); su.bright.value = 1 + k * 0.3;
+    if (!this.snow2) { this.snow2 = makeSnow(this.G.gfx.tier === 'low' ? 1400 : 2400, 50); this.scene.add(this.snow2); }
+    this.snow2.visible = k > 0.05; this.snow2.material.uniforms.wind.value.set(8 + k * 40, -k * 8, 4 + k * 20);
+  }
+  setStorm(k) { this.storm = clamp(k, 0, 1); this.applySky(); }
+  setDawn(k) { this.dawn = clamp(k, 0, 1); this.applySky(); }
+  seatSanta(dt, pose = 'drive') {
+    const q = this.sleigh.quaternion, off = _v.set(0, 0.42, 0.42).applyQuaternion(q);
+    this.santa.position.copy(this.sleigh.position).add(off);
+    this.santa.quaternion.copy(q).multiply(_q.setFromAxisAngle(UP, Math.PI));
+    this.santa.userData.seated = true; animSanta(this.santa, dt, pose);
+  }
   // ---------------------------------------------------------------- the paper list
+  lostDef() { const L = this.def.lost; return L && L.spots ? { id: 'lost' + this.townIdx, type: 'lost', title: `Find ${NAMES.reindeer[L.r]}`, r: L.r } : null; }
+  gateOpen() {
+    const G = this.G;
+    if (this.def.style === 'pole') return G.poleMode() === 'prologue' ? !!G.save.pole.rings : G.poleMode() === 'free';
+    const st = G.save.towns[this.townIdx], delivered = Object.keys(st.houses).length;
+    return delivered >= 5 && (!this.def.lost || !!G.save.found[this.def.lost.r]);
+  }
+  gateLabel() {
+    if (this.def.style === 'pole') return `Fly south to ${TOWNS[0].name} →`;
+    if (this.townIdx < 2) return `Fly to ${TOWNS[this.townIdx + 1].name} →`;
+    return this.G.save.chapter >= 5 ? 'Fly home to the North Pole →' : 'Fly home into the storm →';
+  }
   listItems() {
-    const st = this.G.save.towns[this.townIdx], def = this.def, items = [];
+    const G = this.G, def = this.def, items = [];
+    if (def.style === 'pole') {
+      if (this.quest) items.push({ label: this.quest.def.title, quest: true, story: true, kind: 'quest', q: this.quest.def, done: false });
+      else if (G.poleMode() === 'prologue' && G.save.pole.rings) items.push({ label: 'Practice rings', quest: true, done: true, kind: 'info' });
+      if (this.gateOpen()) items.push({ label: this.gateLabel(), quest: true, kind: 'gate', done: false, pos: this.gatePos() });
+      return items;
+    }
+    const st = G.save.towns[this.townIdx];
     const delivered = Object.keys(st.houses).length;
     def.houses.forEach((h, k) => items.push({ label: `${h.kid}`, done: st.houses[h.id] != null, stars: st.houses[h.id], kind: 'house', k, pos: this.town.houses[k].roofTop.clone().add(new THREE.Vector3(0, 8, 0)), beacon: this.beacons[k] }));
+    const lq = this.lostDef();
+    if (lq) {
+      if (G.save.found[lq.r]) items.push({ label: `Found ${NAMES.reindeer[lq.r]}`, quest: true, done: true, kind: 'info' });
+      else items.push({ label: lq.title, quest: true, story: true, done: false, kind: 'quest', q: lq, isNew: !(st.seen || {})[lq.id] });
+    }
     def.quests.forEach((q, k) => {
       if (delivered < q.after) return;
       items.push({ label: q.title, quest: true, done: st.quests[q.id] != null, stars: st.quests[q.id], isNew: st.quests[q.id] == null && !(st.seen || {})[q.id], kind: 'quest', q, k });
     });
-    if (delivered >= 5) items.push({ label: this.townIdx < 2 ? `Fly to ${TOWNS[this.townIdx + 1].name} →` : 'Fly home to the North Pole →', quest: true, kind: 'gate', done: false, pos: this.gatePos() });
+    if (this.gateOpen()) items.push({ label: this.gateLabel(), quest: true, kind: 'gate', done: false, pos: this.gatePos() });
     return items;
   }
-  gatePos() { return new THREE.Vector3(0, 95, -300); }
+  gatePos() { const g = this.def.gate || [0, 95, -300]; return new THREE.Vector3(g[0], g[1], g[2]); }
   refreshHud() {
     const G = this.G, items = this.listItems();
-    const st = G.save.towns[this.townIdx];
-    const delivered = Object.keys(st.houses).length;
-    items.forEach((it, i) => it.sel = this.target && this.target.i === i);
-    G.ui.renderList(items, { title: this.def.name, count: `${delivered}/5` }, G.listMini);
+    items.forEach((it, i) => it.sel = (this.target && this.target.i === i) || (it.kind === 'quest' && this.quest && this.quest.def.id === it.q.id));
+    let count = '';
+    if (this.def.style !== 'pole') count = `${Object.keys(G.save.towns[this.townIdx].houses).length}/5`;
+    G.ui.renderList(items, { title: this.def.name, count }, G.listMini);
     G.ui.setEasy(G.easy);
     this.items = items;
-    // the gate appears once every house is delivered
-    if (delivered >= 5 && !this.gate) this.makeGate();
+    // the gate appears once the town is done
+    if (this.gateOpen() && !this.gate) this.makeGate();
   }
   pickDefaultTarget() {
     const items = this.listItems(); let best = -1, bd = 1e9;
-    items.forEach((it, i) => { if (it.kind === 'house' && !it.done) { const d = it.pos.distanceTo(this.pos.lengthSq() ? this.pos : new THREE.Vector3(...this.def.start)); if (d < bd) { bd = d; best = i; } } });
+    const from = this.pos.lengthSq() ? this.pos : new THREE.Vector3(...this.def.start);
+    items.forEach((it, i) => { if (it.kind === 'house' && !it.done) { const d = it.pos.distanceTo(from); if (d < bd) { bd = d; best = i; } } });
     if (best < 0) best = items.findIndex(it => it.kind === 'gate');
     this.target = best >= 0 ? { ...items[best], i: best } : null;
     return best;
   }
   pick(i) {
     const it = (this.items || this.listItems())[i]; if (!it) return;
+    if (it.kind === 'info') return;
     if (it.kind === 'quest') {
-      const st = this.G.save.towns[this.townIdx]; st.seen = st.seen || {}; st.seen[it.q.id] = true;
+      const st = this.G.save.towns[this.townIdx]; if (st) { st.seen = st.seen || {}; st.seen[it.q.id] = true; }
       if (!this.quest || this.quest.def.id !== it.q.id) { this.startQuest(it.q); }
       return;
     }
@@ -470,8 +649,8 @@ export class Flight {
   }
   questDone(q, stars) {
     const G = this.G, st = G.save.towns[this.townIdx];
-    const prev = st.quests[q.def.id] || 0;
-    st.quests[q.def.id] = Math.max(prev, stars);
+    if (st && q.def.type !== 'lost') { const prev = st.quests[q.def.id] || 0; st.quests[q.def.id] = Math.max(prev, stars); }
+    if (q.def.type === 'dash') { const n = stars * 10; G.save.canes += n; G.save.canesAll += n; }
     G.persist();
     this.quest = null;
     this.refreshDelivered();
@@ -567,7 +746,7 @@ export class Flight {
     this.park = { pos: roof.clone().add(new THREE.Vector3(0, 0.55, 0)), yaw: parkYaw, dir: ridgeDir, deer: [] };
     // deer stand ahead on the roof
     const side = new THREE.Vector3(-ridgeDir.z, 0, ridgeDir.x);
-    [[-0.8, 9.4], [0.8, 9.4], [-0.8, 5.9], [0.8, 5.9]].forEach(([sx, fz]) => this.park.deer.push(roof.clone().addScaledVector(ridgeDir, fz).addScaledVector(side, sx).add(new THREE.Vector3(0, 1.1, 0))));
+    this.team.forEach(d => { const u = d.userData, sx = u.col === 2 ? 0 : u.col ? 0.8 : -0.8, fz = 5.2 + u.row * 2.7; this.park.deer.push(roof.clone().addScaledVector(ridgeDir, fz).addScaledVector(side, sx).add(new THREE.Vector3(0, 1.1, 0))); });
     this.lFrom = this.pos.clone(); this.lFromYaw = this.yaw; this.lFromPitch = this.pitch;
     this.lMid = roof.clone().addScaledVector(ridgeDir, -14).add(new THREE.Vector3(0, 7, 0));
     this.lTo = this.park.pos.clone().add(new THREE.Vector3(0, 1.45, 0));
@@ -599,7 +778,7 @@ export class Flight {
         this.dash.visible = false; this.sleigh.visible = true; this.santa.visible = true;
         this.sleigh.position.copy(this.park.pos).add(new THREE.Vector3(0, -0.2, 0)); this.sleigh.rotation.set(0, this.park.yaw, 0);
         this.camOutFrom = this.camera.getWorldPosition(new THREE.Vector3());
-        this.santa.position.copy(this.sleigh.position).add(new THREE.Vector3(0, 0.75, 0)).addScaledVector(this.park.dir, -0.4); this.santa.rotation.set(0, this.park.yaw + Math.PI, 0);
+        this.santa.position.copy(this.sleigh.position).add(new THREE.Vector3(0, 0.45, 0)).addScaledVector(this.park.dir, -0.4); this.santa.rotation.set(0, this.park.yaw + Math.PI, 0); this.santa.userData.seated = false;
       }
       const k = smooth(clamp((lt - 1.8) / 1.0, 0, 1));
       // camera swings out to watch from beside the house
@@ -610,7 +789,7 @@ export class Flight {
       // Santa hops from the sleigh to the chimney, then down it
       const ch = h.chimney;
       if (lt > 2.4 && lt < 3.6) {
-        const u = smooth((lt - 2.4) / 1.2); const from = this.sleigh.position.clone().add(new THREE.Vector3(0, 0.75, 0));
+        const u = smooth((lt - 2.4) / 1.2); const from = this.sleigh.position.clone().add(new THREE.Vector3(0, 0.45, 0));
         this.santa.position.lerpVectors(from, ch.clone().add(new THREE.Vector3(0, 0.4, 0)), u); this.santa.position.y += Math.sin(u * Math.PI) * 2.2;
         this.santa.rotation.y = Math.atan2(ch.x - from.x, ch.z - from.z);
         animSanta(this.santa, dt, 'run', 2);
@@ -653,7 +832,7 @@ export class Flight {
     this.pos.copy(this.park.pos).add(new THREE.Vector3(0, 1.45, 0)); this.yaw = this.park.yaw; this.pitch = 0; this.bank = 0; this.rollT = 0; this.applyRig();
     this.sleigh.position.copy(this.park.pos).add(new THREE.Vector3(0, -0.2, 0)); this.sleigh.rotation.set(0, this.park.yaw, 0);
     this.parkedRate = 0.3;
-    this.deer.forEach((d, i) => d.position.copy(this.park.deer[i]));
+    this.team.forEach((d, i) => d.position.copy(this.park.deer[i]));
     this.refreshDelivered(); this.refreshHud();
   }
   takeoff(dt) {
@@ -664,12 +843,12 @@ export class Flight {
     const camPos = this.watchPos(h);
     if (t < 2.6) {
       this.thirdPerson(camPos, ch.clone().lerp(this.park.pos, 0.5).add(new THREE.Vector3(0, -0.5, 0)));
-      if (t < 0.8) { const u = t / 0.8; this.santa.position.set(ch.x, ch.y - 1.6 + u * 2.2, ch.z); animSanta(this.santa, dt, 'wave'); if (!this.hoDone && t > 0.2) { this.hoDone = true; S.ho(ch); S.sparkle(ch, 1.5); for (let i = 0; i < 30; i++) this.sparks.emit(ch.x, ch.y + 0.5, ch.z, (Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4, 0.5, 1.2, ['#ffd040', '#fff', '#ff6070'][i % 3], 0, 2); } }
-      else if (t < 1.8) { const u = smooth((t - 0.8) / 1.0); const to = this.sleigh.position.clone().add(new THREE.Vector3(0, 0.75, 0)).addScaledVector(this.park.dir, -0.4); this.santa.position.lerpVectors(ch.clone().add(new THREE.Vector3(0, 0.6, 0)), to, u); this.santa.position.y += Math.sin(u * Math.PI) * 2; animSanta(this.santa, dt, 'run', 2); this.santa.rotation.y = this.park.yaw + Math.PI; }
-      else { animSanta(this.santa, dt, 'idle'); this.parkedRate = 1.4; if (!this.jingled) { this.jingled = true; S.jingle(this.park.pos, 1.5, 8); } }
+      if (t < 0.8) { const u = t / 0.8; this.santa.userData.seated = false; this.santa.position.set(ch.x, ch.y - 1.6 + u * 2.2, ch.z); animSanta(this.santa, dt, 'wave'); if (!this.hoDone && t > 0.2) { this.hoDone = true; S.ho(ch); S.sparkle(ch, 1.5); for (let i = 0; i < 30; i++) this.sparks.emit(ch.x, ch.y + 0.5, ch.z, (Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4, 0.5, 1.2, ['#ffd040', '#fff', '#ff6070'][i % 3], 0, 2); } }
+      else if (t < 1.8) { const u = smooth((t - 0.8) / 1.0); const to = this.sleigh.position.clone().add(new THREE.Vector3(0, 0.42, 0)).addScaledVector(this.park.dir, -0.42); this.santa.position.lerpVectors(ch.clone().add(new THREE.Vector3(0, 0.6, 0)), to, u); this.santa.position.y += Math.sin(u * Math.PI) * 2; animSanta(this.santa, dt, 'run', 2); this.santa.rotation.y = this.park.yaw + Math.PI; }
+      else { this.seatSanta(dt, 'drive'); this.parkedRate = 1.4; if (!this.jingled) { this.jingled = true; S.jingle(this.park.pos, 1.5, 8); } }
       if (t > 1.9) { // lift off
         const u = (t - 1.9) / 0.7; const lift = u * u * 6;
-        this.sleigh.position.y = this.park.pos.y - 0.2 + lift; this.santa.position.y = this.sleigh.position.y + 0.95;
+        this.sleigh.position.y = this.park.pos.y - 0.2 + lift; this.seatSanta(dt, 'drive');
         this.park.deer.forEach((p, i) => p.y += dt * 5);
       }
     } else {
@@ -677,7 +856,7 @@ export class Flight {
       if (!this.swInit) { this.swInit = true; this.swFrom = this.camera.getWorldPosition(new THREE.Vector3()); this.swFromQ = this.camera.getWorldQuaternion(new THREE.Quaternion()); this.pos.copy(this.sleigh.position).add(new THREE.Vector3(0, 1.55, 0)); this.applyRig(); }
       const u = smooth(clamp((t - 2.6) / 0.9, 0, 1));
       this.pos.addScaledVector(this.fwd(_v), dt * 14 * u); this.pos.y += dt * 6 * u; this.applyRig();
-      this.sleigh.position.copy(this.pos).add(new THREE.Vector3(0, -1.55, 0)); this.santa.position.copy(this.sleigh.position).add(new THREE.Vector3(0, 0.95, 0)).addScaledVector(this.park.dir, -0.4);
+      this.sleigh.position.copy(this.pos).add(new THREE.Vector3(0, -1.55, 0)); this.seatSanta(dt, 'drive');
       this.blendToSeat(u);
       if (u >= 1) { this.swInit = false; this.jingled = false; this.park = null; this.parkedRate = null; this.firstPerson(); this.state = 'fly'; this.speed = 18; G.ui.mode('flight'); this.refreshHud(); this.afterHouse && this.afterHouse(); this.afterHouse = null; }
     }
@@ -702,8 +881,7 @@ export class Flight {
     this.bank = -0.25; this.pitch = Math.cos(a * 2) * 0.1; this.speed = R * w;
     this.applyRig();
     this.sleigh.position.copy(this.pos).add(new THREE.Vector3(0, -1.55, 0)); this.sleigh.rotation.set(0, this.yaw, -0.18);
-    this.santa.position.copy(this.sleigh.position).add(new THREE.Vector3(0, 0.95, 0)).addScaledVector(this.fwd(_v), -0.4); this.santa.rotation.set(0, this.yaw + Math.PI, -0.18);
-    animSanta(this.santa, dt, this.attT % 8 < 2 ? 'wave' : 'idle');
+    this.seatSanta(dt, this.attT % 8 < 2 ? 'wave' : 'drive');
     const back = this.fwd(new THREE.Vector3()).multiplyScalar(-1);
     const side = new THREE.Vector3(-back.z, 0, back.x);
     const orbit = Math.sin(this.attT * 0.15);
@@ -718,10 +896,128 @@ export class Flight {
     this.attT += dt * (1 - u);
     this.pos.addScaledVector(this.fwd(_v), this.speed * dt); this.applyRig();
     this.sleigh.position.copy(this.pos).add(new THREE.Vector3(0, -1.55, 0)); this.sleigh.rotation.set(0, this.yaw, 0);
-    this.santa.position.copy(this.sleigh.position).add(new THREE.Vector3(0, 0.95, 0));
+    this.seatSanta(dt, 'drive');
     this.bank = damp(this.bank, 0, 3, dt);
     this.blendToSeat(u);
-    if (u >= 1) { this.firstPerson(); this.state = 'fly'; this.speed = 22; this.G.ui.mode('flight'); this.refreshHud(); this.G.ui.toast(`${this.def.name} · ${this.def.kind}`, 3); }
+    if (u >= 1) { this.firstPerson(); this.state = 'fly'; this.speed = 22; this.G.ui.mode('flight'); this.refreshHud(); this.G.ui.toast(`${this.def.name}` + (this.def.kind ? ` · ${this.def.kind}` : ''), 3); this.autoQuest(); }
+  }
+  // ---------------------------------------------------------------- story pictures: the camera sets up a scene in the 3D world
+  storyShot(name) {
+    const L = this.town.landmarks, star = L.star, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const gy = (x, z) => Math.max(this.town.H(x, z), 0);
+    this.state = 'shot'; this.G.ui.reticle(0, 0, false); this.G.ui.arrow(0, 0, 0, false); this.G.ui.questChip(null);
+    if (this.quest) { this.quest.end(false); this.quest = null; }
+    this.elfyClear(); this.dash.visible = false; this.santa.visible = false; this.sleigh.visible = false; this.elfyObj.visible = false;
+    this.park = null; this.parkedRate = 0.3;
+    if (this.town.caneMesh) this.town.caneMesh.visible = false; if (this.town.caneHalo) this.town.caneHalo.visible = false;
+    const sh = this.shot = { name, t: 0, drift: V(0, 0, 0), santa: null, pose: 'idle' };
+    const plaza = L.plaza || V(0, 0, 30), stb = L.stables || V(72, 0, 30);
+    // the sleigh parked in the village square, facing the workshop
+    const parkSleigh = (x, z, yaw) => {
+      const p = V(x, gy(x, z) + 0.35, z); this.sleigh.visible = true; this.sleigh.position.copy(p); this.sleigh.rotation.set(0, yaw, 0);
+      const dir = V(-Math.sin(yaw), 0, -Math.cos(yaw)), side = V(dir.z, 0, -dir.x);
+      this.yaw = yaw; this.pos.copy(p).add(V(0, 1.2, 0)); this.applyRig();
+      this.park = { pos: p, yaw, dir, deer: this.team.map(d => { const u = d.userData, sx = u.col === 2 ? 0 : u.col ? 0.9 : -0.9; const q = p.clone().addScaledVector(dir, 5.2 + u.row * 2.7).addScaledVector(side, sx); q.y = gy(q.x, q.z) + 1.1; return q; }) };
+      this.team.forEach((d, i) => d.position.copy(this.park.deer[i]));
+      return { p, dir, side };
+    };
+    if (name === 'pole') {
+      star.set(1); this.setStorm(0); this.setDawn(0);
+      sh.cam = star.pos.clone().add(V(70, -26, 150)); sh.look = star.pos.clone().lerp(plaza, 0.55); sh.drift.set(-2.2, 0.4, 0);
+      parkSleigh(plaza.x + 6, plaza.z + 15, Math.PI / 2);
+    } else if (name === 'storm') {
+      star.set(0); this.setStorm(1);
+      sh.cam = star.pos.clone().add(V(46, -22, 78)); sh.look = star.pos.clone().add(V(0, -14, 0)); sh.drift.set(1.5, -0.3, 1.2);
+      S.gust(); setTimeout(() => S.gust(), 1600);
+    } else if (name === 'stable') {
+      this.setStorm(0.25); star.set(0);
+      // the four reindeer who are left, in a row by the stables, and Santa buttoning his coat
+      const yaw = Math.PI; this.yaw = yaw; this.pos.set(stb.x, gy(stb.x, stb.z) + 1.2, stb.z + 4); this.applyRig();
+      this.park = { deer: this.team.map((d, i) => { const x = stb.x - 6 + i * 4, z = stb.z + 3; return V(x, gy(x, z) + 1.1, z); }) };
+      this.team.forEach((d, i) => { d.position.copy(this.park.deer[i]); });
+      sh.santa = V(stb.x + 1, gy(stb.x, stb.z + 7) + 0.45, stb.z + 7); sh.santaYaw = 0; sh.pose = 'wave';
+      sh.cam = V(stb.x + 3, gy(stb.x, stb.z + 20) + 6, stb.z + 21); sh.look = V(stb.x, gy(stb.x, stb.z) + 2.6, stb.z + 3); sh.drift.set(-0.6, 0, -0.5);
+    } else if (name === 'sleigh' || name === 'land' || name === 'end') {
+      const dawn = name !== 'sleigh';
+      this.setStorm(dawn ? 0 : 0.2); this.setDawn(dawn ? 1 : 0); star.set(dawn ? 1 : 0);
+      const P = parkSleigh(plaza.x + 4, plaza.z + 16, Math.PI / 2);
+      // Elfy hops up on the front of the sleigh
+      this.elfyObj.visible = true; this.elfyObj.scale.setScalar(0.9);
+      this.elfyObj.position.copy(P.p).addScaledVector(P.dir, 1.25).add(V(0, 1.0, 0)); this.elfyObj.rotation.set(0, Math.atan2(P.side.x, P.side.z), 0);
+      sh.santa = P.p.clone().addScaledVector(P.side, 1.9).addScaledVector(P.dir, 0.2); sh.santa.y = gy(sh.santa.x, sh.santa.z) + 0.45; sh.santaYaw = Math.atan2(P.side.x, P.side.z); sh.pose = name === 'end' ? 'wave' : 'idle';
+      // Mrs. Claus comes out with the cocoa: beside Santa for the landing, across the sleigh for the last page
+      if ((name === 'land' || name === 'end') && L.mrsClaus) {
+        const m = L.mrsClaus, q = name === 'land' ? P.p.clone().addScaledVector(P.side, 2.3).addScaledVector(P.dir, -2.6) : P.p.clone().addScaledVector(P.side, -2.4).addScaledVector(P.dir, 0.6);
+        m.position.set(q.x, gy(q.x, q.z) + 0.2, q.z); const to = sh.santa.clone().sub(q); m.rotation.y = Math.atan2(to.x, to.z);
+      }
+      if (name === 'end') { sh.cam = P.p.clone().addScaledVector(P.side, 7).addScaledVector(P.dir, -3).add(V(0, 2.6, 0)); sh.look = P.p.clone().addScaledVector(P.side, 1).add(V(0, 1.2, 0)); sh.drift.set(0, 0.1, 0); }
+      else { sh.cam = P.p.clone().addScaledVector(P.side, 15).addScaledVector(P.dir, -7).add(V(0, 6, 0)); sh.look = P.p.clone().addScaledVector(P.dir, 3).add(V(0, 1, 0)); sh.drift = P.dir.clone().multiplyScalar(0.8); }
+    } else if (name === 'morning') {
+      this.setStorm(0); this.setDawn(1); star.set(1);
+      sh.cam = V(-150, 80, 230); sh.look = V(0, 20, -20); sh.drift.set(3, -0.5, -2);
+    }
+    if (sh.santa) { this.santa.visible = true; this.santa.scale.setScalar(0.9); this.santa.userData.seated = false; this.santa.position.copy(sh.santa); this.santa.rotation.set(0, sh.santaYaw || 0, 0); }
+    this.camera.fov = 55; this.camera.updateProjectionMatrix();
+    this.shotTick(0);
+  }
+  shotTick(dt) {
+    const sh = this.shot; if (!sh) return; sh.t += dt;
+    this.thirdPerson(sh.cam.clone().addScaledVector(sh.drift, sh.t), sh.look);
+    this.camera.fov = 55; this.camera.updateProjectionMatrix();
+    if (sh.santa) animSanta(this.santa, dt, sh.pose);
+    if (this.elfyObj.visible) animElf(this.elfyObj, dt, Math.sin(sh.t * 1.3) > 0 ? 'wave' : 'idle');
+    this.wind.set(this.storm * 30, 0); this.bells.set(0, null);
+  }
+  endShot() { this.shot = null; this.park = null; this.parkedRate = null; this.elfyObj.visible = false; this.elfyObj.scale.setScalar(3); if (this.town.caneMesh) this.town.caneMesh.visible = true; if (this.town.caneHalo) this.town.caneHalo.visible = true; }
+  // ---------------------------------------------------------------- the Christmas Star lights up (the end of the storm)
+  lightStar(stars) {
+    const G = this.G, star = this.town.landmarks.star;
+    this.state = 'starlit'; this.sl = { t: 0, stars, from: star.lit, sent: 0 };
+    G.ui.reticle(0, 0, false); G.ui.arrow(0, 0, 0, false); G.ui.questChip(null); G.ui.hideBubble(); this.elfyClear(); G.ui.mode(null);
+    if (this.town.caneMesh) this.town.caneMesh.visible = false; if (this.town.caneHalo) this.town.caneHalo.visible = false;
+    let n = 0; G.save.towns.forEach(t => n += Object.keys(t.houses).length); this.sl.n = Math.max(15, n);
+    // hover the sleigh in front of the star, Santa holding up his mitten
+    const toStar = star.pos.clone().sub(this.pos).setY(0).normalize();
+    this.sl.at = star.pos.clone().addScaledVector(toStar, -16).add(new THREE.Vector3(0, -3, 0));
+    this.sl.yaw = Math.atan2(-toStar.x, -toStar.z);
+    this.sl.cam0 = this.camera.getWorldPosition(new THREE.Vector3());
+    const side = new THREE.Vector3(-toStar.z, 0, toStar.x);
+    this.sl.cam1 = this.sl.at.clone().addScaledVector(side, 20).addScaledVector(toStar, -16).add(new THREE.Vector3(0, 4, 0));
+    this.sl.cam2 = star.pos.clone().addScaledVector(side, 60).addScaledVector(toStar, -140).add(new THREE.Vector3(0, 22, 0));
+    this.dash.visible = false; this.sleigh.visible = true; this.santa.visible = true;
+    playSong('silent', { fade: 1.5 });
+  }
+  starlit(dt) {
+    const G = this.G, sl = this.sl, star = this.town.landmarks.star; sl.t += dt;
+    const t = sl.t, k0 = smooth(clamp(t / 1.8, 0, 1));
+    this.pos.lerp(sl.at, 1 - Math.exp(-2 * dt)); this.yaw += angDiff(this.yaw, sl.yaw) * Math.min(1, dt * 2); this.pitch = damp(this.pitch, 0, 3, dt); this.bank = damp(this.bank, 0, 3, dt); this.speed = 6;
+    this.applyRig();
+    this.sleigh.position.copy(this.pos).add(new THREE.Vector3(0, -1.55, 0)); this.sleigh.rotation.set(0, this.yaw, 0);
+    this.seatSanta(dt, t > 1.2 && t < 5 ? 'wave' : 'drive');
+    // camera: out beside the sleigh, then pulling back to see the whole sky change
+    const look = this.pos.clone().lerp(star.pos, clamp((t - 1) / 2, 0.3, 0.7));
+    const cp = t < 5 ? sl.cam0.clone().lerp(sl.cam1, k0) : sl.cam1.clone().lerp(sl.cam2, smooth(clamp((t - 5) / 4, 0, 1)));
+    this.thirdPerson(cp, t < 5 ? look : look.lerp(star.pos.clone().add(new THREE.Vector3(0, -30, 0)), smooth(clamp((t - 5) / 4, 0, 1))));
+    this.camera.fov = 55; this.camera.updateProjectionMatrix();
+    // a stream of light, one spark for every house, from the sleigh to the star
+    if (t > 1.4 && t < 4.4) {
+      const want = Math.floor((t - 1.4) / 3 * sl.n);
+      while (sl.sent < want) {
+        sl.sent++; const v = star.pos.clone().sub(this.pos); const fl = 1.1;
+        for (let i = 0; i < 3; i++) this.sparks.emit(this.pos.x, this.pos.y + 0.8, this.pos.z, v.x / fl + (Math.random() - 0.5) * 3, v.y / fl + (Math.random() - 0.5) * 3, v.z / fl + (Math.random() - 0.5) * 3, 0.9, 1.1, ['#ffd040', '#fff2a0', '#ff8a50', '#9ad8ff'][sl.sent % 4], 0, 1);
+        if (sl.sent % 3 === 0) S.pick(Math.min(10, sl.sent / 3));
+      }
+      star.set(lerp(sl.from, 0.6, (t - 1.4) / 3));
+    }
+    if (t > 4.4 && !sl.boom) {
+      sl.boom = true; star.set(1); S.starLit(); this.shake = 1;
+      for (let i = 0; i < 120; i++) { const a = Math.random() * Math.PI * 2, b = (Math.random() - 0.5) * Math.PI; this.sparks.emit(star.pos.x, star.pos.y, star.pos.z, Math.cos(a) * Math.cos(b) * 26, Math.sin(b) * 26, Math.sin(a) * Math.cos(b) * 26, 1.6, 2, ['#ffd040', '#fff6d0', '#ff7a5a', '#7affd0'][i % 4], 0, 0.3); }
+    }
+    // the storm lets go, and the sky turns pink and gold
+    if (t > 4.6) { const k = smooth(clamp((t - 4.6) / 4, 0, 1)); this.setStorm(1 - k); this.setDawn(k); }
+    if (t > 5.5 && !sl.song) { sl.song = true; playSong('deck', { fade: 2 }); }
+    this.wind.set(this.storm * 30, 0); this.bells.set(0.8, [this.pos.x, this.pos.y, this.pos.z]);
+    if (t > 9.5 && !sl.done) { sl.done = true; G.stormDone(sl.stars); }
   }
   // ---------------------------------------------------------------- next town
   makeGate() {

@@ -31,7 +31,10 @@ export class House {
     const key = h.burrow ? 'buns' : h.layout || h.id;
     const L = this.L = HOUSES[key];
     this.r = rng(L.seed * 977 + 13);
-    this.t = 0; this.time = L.time; this.timeMax = L.time;
+    // the difficulty and the golden hourglass change how long Santa has
+    const lv = G.level || { time: 1, noise: 1, wake: 1 }, up = (G.save.upgrades || {});
+    this.lv = lv; this.boots = 1 - (up.boots || 0) * 0.18;
+    this.t = 0; this.time = Math.round(L.time * lv.time * (1 + (up.glass || 0) * 0.12)); this.timeMax = this.time;
     this.noise = 0; this.quietT = 0; this.kidUps = 0; this.caught = false; this.timeUp = false; this.ended = false;
     this.photoCanvas = null; this.treats = 0; this.hushT = 0; this.sandT = 0; this.eyesT = 0; this.snoozeT = 0; this.rushT = 0;
     this.elfUsed = [false, false, false, false]; this.events = [];
@@ -562,7 +565,7 @@ export class House {
       }
     } else { this.ringOn = false; s.hpath = null; }
     const ax = inp.axis();
-    if (!dir && (ax.x || ax.y)) { s.path = null; s.act = null; dir = new THREE.Vector3(ax.x, 0, -ax.y).normalize(); pace = tipT ? 'tip' : inp.key('KeyQ') ? 'run' : 'walk'; }
+    if (!dir && (ax.x || ax.y)) { s.path = null; s.act = null; dir = new THREE.Vector3(ax.x, 0, -ax.y).normalize(); pace = tipT || (ax.analog && ax.mag < 0.62) ? 'tip' : inp.key('KeyQ') || inp.padHeld(2) ? 'run' : 'walk'; }
     if (!dir && s.path && s.path.length) {
       const n = s.path[0];
       if (Math.hypot(n.x - s.pos.x, n.z - s.pos.z) < 0.18) { s.path.shift(); }
@@ -630,7 +633,7 @@ export class House {
     const cr = this.creaks.find(c => Math.abs(c.x - s.pos.x) < 0.38 && Math.abs(c.z - s.pos.z) < 0.38);
     if (cr && this.t - cr.last > 0.8) { cr.last = this.t; S.creak([cr.x, 0.05, cr.z], pace === 'tip' ? 0.5 : 1); n += pace === 'tip' ? 5 : pace === 'walk' ? 16 : 24; }
     if (s.flourSteps > 0) { s.flourSteps--; this.footprint(s.pos, s.face); }
-    if (n > 0) this.makeNoise(s.pos, n, 'step');
+    if (n > 0) this.makeNoise(s.pos, n * this.boots, 'step');
   }
   footprint(p, face) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.3), new THREE.MeshBasicMaterial({ color: '#f4f4f8', transparent: true, opacity: 0.85, depthWrite: false }));
@@ -738,6 +741,7 @@ export class House {
     if (this.rushT > 0 && src !== 'pet') return;
     if (this.nibbin && this.nibbin.munch > 0) amount *= 0.2; // the Nibbin' Bun's crunching covers you
     if (this.snoozeT > 0) amount *= 0.5;
+    amount *= this.lv.noise;
     const d = Math.hypot(pos.x - this.kid.sleeper.x, pos.z - this.kid.sleeper.z);
     const k = 0.5 + 0.9 * clamp(1 - d / 14, 0, 1);
     this.noise = Math.min(100, this.noise + amount * k);
@@ -758,7 +762,7 @@ export class House {
     if (K.state === 'asleep') {
       if (K.strip) K.strip.material.color.setRGB(0.6, 0.4, 0.2);
       this.doorLight.intensity = damp(this.doorLight.intensity, 0, 3, dt);
-      if (n >= 50 && K.cool <= 0 && !this.seq && !this.ended) { K.state = 'stir'; K.t = 0; S.kidHmm(K.sleeper); }
+      if (n >= 50 * this.lv.wake && K.cool <= 0 && !this.seq && !this.ended) { K.state = 'stir'; K.t = 0; S.kidHmm(K.sleeper); }
       if (K.kind === 'sofa') { K.obj.position.y = K.lie.y + Math.sin(this.t * 1.6) * 0.008; animKid(K.obj, dt, 'idle'); }
       if (K.kind === 'bun') animBun(K.obj, dt, 'sleep');
     } else if (K.state === 'stir') {
@@ -767,8 +771,8 @@ export class House {
       this.doorLight.intensity = 1.5 + Math.sin(this.t * 15);
       if (K.kind === 'sofa') { K.obj.rotation.z = Math.PI / 2 - 0.05 + Math.sin(K.t * 4) * 0.05; }
       if (K.kind === 'bun') K.obj.rotation.z = Math.sin(K.t * 5) * 0.1;
-      if (n >= 85) this.kidWarn();
-      else if (n < 40 || K.t > 4) { K.state = 'asleep'; K.cool = 1.5; if (K.kind === 'bun') K.obj.rotation.z = 0; }
+      if (n >= Math.min(96, 85 * this.lv.wake)) this.kidWarn();
+      else if (n < 40 * this.lv.wake || K.t > 4) { K.state = 'asleep'; K.cool = 1.5; if (K.kind === 'bun') K.obj.rotation.z = 0; }
     } else if (K.state === 'warn') {
       K.t += 0; K.warn -= dt;
       ui.hideCue.hidden = false;

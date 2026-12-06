@@ -1,4 +1,4 @@
-// Christmas Dash: touch, mouse and keyboard in one place.
+// Christmas Dash: touch, mouse, keyboard and game controllers in one place.
 // A finger (or the mouse) held on the play view steers the sleigh or leads
 // Santa around a house; a quick tap picks a thing to walk to. Buttons on the
 // HUD sit above the view, so pressing them never steers.
@@ -9,6 +9,9 @@ export class Input {
     this.ptrs = new Map();
     this.taps = [];
     this.lastTouch = 0;
+    this.pad = { on: false, btn: [], prev: [], x: 0, y: 0 };
+    addEventListener('gamepadconnected', () => { this.pad.on = true; this.onPadConnect && this.onPadConnect(true); });
+    addEventListener('gamepaddisconnected', () => { this.pad.on = false; this.pad.btn = []; this.onPadConnect && this.onPadConnect(false); });
     view.addEventListener('pointerdown', e => {
       e.preventDefault();
       try { view.setPointerCapture(e.pointerId); } catch (_) {}
@@ -35,7 +38,7 @@ export class Input {
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     // never let a lost finger-lift leave something held
-    const clear = () => { this.keys.clear(); this.ptrs.clear(); this.onRelease && this.onRelease(); };
+    const clear = () => { this.keys.clear(); this.ptrs.clear(); this.pad.btn = []; this.onRelease && this.onRelease(); };
     addEventListener('blur', clear);
     document.addEventListener('visibilitychange', clear);
     addEventListener('orientationchange', clear);
@@ -49,8 +52,29 @@ export class Input {
     let x = 0, y = 0;
     if (this.key('ArrowLeft', 'KeyA')) x -= 1; if (this.key('ArrowRight', 'KeyD')) x += 1;
     if (this.key('ArrowUp', 'KeyW')) y += 1; if (this.key('ArrowDown', 'KeyS')) y -= 1;
-    return { x, y };
+    if (x || y) return { x, y, mag: 1 };
+    // a controller's left stick (or its d-pad)
+    const P = this.pad; if (!P.on) return { x: 0, y: 0, mag: 0 };
+    let px = P.x, py = P.y;
+    if (P.btn[14]) px = -1; if (P.btn[15]) px = 1; if (P.btn[12]) py = 1; if (P.btn[13]) py = -1;
+    const m = Math.hypot(px, py);
+    if (m < 0.2) return { x: 0, y: 0, mag: 0 };
+    return { x: px, y: py, mag: Math.min(1, m), analog: !(P.btn[12] || P.btn[13] || P.btn[14] || P.btn[15]) };
   }
+  // ---- game controllers (standard layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start, 12-15 d-pad)
+  pollPad() {
+    const P = this.pad; if (!P.on || !navigator.getGamepads) return;
+    let gp = null; for (const g of navigator.getGamepads()) if (g && g.connected) { gp = g; break; }
+    if (!gp) return;
+    P.prev = P.btn; P.btn = gp.buttons.map(b => b.pressed || b.value > 0.5);
+    const dz = v => (Math.abs(v) < 0.18 ? 0 : v);
+    P.x = dz(gp.axes[0] || 0); P.y = -dz(gp.axes[1] || 0);
+    P.btn.forEach((b, i) => { if (b && !P.prev[i]) this.onPad && this.onPad(i); });
+    // the left stick can also move around menus
+    const sx = gp.axes[0] || 0, sy = gp.axes[1] || 0, dir = Math.abs(sx) > 0.6 ? (sx > 0 ? 15 : 14) : Math.abs(sy) > 0.6 ? (sy > 0 ? 13 : 12) : -1;
+    if (dir !== P.stick) { P.stick = dir; if (dir >= 0) this.onPadStick && this.onPadStick(dir); }
+  }
+  padHeld(...b) { const P = this.pad; return P.on && b.some(i => P.btn[i]); }
   takeTaps() { const t = this.taps; this.taps = []; return t; }
 }
 

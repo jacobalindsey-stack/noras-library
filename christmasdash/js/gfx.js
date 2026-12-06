@@ -80,6 +80,31 @@ export function initMaterials() {
   MAT.add = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
 }
 
+// a soft night-sky environment so the sleigh's lacquer and gold catch the
+// moon and the warm glow of the town (made once, on the GPU)
+export const ENV = { map: null };
+export function makeEnv(renderer) {
+  if (ENV.map) return ENV.map;
+  try {
+    const sc = new THREE.Scene();
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'varying vec3 vP; void main(){ float y = vP.y; vec3 top = vec3(0.05,0.07,0.28), hor = vec3(0.42,0.3,0.75), gnd = vec3(0.32,0.34,0.6); vec3 c = y > 0.0 ? mix(hor, top, pow(y, 0.6)) : mix(hor, gnd, min(1.0, -y * 3.0)); gl_FragColor = vec4(c, 1.0); }',
+    }));
+    sc.add(dome);
+    const blob = (col, x, y, z, r) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial({ color: col })); m.position.set(x, y, z); sc.add(m); };
+    blob(new THREE.Color(5, 5, 5.5), 16, 22, -38, 5);          // the moon
+    blob(new THREE.Color(6, 3.4, 1.4), -30, 4, 30, 6);          // warm town glow
+    blob(new THREE.Color(5, 2.8, 1.2), 34, 2, 18, 4);
+    blob(new THREE.Color(1.5, 1.5, 2.2), 0, 45, 0, 12);         // sky overhead
+    const pm = new THREE.PMREMGenerator(renderer);
+    ENV.map = pm.fromScene(sc, 0.03).texture;
+    pm.dispose();
+  } catch (e) { ENV.map = null; }
+  return ENV.map;
+}
+
 // ------------------------------------------------------------------ builder
 // Collects shapes into one geometry with per-face colors and flat normals,
 // so a whole town draws in a handful of calls and every face reads as a facet.

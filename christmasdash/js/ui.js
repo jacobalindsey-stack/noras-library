@@ -2,7 +2,7 @@
 // list, ornament buttons, meters, the hourglass, cards and settings.
 import { el, $, isTouch } from './util.js';
 import { holdButton } from './input.js';
-import { NAMES } from './names.js';
+import { NAMES, PAINTS, UPGRADES, LEVELS } from './names.js';
 import { S } from './audio.js';
 
 export const ICON = {
@@ -28,6 +28,7 @@ export const ICON = {
   star: '<svg viewBox="0 0 24 24" fill="#d89a10"><path d="m12 2 3 7 7 .6-5.4 4.7 1.7 7.2L12 17.8 5.7 21.5l1.7-7.2L2 9.6 9 9z"/></svg>',
   candy: '<svg viewBox="0 0 24 24" fill="none" stroke-width="3.4" stroke-linecap="round"><path d="M9 22V8a4 4 0 0 1 8 0v1" stroke="#fff"/><path d="M9 20v-2.5M9 14v-2.5M12 5l3 1.8" stroke="#e8203a"/></svg>',
   deer: '<svg viewBox="0 0 24 24" fill="#c8945a"><ellipse cx="12" cy="15" rx="5" ry="6"/><path d="M8 9 5 3M6 6 3 5M16 9l3-6M18 6l3-1" stroke="#d8bf8e" stroke-width="1.8" fill="none"/><circle cx="12" cy="19" r="1.8" fill="#222"/></svg>',
+  glass: '<svg viewBox="0 0 24 24"><path d="M6 2h12v2l-5 8 5 8v2H6v-2l5-8-5-8z" fill="#ffd34a" stroke="#7a4a24" stroke-width="1.4"/><path d="M8.5 19h7l-3.5-4z" fill="#c88a14"/></svg>',
   drop: '<svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="11" rx="1.5" fill="#fff"/><path d="M11 9h2v11h-2z" fill="#d42636"/><path d="M12 2v5M9 4.5l3 3 3-3" stroke="#fff" stroke-width="2" fill="none"/></svg>',
 };
 const STAR_URL = "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#ffd34a" stroke="#8a4a00" stroke-width="1.2" d="m12 2 3 7 7 .6-5.4 4.7 1.7 7.2L12 17.8 5.7 21.5l1.7-7.2L2 9.6 9 9z"/></svg>') + "')";
@@ -60,6 +61,8 @@ export class UI {
     this.magicBar = $('#magicM i', this.meters); this.boostBar = $('#boostM i', this.meters); this.magicM = $('#magicM', this.meters);
     this.arrowEl = el('div', '', '<svg viewBox="0 0 24 24"><path d="M12 2 22 20 12 15 2 20z" fill="#ffd34a" stroke="#5a2a00" stroke-width="1.5"/></svg>'); this.arrowEl.id = 'arrow'; f.appendChild(this.arrowEl);
     this.reticleEl = el('div'); this.reticleEl.id = 'reticle'; f.appendChild(this.reticleEl);
+    this.mini = el('canvas', 'panel', ''); this.mini.id = 'mini'; this.mini.setAttribute('aria-label', 'Map'); f.appendChild(this.mini);
+    this.mini.addEventListener('click', e => { e.stopPropagation(); this.G.maps.openTown(); });
     this.qchip = el('div', 'chip', ''); this.qchip.id = 'qchip'; this.qchip.style.cssText = 'left:50%;top:calc(12px + var(--st));transform:translateX(-50%)'; this.qchip.hidden = true; f.appendChild(this.qchip);
     const orn = (id, cls, icon, label, parent) => { const b = el('button', 'orn ctl ' + cls, `${ICON[icon] || ''}<span>${label}</span>`); b.id = id; b.dataset.id = id; parent.appendChild(b); return b; };
     this.boostBtn = orn('boostBtn', 'gold', 'boost', 'BOOST', f);
@@ -114,6 +117,7 @@ export class UI {
     } else if (r) r.remove();
   }
   // ---------------------------------------------------------------- flight
+  setMini(on) { this.mini.hidden = !on; }
   setEasy(on) { this.easyBtn.classList.toggle('on', !!on); }
   setMeters(magic, boost, dashReady) {
     this.magicBar.style.width = Math.round(magic * 100) + '%'; this.boostBar.style.width = Math.round(boost * 100) + '%';
@@ -134,6 +138,9 @@ export class UI {
   }
   arrow(x, y, ang, on) {
     const a = this.arrowEl; a.style.display = on ? 'block' : 'none'; if (!on) return;
+    // keep clear of the paper list in the corner
+    const lr = !this.list.hidden && this.list.getBoundingClientRect();
+    if (lr && x > lr.left - 20 && x < lr.right + 20 && y > lr.top - 20 && y < lr.bottom + 20) { if (y < lr.bottom) x = lr.right + 34; else y = lr.bottom + 34; }
     a.style.left = x + 'px'; a.style.top = y + 'px'; a.style.transform = `rotate(${ang}rad)`;
   }
   questChip(text) { if (!text) { this.qchip.hidden = true; return; } this.qchip.hidden = false; if (this.qchip._t !== text) { this.qchip._t = text; this.qchip.textContent = text; } }
@@ -193,10 +200,110 @@ export class UI {
   loading(p) { const i = $('#loading .loadbar i'); if (i) i.style.width = Math.round(p * 100) + '%'; }
   title(o) {
     this.clearScreens();
-    const s = this.screen(`<h1 class="title-type">${NAMES.game}</h1><div class="go"><button class="btn play">${o.cont ? 'PLAY' : 'PLAY'}</button><div class="row">${o.towns > 1 ? '<button class="btn small ghost" data-a="towns">Towns</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div><div class="kbd" style="margin-top:4px">Click or press Enter</div></div>`, 'title');
+    const s = this.screen(`<h1 class="title-type">${NAMES.game}</h1><div class="go">${o.cont ? `<div class="slotline"><b>${o.line.head}</b><span>${o.line.sub}</span></div>` : ''}<button class="btn play">${o.cont ? 'CONTINUE' : 'NEW GAME'}</button><div class="row">${o.any ? '<button class="btn small ghost" data-a="sleighs">Sleighs</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div><div class="kbd" style="margin-top:4px">Click or press Enter · works with a game controller too</div></div>`, 'title');
     $('.play', s).addEventListener('click', e => { e.stopPropagation(); S.click(); o.play(); });
     s.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); o[b.dataset.a](); }));
     return s;
+  }
+  // the three sleighs (save slots)
+  slots(o) {
+    const w = this.card({
+      title: 'Sleighs',
+      html: `<div class="slots">${o.slots.map((sl, i) => `<div class="slot ${i === o.current ? 'cur' : ''}"><div class="sl-n">${i + 1}</div><div class="sl-i">${sl ? `<b>${sl.head.replace(/^Sleigh \d · /, '')}</b><span>${sl.sub}</span>` : '<b>Empty sleigh</b><span>Start a new Christmas Eve</span>'}</div><div class="sl-b"><button class="btn small green" data-p="${i}">${sl ? 'Play' : 'New'}</button>${sl ? `<button class="btn small ghost" data-e="${i}">Erase</button>` : ''}</div></div>`).join('')}</div>`,
+      buttons: [{ label: 'Back', cls: 'ghost', fn: o.back }],
+    });
+    w.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); w.remove(); o.pick(+b.dataset.p); }));
+    w.querySelectorAll('[data-e]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); w.remove(); o.erase(+b.dataset.e); }));
+    return w;
+  }
+  levelPick(o) {
+    const w = this.card({
+      title: 'A new night',
+      html: `<p>How tricky should Christmas Eve be?</p><div class="levels">${Object.entries(LEVELS).map(([k, l]) => `<button class="lvl ${k}" data-l="${k}"><b>${l.name}</b><span>${l.what}</span></button>`).join('')}</div><p class="small">This sleigh keeps the same setting all night.</p>`,
+      buttons: [{ label: 'Back', cls: 'ghost', fn: o.back }],
+    });
+    w.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); w.remove(); o.pick(b.dataset.l); }));
+    return w;
+  }
+  // a page of the story, at the bottom of the screen over a picture set up in the 3D world
+  story(o) {
+    let s = $('#story');
+    if (!s) s = this.screen('', 'story', 'screen storyscreen');
+    const st = this.G.settings;
+    s.innerHTML = `<div class="storypage"><p class="sp-text">${o.text}</p><div class="sp-row"><button class="sp-read ${st.read ? 'on' : ''}">🔊 <span>Read to me</span></button><span class="sp-dots">${Array.from({ length: o.n }, (_, i) => i === o.i ? '●' : '○').join(' ')}</span>${o.skip ? '<button class="sp-skip">Skip</button>' : ''}<button class="btn small green sp-next">${o.last ? 'Let\'s go!' : 'Next ›'}</button></div></div>`;
+    S.page();
+    if (st.read) this.speak(o.text);
+    $('.sp-next', s).addEventListener('click', e => { e.stopPropagation(); S.click(); this.hush(); o.next(); });
+    $('.sp-read', s).addEventListener('click', e => { e.stopPropagation(); st.read = !st.read; e.currentTarget.classList.toggle('on', st.read); this.G.persist(); if (st.read) this.speak(o.text); else this.hush(); });
+    if (o.skip) $('.sp-skip', s).addEventListener('click', e => { e.stopPropagation(); S.click(); this.hush(); o.skip(); });
+  }
+  endStory() { const s = $('#story'); if (s) s.remove(); this.hush(); }
+  chapter(o) {
+    const w = this.card({ html: `<div class="chap"><div class="ch-num">${o.title}</div><h2>${o.name}</h2><p>${o.text}</p></div>`, buttons: [{ label: 'Let\'s go!', cls: 'green', fn: () => { this.hush(); o.go(); } }] });
+    if (this.G.settings.read) this.speak(`${o.title}. ${o.name}. ${o.text}`);
+    return w;
+  }
+  storyCard(o) {
+    const w = this.card({ title: o.title, html: `<canvas class="deerface" width="160" height="160"></canvas><p>${o.text}</p>`, buttons: [{ label: 'Hooray!', cls: 'green', fn: () => { this.hush(); o.go(); } }], onShow: c => drawDeerFace($('.deerface', c), o.deer) });
+    if (this.G.settings.read) this.speak(o.text);
+    return w;
+  }
+  // ---------------------------------------------------------------- reading aloud (the device's own voice)
+  primeSpeech() { try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {} }
+  speak(text) {
+    try {
+      if (!window.speechSynthesis) return; speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g, '')); u.rate = 0.92; u.pitch = 1.05;
+      const v = speechSynthesis.getVoices().find(v => /^en(-|_)/i.test(v.lang) && /female|samantha|karen|moira|serena|google uk/i.test(v.name)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang));
+      if (v) u.voice = v; speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  hush() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+  // ---------------------------------------------------------------- the elf workshop
+  workshop(o) {
+    const G = this.G;
+    const w = this.card({ title: 'Elf Workshop', html: '<div class="shop"></div>', buttons: [{ label: 'Done', cls: 'green', fn: o.close }] });
+    const box = $('.shop', w);
+    const render = (note = '') => {
+      const sv = G.save;
+      box.innerHTML = `<div class="purse">🍬 <b>${sv.canes}</b> candy canes</div>
+        <div class="ups">${UPGRADES.map(u => { const lv = sv.upgrades[u.k] || 0, max = lv >= u.cost.length, cost = u.cost[lv]; return `<div class="up"><span class="uic">${ICON[u.icon] || ''}</span><div class="ut"><b>${u.name}</b><span>${u.what}</span><i class="pips">${u.cost.map((_, j) => `<em class="${j < lv ? 'on' : ''}"></em>`).join('')}</i></div><button class="btn small ${max ? 'ghost' : 'gold'}" data-buy="${u.k}" ${max || sv.canes < cost ? 'disabled' : ''}>${max ? 'All done' : `${cost} 🍬`}</button></div>`; }).join('')}</div>
+        <h3>Sleigh paint</h3><div class="paints">${Object.entries(PAINTS).map(([k, p]) => { const have = sv.paints.includes(k); return `<button class="paint ${sv.paint === k ? 'on' : ''} ${have ? '' : 'locked'}" data-paint="${k}" style="--b:${p.body};--t:${p.trim};--s:${p.stripe || p.dark}"><i></i><span>${have ? p.name : '🔒 ' + p.name}</span></button>`; }).join('')}</div>
+        <p class="note">${note || 'Collect candy canes while you fly and earn stars in houses. Find snow globes for new paints.'}</p>`;
+      box.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = b.dataset.buy; if (o.buy(k)) render(`${UPGRADES.find(u => u.k === k).name}: the elves fixed it up!`); }));
+      box.querySelectorAll('[data-paint]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const k = b.dataset.paint; if (o.paint(k)) render(`${PAINTS[k].name}: looking good!`); else render(`🔒 ${PAINTS[k].name}: ${PAINTS[k].how}.`); }));
+    };
+    render();
+    return w;
+  }
+  // ---------------------------------------------------------------- moving around menus with a controller (or Enter)
+  padMenu(b, direct) {
+    const screens = [...this.scr.children].filter(x => x.id !== 'loading' && x.style.display !== 'none' && x.getClientRects().length);
+    const top = screens[screens.length - 1]; if (!top) return false;
+    const btns = [...top.querySelectorAll('button')].filter(x => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+    if (!btns.length) return false;
+    let cur = btns.includes(this.padFocus) ? this.padFocus : null;
+    const focus = x => { if (this.padFocus) this.padFocus.classList.remove('padfocus'); this.padFocus = x; x.classList.add('padfocus'); try { x.scrollIntoView({ block: 'nearest' }); } catch (e) {} };
+    // the obvious choice on this screen: the big button, the next page, or the only green one
+    const greens = btns.filter(x => x.classList.contains('green'));
+    const def = top.querySelector('.play, .sp-next') || (greens.length === 1 ? greens[0] : null);
+    if (b >= 12 && b <= 15) {
+      if (!cur) { cur = def || btns[0]; focus(cur); if (!def) return true; }
+      const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const dir = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] }[b];
+      let best = null, bs = 1e9;
+      btns.forEach(x => { if (x === cur) return; const q = x.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy; const along = dx * dir[0] + dy * dir[1], across = Math.abs(dx * dir[1] - dy * dir[0]); if (along <= 4) return; const sc = along + across * 2.2; if (sc < bs) { bs = sc; best = x; } });
+      if (best) { focus(best); S.click(); }
+      return true;
+    }
+    if (b === 0) {
+      if (cur) { cur.click(); return true; }
+      if (def) { def.click(); return true; }
+      if (direct) { btns[0].click(); return true; }
+      focus(btns[0]); return true;
+    }
+    if (b === 1 || b === 9) { const back = btns.find(x => /^(back|done|keep going|keep it|back to flying|close)/i.test(x.textContent.trim())); if (back) back.click(); return true; }
+    return true;
   }
   card(o) {
     const wrap = el('div', 'screen', ''); const dim = el('div', 'dim'); wrap.appendChild(dim);
@@ -219,10 +326,13 @@ export class UI {
         <div class="setrow"><div><span class="lbl">Steering</span><span class="note">How far your finger moves for a full turn. Higher turns more with less.</span></div><input class="dial" type="range" min="0.6" max="1.8" step="0.1" value="${st.sens}" data-k="sens"></div>
         <div class="setrow"><div><span class="lbl">Button size</span><span class="note">Makes the round buttons bigger or smaller.</span></div>${seg('size', [['S', 'S'], ['M', 'M'], ['L', 'L']])}</div>
         <div class="setrow"><div><span class="lbl">Move buttons</span><span class="note">Drag any button to where your thumbs like it. Saved separately for sideways and upright.</span></div><div class="seg"><button data-a="edit">Move</button><button data-a="reset">Reset</button></div></div>
+        <div class="setrow"><div><span class="lbl">Little map</span><span class="note">The round map in the corner while flying. Tap it to see the whole town.</span></div>${seg('minimap', [[true, 'On'], [false, 'Off']])}</div>
+        <div class="setrow"><div><span class="lbl">Read the story aloud</span><span class="note">The device reads every story page out loud.</span></div>${seg('read', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Sound</span></div>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Music</span></div>${seg('music', [[true, 'On'], [false, 'Off']])}</div>
-        <div class="setrow"><div><span class="lbl">Save game</span><span class="note">Your deliveries, stars, elves and candy magic. The game also saves by itself after every house and side quest. A house counts once Santa is back up the chimney.</span><span class="note" data-k="saved">${savedLine(this.G.save.savedAt)}</span></div><div class="seg"><button data-a="save">Save now</button></div></div>
-        <div class="setrow"><div><span class="lbl">Start over</span><span class="note">Erase every delivery and star on this device.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
+        <div class="setrow"><div><span class="lbl">Save game</span><span class="note">This sleigh's deliveries, stars, reindeer, snow globes and candy canes. The game also saves by itself after every house, every find and every half minute. A house counts once Santa is back up the chimney.</span><span class="note" data-k="saved">${savedLine(this.G.save.savedAt)}</span></div><div class="seg"><button data-a="save">Save now</button></div></div>
+        <div class="setrow"><div><span class="lbl">Controls</span><span class="note">${isTouch() ? 'Hold a finger on the sky and slide to steer. In houses, tap where Santa should go.' : 'Fly: arrows or W A S D, Space boost, Z slow, X roll, C dash, M map, Q easy. Houses: arrows to walk, Shift tiptoe, Space use, 1-4 elves, R rush.'} Game controller: left stick steers, A boost, B slow, X roll, Y dash, Back map, Start pause. In houses: push the stick gently to tiptoe, A use, B tiptoe, Y elf rush, bumpers and triggers for the elves.</span></div></div>
+        <div class="setrow"><div><span class="lbl">Erase this sleigh</span><span class="note">Starts this sleigh over. The other two sleighs are kept.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
       </div>`,
       buttons: [{ label: 'Done', cls: 'green', fn: onClose }],
     });
@@ -241,7 +351,7 @@ export class UI {
     });
     c.querySelector('[data-a="erase"]').addEventListener('click', e => {
       e.stopPropagation(); S.click(); w.remove();
-      this.card({ title: 'Start over?', html: '<p>This erases every delivery, star and elf on this device.</p>', buttons: [{ label: 'Keep it', cls: 'green', fn: onClose }, { label: 'Erase', fn: () => this.G.eraseAll() }] });
+      this.card({ title: 'Erase this sleigh?', html: '<p>Every delivery, star, reindeer and snow globe on this sleigh will be gone.</p>', buttons: [{ label: 'Keep it', cls: 'green', fn: onClose }, { label: 'Erase', fn: () => this.G.eraseSlot() }] });
     });
     return w;
   }
@@ -302,5 +412,21 @@ export function drawElfFace(c, o = {}) {
   x.fillStyle = '#fff'; x.fillRect(30, 40, 52, 9);
   x.fillStyle = o.hat || '#2a9a54'; x.beginPath(); x.moveTo(30, 41); x.lineTo(82, 41); x.lineTo(92, 6); x.closePath(); x.fill();
   x.fillStyle = '#f2b838'; x.beginPath(); x.arc(92, 7, 6, 0, 7); x.fill();
+  x.restore();
+}
+// a reindeer's face for the card when one comes home (each a little different)
+export function drawDeerFace(c, k = 4) {
+  const x = c.getContext('2d'), W = c.width, s = W / 160; x.clearRect(0, 0, W, W); x.save(); x.scale(s, s);
+  const fur = ['#a8743e', '#8a5a2e', '#b88a52', '#7a4a24'][k % 4], ant = '#e8d4a8';
+  x.strokeStyle = ant; x.lineWidth = 7; x.lineCap = 'round';
+  for (const d of [-1, 1]) { x.beginPath(); x.moveTo(80 + d * 22, 52); x.quadraticCurveTo(80 + d * 40, 30, 80 + d * 46, 8); x.moveTo(80 + d * 36, 32); x.lineTo(80 + d * 58, 26); x.moveTo(80 + d * 42, 18); x.lineTo(80 + d * 30, 6); x.stroke(); }
+  x.fillStyle = fur; for (const d of [-1, 1]) { x.beginPath(); x.ellipse(80 + d * 40, 68, 16, 8, d * 0.5, 0, 7); x.fill(); }
+  x.beginPath(); x.ellipse(80, 86, 34, 40, 0, 0, 7); x.fill();
+  x.fillStyle = '#e8d0a8'; x.beginPath(); x.ellipse(80, 108, 22, 18, 0, 0, 7); x.fill();
+  x.fillStyle = '#2a1a14'; x.beginPath(); x.ellipse(80, 98, 9, 7, 0, 0, 7); x.fill();
+  x.fillStyle = '#1a1010'; for (const d of [-1, 1]) { x.beginPath(); x.arc(80 + d * 14, 76, 5, 0, 7); x.fill(); }
+  x.fillStyle = '#fff'; for (const d of [-1, 1]) { x.beginPath(); x.arc(80 + d * 14 + 1.5, 74.5, 1.6, 0, 7); x.fill(); }
+  x.strokeStyle = '#5a2a1a'; x.lineWidth = 2.5; x.beginPath(); x.arc(80, 110, 7, 0.3, Math.PI - 0.3); x.stroke();
+  x.fillStyle = '#d42636'; x.fillRect(48, 122, 64, 12); x.fillStyle = '#f2c040'; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(56 + i * 16, 134, 5, 0, 7); x.fill(); }
   x.restore();
 }

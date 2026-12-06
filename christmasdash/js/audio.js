@@ -359,6 +359,19 @@ export const S = {
   bell(pos, f = 784, k = 1) { if (!ok()) return; const d = out(P(pos), { ref: 12, roll: 0.7, wet: 0.7 }); const t = ctx.currentTime; [1, 2.0, 2.76, 4.07, 5.4].forEach((m, j) => tone(t, f * m * 0.5, 2.2 - j * 0.35, 'sine', 0.25 * k / (j + 1), d, 0.002)); },
   foghorn(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 40, roll: 0.5, wet: 0.9 }); tone(t, 98, 2.2, 'sawtooth', 0.12, d, 0.3, 1.2); tone(t, 147, 2.2, 'sawtooth', 0.06, d, 0.3, 1.2); },
   treeLit(pos) { if (!ok()) return; S.fanfare(); S.sparkle(pos, 2); setTimeout(() => S.ho(null, 0.6), 500); },
+  // a snow globe somewhere near: a tiny music-box twinkle you can follow by ear
+  twinkle(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 8, roll: 1, wet: 0.6 }); [2093, 2637, 3136].forEach((f, i) => tone(t + i * 0.08, f, 0.5, 'sine', 0.09, d, 0.002)); },
+  // a reindeer comes home to the team
+  reindeer(pos) { if (!ok()) return; S.hooves(pos); S.jingle(pos, 1.6, 9); setTimeout(() => S.newThing(), 300); },
+  // the Christmas Star lights: a rising shimmer and a big chord
+  starLit() {
+    if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.8 });
+    for (let i = 0; i < 16; i++) tone(t + i * 0.06, 523 * Math.pow(2, i / 8), 0.7, 'sine', 0.05, d);
+    [262, 330, 392, 523, 659, 784].forEach(f => { tone(t + 1.0, f, 3.2, 'triangle', 0.07, d, 0.05, 0.6); tone(t + 1.0, f * 2, 2.4, 'sine', 0.025, d, 0.05); });
+    noise(t + 0.9, 2.5, 'highpass', 7000, 0.7, 0.05, d, 0.2);
+  },
+  // a gust in the storm
+  gust() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.4 }); const n = noise(t, 2.2, 'bandpass', 250, 0.9, 0.35, d, 0.5, 0.4); n.bf.frequency.exponentialRampToValueAtTime(900, t + 1.0); n.bf.frequency.exponentialRampToValueAtTime(220, t + 2.2); },
 };
 
 // ------------------------------------------------------------------ loops
