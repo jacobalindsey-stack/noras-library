@@ -1,7 +1,8 @@
-// noralindsey.com: serves the website's files exactly as before, plus two small
-// extras: the relay that lets people play NUBBINS online, the charades rooms
-// (CharadesRoom, further down), and the Slap Happy relay between the big screen
-// and the team phones (worker/slaphappy.js).
+// noralindsey.com: serves the website's files exactly as before, plus a few small
+// extras: the relay that lets people play NUBBINS online (and the same relay, in
+// rooms of its own, for Christmas Dash sleighs flying together: SleighRoom), the
+// charades rooms (CharadesRoom, further down), and the Slap Happy relay between
+// the big screen and the team phones (worker/slaphappy.js).
 //
 // The relay is a set of rooms of up to four seats, named by a four-letter code.
 // It passes the game's own messages (button presses, which bear, which arena)
@@ -23,6 +24,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/nubbins-online/')) return online(request, env, url);
+    if (url.pathname.startsWith('/christmasdash-online/')) return sleighOnline(request, env, url);
     if (url.pathname.startsWith('/charades-online/')) return charadesOnline(request, env, url);
     if (url.pathname.startsWith('/slaphappy-online/')) return slapOnline(request, env, url, CODE);
     return env.ASSETS.fetch(request);
@@ -36,6 +38,18 @@ function online(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('This address is for the game to talk to.', { status: 426 });
   const id = env.NUBBINS_ROOMS.idFromName(parts[2]);
   return env.NUBBINS_ROOMS.get(id).fetch(request);
+}
+
+// Christmas Dash: up to four sleighs in a town together. Same relay as NUBBINS
+// (each message passed to the others, labelled with the sender's seat), in its
+// own rooms so the two games never share a code.
+function sleighOnline(request, env, url) {
+  const parts = url.pathname.split('/').filter(Boolean); // ['christmasdash-online', 'room2', 'ABCD']
+  if (parts[1] === 'ping') return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
+  if (parts[1] !== 'room2' || !CODE.test(parts[2] || '')) return new Response('Not found', { status: 404 });
+  if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('This address is for the game to talk to.', { status: 426 });
+  const id = env.SLEIGH_ROOMS.idFromName(parts[2]);
+  return env.SLEIGH_ROOMS.get(id).fetch(request);
 }
 
 const rid = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -149,6 +163,9 @@ export class NubbinsRoom {
     await this.ctx.storage.deleteAll();
   }
 }
+
+// Christmas Dash rooms behave exactly like NUBBINS rooms
+export class SleighRoom extends NubbinsRoom {}
 
 // ======================================================================
 // Charades rooms

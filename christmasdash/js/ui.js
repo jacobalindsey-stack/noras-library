@@ -200,10 +200,61 @@ export class UI {
   loading(p) { const i = $('#loading .loadbar i'); if (i) i.style.width = Math.round(p * 100) + '%'; }
   title(o) {
     this.clearScreens();
-    const s = this.screen(`<h1 class="title-type">${NAMES.game}</h1><div class="go">${o.cont ? `<div class="slotline"><b>${o.line.head}</b><span>${o.line.sub}</span></div>` : ''}<button class="btn play">${o.cont ? 'CONTINUE' : 'NEW GAME'}</button><div class="row">${o.any ? '<button class="btn small ghost" data-a="sleighs">Sleighs</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div><div class="kbd" style="margin-top:4px">Click or press Enter · works with a game controller too</div></div>`, 'title');
-    $('.play', s).addEventListener('click', e => { e.stopPropagation(); S.click(); o.play(); });
+    const s = this.screen(`<h1 class="title-type">${NAMES.game}</h1><div class="go">
+      <button class="btn gold play quick">⚡ QUICK DASH</button>
+      <div class="qtown"><button class="arw" data-a="prevTown" aria-label="Other town">◀</button><span><b>${o.town}</b><small>${o.best}</small></span><button class="arw" data-a="nextTown" aria-label="Other town">▶</button></div>
+      <div class="row main"><button class="btn green tb" data-a="story"><b>📖 Story</b><small>${o.storyLine}</small></button><button class="btn ghost tb" data-a="games"><b>🎮 Games</b><small>Races &amp; more</small></button><button class="btn ghost tb" data-a="together"><b>🤝 Together</b><small>With Mrs. Claus</small></button></div>
+      <div class="row"><button class="btn small ghost" data-a="fame">🏆 Hall of Fame</button><button class="btn small ghost" data-a="book">📖 Book</button>${o.any ? '<button class="btn small ghost" data-a="sleighs">Sleighs</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div>
+      <div class="kbd">Click or press Enter · works with a game controller too</div></div>`, 'title');
+    $('.play', s).addEventListener('click', e => { e.stopPropagation(); S.click(); o.quick(); });
     s.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); o[b.dataset.a](); }));
     return s;
+  }
+  // names for the Hall of Fame: the ones used before, or a new one
+  namePicker(cur, label = 'Who flew?', extra = []) {
+    const names = [...new Set([...(this.G.hofNames ? this.G.hofNames() : []), ...extra])];
+    return `<div class="names"><span class="nl">${label}</span>${names.map(n => `<button class="nm ${n === cur ? 'on' : ''}" data-n="${n}">${n}</button>`).join('')}<button class="nm new" data-new="1">+ New name</button></div>`;
+  }
+  wireNamePicker(c, set) {
+    const box = c.querySelector('.names'); if (!box) return;
+    const sel = b => { box.querySelectorAll('.nm').forEach(x => x.classList.toggle('on', x === b)); };
+    box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); sel(b); set(b.dataset.n); }));
+    const nb = box.querySelector('[data-new]');
+    nb.addEventListener('click', e => {
+      e.stopPropagation(); S.click();
+      const inp = el('input', 'nmin'); inp.maxLength = 14; inp.placeholder = 'Name'; inp.autocapitalize = 'words'; inp.enterKeyHint = 'done';
+      nb.replaceWith(inp); inp.focus();
+      let took = false;
+      const take = () => { if (took) return; const v = inp.value.replace(/[<>&"']/g, '').trim().slice(0, 14); if (!v) return; took = true; const b = el('button', 'nm on', v); b.dataset.n = v; box.querySelectorAll('.nm').forEach(x => x.classList.remove('on')); inp.replaceWith(b); b.addEventListener('click', ev => { ev.stopPropagation(); sel(b); set(v); }); set(v); };
+      inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') take(); });
+      inp.addEventListener('input', () => set(inp.value.replace(/[<>&"']/g, '').trim().slice(0, 14)));
+      inp.addEventListener('blur', take);
+    });
+  }
+  // the games menu: races, mini games, each with its best score
+  games(o) {
+    const fmtBest = g => g.best ? `<span class="gb">🏆 ${g.bestText || g.best.s} · ${g.best.n}</span>` : '';
+    const w = this.card({
+      title: 'Games',
+      html: `<div class="games">${o.games.map(g => `<div class="game ${g.locked ? 'locked' : ''}"><span class="gi">${g.icon}</span><div class="gt"><b>${g.locked ? '🔒 ' : ''}${g.name}</b><span>${g.locked ? g.how : g.what}</span>${g.locked ? '' : fmtBest(g)}</div><div class="gp">${g.locked ? '' : (g.towns ? [0, 1, 2].map(t => `<button class="btn small ${t === 0 ? 'green' : 'ghost'}" data-g="${g.k}" data-t="${t}">${['Coast', 'Peaks', 'Country'][t]}</button>`).join('') : `<button class="btn small green" data-g="${g.k}">Play</button>`) + (g.turns ? `<button class="btn small gold" data-g="${g.k}" data-turns="1">2 players</button>` : '')}</div></div>`).join('')}</div>`,
+      buttons: [{ label: 'Back', cls: 'ghost', fn: o.back }],
+    });
+    w.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); w.remove(); o.play(b.dataset.g, { town: b.dataset.t != null ? +b.dataset.t : undefined, turns: !!b.dataset.turns }); }));
+    return w;
+  }
+  // the big 3, 2, 1, GO! in the middle of the screen
+  countdown(text) {
+    const c = el('div', 'count', text); this.hud.appendChild(c);
+    setTimeout(() => c.remove(), 900);
+  }
+  // a little "+100" that floats up from a spot in the world
+  pop(text, at, cls = '') {
+    const cam = this.G.flight && this.G.flight.camera; if (!cam || !at) return;
+    const v = at.clone().project(cam); if (v.z > 1 || v.z < -1) return;
+    const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+    if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) return;
+    const p = el('div', 'pop ' + cls, text); p.style.left = x + 'px'; p.style.top = y + 'px'; this.hud.appendChild(p);
+    setTimeout(() => p.remove(), 1100);
   }
   // the three sleighs (save slots)
   slots(o) {
@@ -331,7 +382,7 @@ export class UI {
         <div class="setrow"><div><span class="lbl">Sound</span></div>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Music</span></div>${seg('music', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Save game</span><span class="note">This sleigh's deliveries, stars, reindeer, snow globes and candy canes. The game also saves by itself after every house, every find and every half minute. A house counts once Santa is back up the chimney.</span><span class="note" data-k="saved">${savedLine(this.G.save.savedAt)}</span></div><div class="seg"><button data-a="save">Save now</button></div></div>
-        <div class="setrow"><div><span class="lbl">Controls</span><span class="note">${isTouch() ? 'Hold a finger on the sky and slide to steer. In houses, tap where Santa should go.' : 'Fly: arrows or W A S D, Space boost, Z slow, X roll, C dash, M map, Q easy. Houses: arrows to walk, Shift tiptoe, Space use, 1-4 elves, R rush.'} Game controller: left stick steers, A boost, B slow, X roll, Y dash, Back map, Start pause. In houses: push the stick gently to tiptoe, A use, B tiptoe, Y elf rush, bumpers and triggers for the elves.</span></div></div>
+        <div class="setrow"><div><span class="lbl">Controls</span><span class="note">${isTouch() ? 'Hold a finger on the sky and slide to steer. In houses, tap where Santa should go.' : 'Fly: arrows or W A S D, Space boost, Z slow, F or Enter drop a present, X roll, C dash, M map, Q easy, Esc pause. Houses: arrows to walk, Shift tiptoe, Space use, 1-4 elves, R rush. Toy Wrap: 1-4 or A S D F.'} Game controller: left stick steers, hold A (or the right trigger) to boost and tap A to drop a present, B slow, X roll, Y dash, Back map, Start pause. In houses: push the stick gently to tiptoe, A use, B tiptoe, Y elf rush, bumpers and triggers for the elves. Toy Wrap: A green, B red, X blue, Y gold.</span></div></div>
         <div class="setrow"><div><span class="lbl">Erase this sleigh</span><span class="note">Starts this sleigh over. The other two sleighs are kept.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
       </div>`,
       buttons: [{ label: 'Done', cls: 'green', fn: onClose }],

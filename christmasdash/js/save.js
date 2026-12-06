@@ -7,7 +7,7 @@ const KEYS = ['christmasdash.save.v1', 'christmasdash.slot2.v1', 'christmasdash.
 const META = 'christmasdash.meta.v1';
 export const SLOTS = KEYS.length;
 
-const blankTown = () => ({ houses: {}, quests: {}, done: false, seen: {} });
+const blankTown = () => ({ houses: {}, quests: {}, done: false, seen: {}, chim: [] });
 export function defaultSettings() {
   return { easy: false, sens: 1, size: 'M', ctl: 'touch', sound: true, music: true, layout: {}, tiptoe: false, minimap: true, read: false };
 }
@@ -18,6 +18,8 @@ export function fresh(level = 'merry') {
     // new in v2
     team: 4, found: {}, canes: 0, canesAll: 0, globes: [[], [], []], upgrades: {}, paint: 'classic', paints: ['classic'],
     story: {}, pole: { rings: false }, storm: { best: 0, stars: 0 }, play: 0, pos: null,
+    // visitors from Christmas stories around the world: Yule Lads found, the piñata, races won
+    world: { lads: [], pinata: false, won: [] },
     settings: defaultSettings(),
   };
 }
@@ -29,6 +31,7 @@ export function upgrade(s) {
   s.settings = { ...f.settings, ...(s.settings || {}) };
   s.towns = (s.towns || []).concat([blankTown(), blankTown(), blankTown()]).slice(0, 3).map(t => ({ ...blankTown(), ...t }));
   for (const k in f) if (s[k] === undefined) s[k] = f[k];
+  s.world = { ...f.world, ...(s.world || {}) };
   if (wasV1 && !s.started) { const n = fresh(); n.settings = s.settings; return n; }
   if (wasV1) {
     // the first version had three towns and no story: pick up where they were

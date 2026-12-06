@@ -126,7 +126,7 @@ function aabb(x, z, ry, w, d, y0, y1) {
 // ------------------------------------------------------------------ the town
 export function buildTown(def, scene) {
   const style = def.style, R = rng(def.seed), H = heightFn(style);
-  const town = { def, H, boxes: [], cyls: [], perches: [], canes: [], houses: [], pools: [], smoke: [], spots: [], landmarks: {}, anim: [], group: new THREE.Group() };
+  const town = { def, H, boxes: [], cyls: [], perches: [], canes: [], houses: [], pools: [], smoke: [], spots: [], chimneys: [], landmarks: {}, anim: [], group: new THREE.Group() };
   scene.add(town.group);
   const g = new Geo(def.seed, 0.07), glow = new Geo(def.seed + 1, 0), dark = new Geo(def.seed + 2, 0), add = new Geo(def.seed + 3, 0);
   const pal = def.palette;
@@ -223,6 +223,7 @@ export function buildTown(def, scene) {
           wall: R.pick(pal.walls), roof: R.pick(pal.roofs), style: R.pick(pal.roofStyles), seed: 1000 + hn++, lights: R() < 0.4, lit: R.range(0.3, 0.85),
         });
         town.boxes.push(info.box);
+        town.chimneys.push(info.chimney.clone());
         if (R() < 0.5) town.perches.push(info.chimney.clone().add(new THREE.Vector3(0, 0.6, 0)));
         if (R() < 0.35) town.smoke.push(info.chimney);
         town.spots.push(info.roofTop);

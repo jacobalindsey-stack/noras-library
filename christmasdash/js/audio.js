@@ -346,6 +346,18 @@ export const S = {
   neigh(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 6, wet: 0.5 }); vox(t, d, { dur: 0.9, f0: [[0, 700], [0.2, 900], [0.9, 400]], fm: [[0, 800, 1600], [0.9, 600, 1200]], amp: [[0, 0], [0.05, 0.3], [0.8, 0.2], [0.9, 0]], vib: 16, breath: 0.3 }); },
   baa(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 5, wet: 0.5 }); vox(t, d, { dur: 0.7, f0: [[0, 330], [0.7, 300]], fm: [[0, 700, 1300], [0.7, 650, 1200]], amp: [[0, 0], [0.05, 0.35], [0.6, 0.25], [0.7, 0]], vib: 11 }); },
   howl(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 6, wet: 0.7 }); vox(t, d, { dur: 1.6, f0: [[0, 380], [0.5, 640], [1.6, 520]], fm: [[0, 350, 800], [1.6, 380, 850]], amp: [[0, 0], [0.3, 0.3], [1.3, 0.25], [1.6, 0]], type: 'triangle' }); },
+  // Krampus: big iron cowbells on his belt, clanking far off, and a rumbly "hrrrm-hm-hm"
+  krampusBells(pos) {
+    if (!ok()) return; const d = out(P(pos), { ref: 30, roll: 0.5, wet: 0.85 }), t = ctx.currentTime;
+    for (let i = 0; i < 6; i++) { const tt = t + i * 0.32 + Math.random() * 0.06, f = [196, 233, 175][i % 3]; [1, 1.48, 2.1, 2.9].forEach((m, j) => tone(tt, f * m, 0.9 - j * 0.15, j ? 'sine' : 'triangle', 0.09 / (j + 1), d, 0.002)); noise(tt, 0.04, 'bandpass', 1400, 2, 0.05, d); }
+  },
+  krampus(pos) {
+    if (!ok()) return; const d = out(P(pos), { ref: 25, roll: 0.6, wet: 0.7 }), t = ctx.currentTime;
+    vox(t, d, { dur: 0.9, f0: [[0, 85], [0.4, 70], [0.9, 62]], fm: [[0, 300, 650], [0.9, 280, 600]], amp: [[0, 0], [0.1, 0.4], [0.7, 0.3], [0.9, 0]], vib: 7, breath: 0.4, type: 'sawtooth' });
+    [0.95, 1.2, 1.45].forEach((dt, i) => vox(t + dt, d, { dur: 0.18, f0: [[0, 110 - i * 8], [0.18, 90 - i * 8]], fm: [[0, 500, 900], [0.18, 450, 850]], amp: [[0, 0], [0.03, 0.3], [0.15, 0.2], [0.18, 0]], type: 'sawtooth' }));
+    setTimeout(() => S.krampusBells(pos), 300);
+  },
+  bleat(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 6, wet: 0.5 }); vox(t, d, { dur: 0.6, f0: [[0, 520], [0.6, 470]], fm: [[0, 750, 1500], [0.6, 700, 1400]], amp: [[0, 0], [0.04, 0.3], [0.5, 0.22], [0.6, 0]], vib: 14 }); },
   elfHee(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 3, wet: 0.4 }); noise(t, 0.05, 'highpass', 4000, 1, 0.12, d); vox(t + 0.04, d, { dur: 0.3, f0: [[0, 760], [0.3, 980]], fm: [[0, 330, 2700, 3600], [0.3, 320, 2800, 3700]], amp: [[0, 0], [0.03, 0.3], [0.25, 0.25], [0.3, 0]], type: 'triangle' }); S.sparkle(pos, 0.7); },
   elfyCall(pos) { // "yoo-hoo!"
     if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 8, wet: 0.5, roll: 0.7 });

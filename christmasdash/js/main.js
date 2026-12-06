@@ -19,8 +19,15 @@ import { Maps, totalStars, canVisit } from './map.js';
 import { tickLoops, setPrefs, S } from './audio.js';
 import { musicTick, playSong } from './music.js';
 import { TOWNS } from './towns.js';
-import { NAMES, STORY, PAINTS, LEVELS, UPGRADES, tell } from './names.js';
+import { NAMES, STORY, PAINTS, LEVELS, UPGRADES, BOOK, tell } from './names.js';
 import { CREW } from './models.js';
+import { QuickRun, RaceRun } from './run.js';
+import { RACES, fmtT } from './race.js';
+import * as HOF from './scores.js';
+import { Chimneys } from './drop.js';
+import { World } from './world.js';
+import { WrapRun } from './wrap.js';
+import { Together } from './online.js';
 import { $, clamp } from './util.js';
 
 const ELF_AT = [2, 6, 10, 16]; // milk and cookies it takes for each new elf
@@ -40,9 +47,12 @@ class Game {
     this.maps = new Maps(this);
     this.easy = !!this.settings.easy;
     this.listMini = innerHeight < 520;
+    this.world = new World(this);
+    this.net = new Together(this);
     this.flight = new Flight(this);
     this.house = new House(this);
     this.mode = 'loading'; this.paused = false; this.t = 0; this.speed = 1;
+    this.run = null; this.quickTown = clamp(this.meta.quick | 0, 0, 2);
     this.applySettings();
     this.input.onKey = (c) => this.key(c);
     this.input.onPad = b => this.pad(b);
@@ -62,7 +72,7 @@ class Game {
     await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, 1500))]);
     this.ui.loading(0.5);
     await new Promise(r => setTimeout(r, 30));
-    this.flight.enter({ from: 'title', town: this.save.started ? this.save.town : 3 });
+    this.flight.enter({ from: 'title', town: this.quickTown });
     this.ui.loading(1);
     this.titleScreen();
     this.last = performance.now();
@@ -78,10 +88,11 @@ class Game {
         this.t += dt;
         if (this.mode === 'flight' || this.mode === 'title' || this.mode === 'story') this.flight.update(dt, this.t);
         else if (this.mode === 'house') this.house.update(dt, this.t);
+        else if (this.mode === 'wrap' && this.run && this.run.update) this.run.update(dt);
       }
       if ((this.mode === 'flight' || this.mode === 'house') && this.save.started) this.save.play = (this.save.play || 0) + dt * steps;
     }
-    if (!this.noRender || Math.floor(this.t * 10) % 20 === 0) this.gfx.render(dt);
+    if (this.mode !== 'wrap' && (!this.noRender || Math.floor(this.t * 10) % 20 === 0)) this.gfx.render(dt);
     musicTick(); tickLoops(dt);
   }
   // ---------------------------------------------------------------- the story so far
@@ -102,14 +113,29 @@ class Game {
   titleScreen() {
     this.mode = 'title'; this.ui.mode(null); this.paused = false;
     playSong('deck', { fade: 1 });
+    const sv = this.save, b = HOF.best(`quick-${this.quickTown}`);
     this.titleEl = this.ui.title({
-      cont: this.save.started, line: this.save.started ? this.slotLine(this.save, this.slot) : '',
+      town: NAMES.towns[this.quickTown], best: b ? `Best ${HOF.fmt('quick-' + this.quickTown, b.s)} · ${b.n}` : 'Three minutes till dawn',
+      storyLine: sv.started ? `Continue · ${this.chapterName(sv)}` : 'A new Christmas Eve',
       any: [0, 1, 2].some(i => SV.peek(i)),
-      play: () => this.save.started ? this.startPlay() : this.newGame(this.slot),
+      quick: () => this.quickDash(this.quickTown),
+      prevTown: () => this.titleTown(-1), nextTown: () => this.titleTown(1),
+      story: () => sv.started ? this.startPlay() : this.newGame(this.slot),
+      games: () => this.gamesMenu(),
+      together: () => this.togetherMenu(),
+      fame: () => this.hallOfFame(),
+      book: () => this.book(),
       sleighs: () => this.slotPicker(),
       settings: () => { this.titleEl.style.display = 'none'; this.ui.settings(() => { this.titleEl.style.display = ''; }); },
-    });
+    }, sv.started ? this.slotLine(sv, this.slot) : null);
   }
+  // the town behind the title, where Quick Dash flies
+  titleTown(d) {
+    this.quickTown = (this.quickTown + d + 3) % 3; this.meta.quick = this.quickTown; SV.storeMeta(this.meta);
+    this.fadeTo(true, '', () => { this.flight.loadTown(this.quickTown); this.flight.enter({ from: 'title', town: this.quickTown }); this.titleScreen(); });
+  }
+  // a hidden-away menu screen goes away and comes back
+  hideTitle() { if (this.titleEl) this.titleEl.style.display = 'none'; return () => { if (this.titleEl) this.titleEl.style.display = ''; }; }
   slotLine(sv, i) {
     const h = Math.floor((sv.play || 0) / 3600), m = Math.floor((sv.play || 0) / 60) % 60;
     return { head: `Sleigh ${i + 1} · ${this.chapterName(sv)}`, sub: `⭐ ${totalStars(sv)} · 🦌 ${sv.team || 4}/8 · ❄️ ${sv.globes.reduce((a, g) => a + g.length, 0)}/15 · ${(LEVELS[sv.level] || LEVELS.merry).name} · ${h ? h + ' h ' : ''}${m} min` };
@@ -153,7 +179,11 @@ class Game {
     const sv = this.save;
     if (!sv.story.prologue) { this.prologue(); return; }
     if (sv.story.prologue === 'recap') { this.recap(); return; }
-    this.mode = 'flight';
+    if (this.flight.townIdx !== sv.town) {
+      this.fadeTo(true, '', () => { this.mode = 'flight'; this.flight.loadTown(sv.town); this.flight.enter({ from: 'town', town: sv.town }); });
+      return;
+    }
+    this.mode = 'flight'; this.world.reload();
     playSong(this.flight.def.song, { fade: 1.2 });
     this.flight.play();
   }
@@ -216,12 +246,27 @@ class Game {
     this.ui.chapter({ title: c.title, name: c.name, text: tell(c.text), go: () => { this.paused = false; this.last = performance.now(); cb && cb(); } });
   }
   pause() {
+    if (this.mode === 'wrap' && this.run) { this.run.pause(); return; }
     if (this.paused || !(this.mode === 'flight' || this.mode === 'house')) return;
     this.paused = true; this.input.onRelease();
     const resume = () => { this.paused = false; this.last = performance.now(); };
     const btns = [{ label: 'Keep going', cls: 'green', fn: resume }];
+    if (this.run && this.run.kind === 'net') {
+      const net = this.net;
+      btns.push({ label: 'Back to the room', cls: 'gold', fn: () => { this.paused = false; if (net.host) net.send({ t: 'lobby' }); this.fadeTo(true, '', () => { this.endRun(); this.toTitle(); net.lobby(); }); } });
+      btns.push({ label: 'Leave', cls: 'ghost', fn: () => { this.paused = false; net.leave(); } });
+      this.ui.card({ title: 'Paused', html: `<p class="small">${this.run.title} · ${this.run.where()} · Room ${net.link ? net.link.code : ''}</p><p class="small">The others keep flying.</p>`, buttons: btns });
+      return;
+    }
+    if (this.run) {
+      btns.push({ label: 'Settings', cls: 'ghost', fn: () => this.ui.settings(() => this.pausedCardAgain()) });
+      btns.push({ label: 'Stop', cls: 'ghost', fn: () => { this.paused = false; this.quitRun(); } });
+      this.ui.card({ title: 'Paused', html: `<p class="small">${this.run.title} · ${this.run.where()}</p>`, buttons: btns });
+      return;
+    }
     if (this.mode === 'flight') btns.push({ label: 'Map', cls: 'ghost', fn: () => { this.paused = false; this.maps.openTown(); } });
     btns.push({ label: 'Workshop', cls: 'gold', fn: () => this.workshop(() => this.pausedCardAgain()) });
+    btns.push({ label: '📖 Book', cls: 'ghost', fn: () => this.book(() => this.pausedCardAgain()) });
     btns.push({ label: 'Settings', cls: 'ghost', fn: () => this.ui.settings(() => this.pausedCardAgain()) });
     btns.push({ label: 'Title', cls: 'ghost', fn: () => { this.persist(); this.paused = false; if (this.mode === 'house') this.house.exit(); this.flight.loadTown(this.save.town); this.flight.enter({ from: 'title' }); this.titleScreen(); } });
     const sv = this.save;
@@ -230,6 +275,8 @@ class Game {
   pausedCardAgain() { this.paused = false; this.pause(); }
   // ---------------------------------------------------------------- the elf workshop: upgrades and paint
   workshop(onClose) {
+    // the Krampus Coal paint is won once for every sleigh on this device
+    if (this.meta.coal && !this.save.paints.includes('coal')) { this.save.paints.push('coal'); this.persist(); }
     this.ui.workshop({
       buy: k => {
         const u = UPGRADES.find(x => x.k === k), sv = this.save, lv = sv.upgrades[k] || 0, cost = u.cost[lv];
@@ -246,9 +293,11 @@ class Game {
     if (c === 'Escape' || c === 'KeyP') { if (this.paused) return; this.pause(); return; }
     if (c === 'Enter' && this.ui.padMenu(0, true)) return;
     if (this.paused) return;
+    if (this.mode === 'wrap') { this.run.key(c); return; }
     if (this.mode === 'flight') {
       if (c === 'KeyX') this.press('roll');
       if (c === 'KeyC') this.press(this.flight.quest && this.flight.quest.canDrop && this.flight.quest.canDrop() ? 'drop' : 'dash');
+      if (c === 'KeyF' || c === 'Enter' || c === 'KeyV') this.press('drop');
       if (c === 'KeyQ') this.toggleEasy();
       if (c === 'KeyM') this.maps.openTown();
     }
@@ -264,8 +313,9 @@ class Game {
     if (this.ui.padMenu(b)) return;
     if (b === 9) { this.pause(); return; }
     if (this.paused) return;
+    if (this.mode === 'wrap') { this.run.pad(b); return; }
     if (this.mode === 'flight') {
-      if (b === 0 && this.flight.elfy && this.flight.elfy.state === 'dash') this.flight.elfyTake();
+      if (b === 0) { if (this.flight.elfy && this.flight.elfy.state === 'dash') this.flight.elfyTake(); else this.press('drop'); }
       if (b === 2) this.press('roll');
       if (b === 3) this.press(this.flight.quest && this.flight.quest.canDrop && this.flight.quest.canDrop() ? 'drop' : 'dash');
       if (b === 8) this.maps.openTown();
@@ -281,7 +331,7 @@ class Game {
     if (this.mode === 'flight') {
       if (what === 'roll') this.flight.roll();
       if (what === 'dash') this.flight.dashGo();
-      if (what === 'drop' && this.flight.quest && this.flight.quest.drop) this.flight.quest.drop();
+      if (what === 'drop') { const q = this.flight.quest; if (q && q.drop && q.canDrop && q.canDrop()) q.drop(); else if (this.flight.chim) this.flight.chim.drop(); }
     } else if (this.mode === 'house') this.house.press(what, arg);
   }
   toggleEasy() { this.easy = !this.easy; this.ui.setEasy(this.easy); S.click(); this.ui.toast(this.easy ? 'Easy Flight: the sleigh flies to the gold ring' : 'Easy Flight off', 2); }
@@ -317,6 +367,274 @@ class Game {
       this.flight.loadTown(i); this.flight.enter({ from: 'town', town: i });
     });
   }
+  // ---------------------------------------------------------------- quick games (Quick Dash, Present Drop, races)
+  quickDash(town) { this.startRun(new QuickRun(this, { kind: 'quick', town })); }
+  // swap in a throwaway save so the story sleighs are never touched, then fly
+  startRun(run) {
+    this.ui.clearScreens(); this.titleEl = null; this.ui.primeSpeech();
+    if (run.kind === 'wrap') { this.run = run; this.paused = false; this.ui.questChip(null); run.begin(); return; }
+    if (!this.run) this.storySlot = this.slot;
+    const a = SV.fresh('merry'); a.settings = this.settings; a.chapter = 5; a.unlocked = 3; a.team = run.team || 6; a.town = run.town;
+    const own = SV.peek(this.slot); a.paint = run.paint || (own && own.paint) || 'classic'; a.paints = [a.paint]; a.magic = 0.4;
+    this.save = a; this.run = run; this.paused = false;
+    this.flight.setPaint(a.paint); this.flight.setTeam(a.team); this.flight.setDriver(run.driver);
+    const F = this.flight;
+    if (F.townIdx === run.town && F.state === 'attract') {
+      // already circling this town behind the title: swoop straight in
+      this.resetTownForRun();
+      this.mode = 'flight'; playSong(F.def.song, { fade: 1.2 }); F.play();
+      return;
+    }
+    this.fadeTo(true, '', () => {
+      this.mode = 'flight';
+      if (F.townIdx === run.town) this.resetTownForRun();
+      F.loadTown(run.town); F.enter({ from: 'town', town: run.town });
+    });
+  }
+  resetTownForRun() {
+    const F = this.flight;
+    if (F.quest) { F.quest.end(false); F.quest = null; }
+    F.globeObjs.forEach(o => F.scene.remove(o.g)); F.globeObjs = [];
+    if (F.chim) F.chim.dispose(); F.chim = F.town.chimneys.length ? new Chimneys(F) : null;
+    F.setDawn(0); F.setStorm(0); F.target = null; F.refreshDelivered(); F.pickDefaultTarget(); F.refreshHud();
+    this.world.reload();
+  }
+  // back to the story save after a quick game
+  endRun() {
+    if (!this.run) return;
+    if (this.run.kind === 'wrap') { this.run.close(); this.run = null; return; }
+    if (this.run.kind === 'net') this.net.clearRemotes();
+    if (this.mode === 'house') this.house.exit();
+    if (this.flight.race) { this.flight.race.end(); this.flight.race = null; }
+    this.flight.hold = false;
+    this.run = null;
+    this.save = SV.load(this.slot); this.save.settings = this.settings;
+    this.flight.setPaint(this.save.paint); this.flight.setTeam(this.save.team || 4); this.flight.setDriver(null);
+    this.flight.setDawn(0); this.ui.questChip(null);
+  }
+  quitRun() {
+    const t = this.run ? this.run.town : this.quickTown;
+    this.fadeTo(true, '', () => { this.endRun(); this.toTitle(t); });
+  }
+  toTitle(town) {
+    this.ui.clearScreens(); this.paused = false;
+    if (town != null && town <= 2) { this.quickTown = town; this.meta.quick = town; SV.storeMeta(this.meta); }
+    this.flight.loadTown(this.quickTown, true); this.flight.enter({ from: 'title', town: this.quickTown }); this.titleScreen();
+  }
+  // the end of a quick game: the score, and a place in the Hall of Fame
+  runOver(run) {
+    if (this.run !== run) return;
+    this.paused = true; this.input.onRelease(); S.fanfare();
+    if (run.turn) { run.turn.done(run); return; }
+    const prize = this.racePrize(run);
+    const place = HOF.rank(run.board, run.score);
+    const again = () => { save(); this.fadeTo(true, '', () => { this.endRun(); this.startRun(run.again ? run.again() : new QuickRun(this, { kind: run.kind, town: run.town })); }); };
+    let picked = HOF.names()[0] || '';
+    const save = () => { if (place >= 0 && !run.saved) { run.saved = true; HOF.add(run.board, picked || 'Santa', run.score); } };
+    const btns = [{ label: run.kind === 'race' ? 'Race again!' : 'Again!', cls: 'green', fn: again }];
+    if (run.fromStory) btns.push({ label: 'Back to flying', cls: 'gold', fn: () => { save(); this.backToStory(run, prize); } });
+    if (run.kind === 'quick') btns.push({ label: `Next town ›`, cls: 'gold', fn: () => { save(); const t = (run.town + 1) % 3; this.fadeTo(true, '', () => { this.endRun(); this.startRun(new QuickRun(this, { kind: 'quick', town: t })); }); } });
+    if (!run.fromStory) btns.push({ label: 'Title', cls: 'ghost', fn: () => { save(); this.fadeTo(true, '', () => { this.endRun(); this.toTitle(run.town); }); } });
+    this.ui.card({
+      title: run.overTitle ? run.overTitle() : 'Dawn!',
+      html: `<div class="bigscore">${run.big ? run.big() : Math.round(run.score).toLocaleString('en-US')}</div>
+        <div class="tally">${run.tally().map(([i, t]) => `<span>${i}</span><b>${t}</b>`).join('')}</div>
+        ${prize.map(p => `<p class="prize">${p}</p>`).join('')}
+        ${place >= 0 ? `<div class="newbest">${place === 0 ? '🏆 New record!' : `🏆 #${place + 1} in the Hall of Fame`}</div>${this.ui.namePicker(picked)}` : this.bestLine(run.board)}`,
+      buttons: btns,
+      onShow: c => this.ui.wireNamePicker(c, n => { picked = n; }),
+    });
+  }
+  // what a race opens up: the rival's page in the book, and (in the story) candy canes the first win;
+  // beating Krampus earns the Krampus Coal paint, on every sleigh
+  racePrize(run) {
+    const out = []; if (run.kind !== 'race' || !run.result) return out;
+    const page = { mrs: 'mrsclaus', goat: 'yulegoat', troika: 'frost', befana: 'befana', krampus: 'krampus' }[run.def.rival];
+    if (page && this.world.page(page, true)) { const b = BOOK.find(p => p.k === page); out.push(`📖 New page in the book: <b>${b.title}</b>`); }
+    if (run.result.place === 1) {
+      if (run.key === 'krampus' && !this.meta.coal) { this.meta.coal = true; SV.storeMeta(this.meta); out.push(`🎨 New sleigh paint: <b>${PAINTS.coal.name}</b>!`); }
+      if (run.fromStory) { const st = SV.load(this.slot); if (!st.world.won.includes(run.key)) { run.canes = 25; out.push('🍬 +25 candy canes for your first win!'); } }
+    }
+    return out;
+  }
+  // a race started from an arch in the story: back to the story sleigh, where the race began
+  backToStory(run) {
+    this.fadeTo(true, '', () => {
+      this.endRun();
+      const sv = this.save;
+      if (run.canes) { sv.canes += run.canes; sv.canesAll += run.canes; }
+      if (run.result && run.result.place === 1 && !sv.world.won.includes(run.key)) sv.world.won.push(run.key);
+      this.persist();
+      this.ui.clearScreens(); this.mode = 'flight'; this.paused = false; this.last = performance.now();
+      this.flight.loadTown(sv.town, true); this.flight.enter({ from: 'town', town: sv.town });
+    });
+  }
+  // flying through a race arch in the story
+  offerRace(key) {
+    if (this.paused || this.mode !== 'flight' || this.run) return;
+    const R = RACES[key]; if (!R) return;
+    this.paused = true; this.input.onRelease();
+    const won = (this.save.world.won || []).includes(key), b = HOF.best('race-' + key);
+    this.ui.card({
+      title: `🏁 ${R.name}`,
+      html: `<p>${R.intro}</p><p class="small">Two laps through the rings.${won ? ' You beat them once already!' : ' Win for 25 candy canes.'}${b ? ` Best: ${HOF.fmt('race-' + key, b.s)} by ${b.n}` : ''}</p>`,
+      buttons: [
+        { label: 'Race!', cls: 'green', fn: () => { this.persist(); this.paused = false; this.startRun(new RaceRun(this, { key, fromStory: true, paint: this.save.paint })); } },
+        { label: 'Not now', cls: 'ghost', fn: () => { this.paused = false; this.last = performance.now(); } },
+      ],
+    });
+  }
+  // the third time Santa spots Krampus, a lump of coal lands in the sleigh with a note
+  krampusNote() {
+    this.world.page('krampus', true);
+    if (this.mode !== 'flight' || this.paused) { this.krampusLater = true; return; }
+    this.paused = true; this.input.onRelease(); S.krampus(null);
+    const story = !this.run;
+    this.ui.card({
+      title: '',
+      html: `<div class="coalnote"><div class="coal">🪨</div><p class="scrawl">SLEIGHS ARE SLOW.<br>RACE ME.<br>— K.</p></div><p class="small">Krampus is the shaggy helper of St. Nicholas. His race is open: up the mountain in ${NAMES.towns[1]}${story ? ', or from Games on the title' : ', or here in Games'}. There's a new page in the book, too.</p>`,
+      buttons: [{ label: 'Ha! Later.', cls: 'gold', fn: () => { this.paused = false; this.last = performance.now(); } }],
+    });
+  }
+  // Christmas Around the World: one page for every visitor found
+  book(back) {
+    const done = back || this.hideTitle(), got = this.meta.book || {};
+    const n = BOOK.filter(p => got[p.k]).length;
+    const w = this.ui.card({
+      title: 'Christmas Around the World',
+      html: `<p class="small">${n} of ${BOOK.length} pages · fly close to visitors in the story, race the rivals, and keep your eyes open</p>
+        <div class="book">${BOOK.map(p => got[p.k] ? `<button class="bp" data-k="${p.k}"><span>${p.icon}</span><b>${p.title}</b><small>${p.where}</small></button>` : `<div class="bp locked"><span>?</span><b>???</b><small>${p.how}</small></div>`).join('')}</div>`,
+      buttons: [{ label: 'Back', cls: 'ghost', fn: done }],
+    });
+    w.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', e => {
+      e.stopPropagation(); S.page(); w.remove();
+      const p = BOOK.find(q => q.k === b.dataset.k);
+      this.ui.card({
+        title: `${p.icon} ${p.title}`, html: `<p class="small where">${p.where}</p><p class="booktext">${p.text}</p>`,
+        buttons: [{ label: '🔊 Read it', cls: 'ghost', keep: true, fn: () => this.ui.speak(`${p.title}. ${p.text}`) }, { label: 'Back', cls: 'green', fn: () => { this.ui.hush(); this.book(done); } }],
+      });
+    }));
+  }
+  hofNames() { return HOF.names(); }
+  krampusReady() { return (this.meta.krampus || 0) >= 3; }
+  bestLine(b) { const e = HOF.best(b); return e ? `<p class="small">Best: ${HOF.fmt(b, e.s)} by ${e.n}</p>` : ''; }
+  hallOfFame(back) {
+    const done = back || this.hideTitle();
+    const boards = Object.entries(HOF.BOARDS).map(([k, B]) => ({ k, name: B.name, rows: HOF.board(k) })).filter(b => b.rows.length);
+    this.ui.card({
+      title: 'Hall of Fame',
+      html: boards.length ? `<div class="hof">${boards.map(b => `<div class="hofb"><h3>${b.name}</h3><ol>${b.rows.map((r, i) => `<li class="${i === 0 ? 'top' : ''}"><span>${r.n}</span><b>${HOF.fmt(b.k, r.s)}</b></li>`).join('')}</ol></div>`).join('')}</div>`
+        : '<p>No scores yet. Play a Quick Dash, a race or a mini game and your best ones land here.</p>',
+      buttons: [{ label: 'Back', cls: 'ghost', fn: done }],
+    });
+  }
+  gamesMenu() {
+    const done = this.hideTitle();
+    this.ui.games({
+      games: this.gamesList(),
+      play: (k, o) => this.playGame(k, o),
+      back: done,
+    });
+  }
+  gamesList() {
+    const fm = (b) => { const e = HOF.best(b); return e ? { best: e, bestText: HOF.fmt(b, e.s) } : {}; };
+    const L = [];
+    const icons = { pole: '🎅', coast: '🐐', mountain: '🐴', country: '🧹', krampus: '👹' };
+    L.push({ k: 'wrap', name: 'Toy Wrap', what: 'One minute in the workshop: match the paper to the tag. Don\'t wrap Elfy!', icon: '🧸', turns: true, ...fm('wrap') });
+    L.push({ k: 'drop', name: 'Present Drop', what: 'Ninety seconds. Down the chimneys, as many as you can.', icon: '🎁', towns: true, turns: true, ...fm('drop') });
+    Object.entries(RACES).forEach(([k, R]) => {
+      const locked = R.secret && !this.krampusReady();
+      L.push({ k: 'race-' + k, name: R.name, what: R.intro.split('. ').slice(-1)[0].replace(/!$/, '!'), icon: icons[k], locked, how: 'Somebody shaggy is watching from the rooftops. Spot him three times...', turns: true, ...fm('race-' + k) });
+    });
+    return L.concat(this.extraGames ? this.extraGames() : []);
+  }
+  makeRun(k, o = {}) {
+    if (k === 'wrap') return new WrapRun(this, o);
+    if (k === 'drop' || k === 'quick') return new QuickRun(this, { ...o, kind: k, town: o.town ?? this.quickTown });
+    if (k.startsWith('race-')) return new RaceRun(this, { ...o, key: k.slice(5) });
+    return null;
+  }
+  playGame(k, o = {}) {
+    if (o.turns) { this.takeTurns(k, o); return; }
+    const run = this.makeRun(k, o); if (run) this.startRun(run);
+  }
+  // ---------------------------------------------------------------- two players on one iPad: Santa's turn, then Mrs. Claus's
+  takeTurns(k, o = {}) {
+    const names = HOF.names(), lp = this.lastPair || []; let a = lp[0] || names[0] || 'Santa', b = lp[1] || names.find(n => n !== a) || 'Mrs. Claus';
+    const g = this.gamesList().find(x => x.k === k), town = o.town != null && k === 'drop' ? ` · ${NAMES.towns[o.town]}` : '';
+    this.ui.card({
+      title: 'Two players',
+      html: `<p class="small">${g ? g.name : ''}${town} · take turns on this screen, best score wins</p>
+        <div class="pl"><h3>🎅 Player 1 · Santa's sleigh</h3>${this.ui.namePicker(a, 'Name', ['Santa'])}</div>
+        <div class="pl"><h3>🤶 Player 2 · Mrs. Claus's sleigh</h3>${this.ui.namePicker(b, 'Name', ['Mrs. Claus'])}</div>`,
+      buttons: [
+        { label: 'Go!', cls: 'green', fn: () => this.startTurns(k, o, [a || 'Santa', b || 'Mrs. Claus']) },
+        { label: 'Back', cls: 'ghost', fn: () => this.gamesMenu() },
+      ],
+      onShow: c => { const [p1, p2] = c.querySelectorAll('.pl'); this.ui.wireNamePicker(p1, n => { a = n; }); this.ui.wireNamePicker(p2, n => { b = n; }); },
+    });
+  }
+  startTurns(k, o, names) {
+    const T = { k, o, names, runs: [], i: 0 }; this.lastPair = names;
+    const low = (HOF.BOARDS[k.startsWith('race-') ? k : k === 'drop' ? 'drop' : k] || {}).unit === 'time';
+    const show = run => run.big ? run.big() : Math.round(run.score).toLocaleString('en-US');
+    T.next = () => this.startRun(this.makeRun(k, { ...o, turns: false, player: names[T.i], turn: T, paint: T.i === 1 ? 'plum' : undefined, driver: T.i === 1 ? '#7a3aa8' : undefined }));
+    T.done = run => {
+      T.runs[T.i] = run;
+      if (T.i === 0) {
+        this.ui.card({
+          title: `${names[0]}: ${show(run)}`,
+          html: `<div class="tally">${run.tally().map(([ic, t]) => `<span>${ic}</span><b>${t}</b>`).join('')}</div><p class="turnnext">Now pass it to <b>${names[1]}</b>.<br>Mrs. Claus's plum sleigh is ready! 🤶</p>`,
+          buttons: [{ label: `${names[1]}, go!`, cls: 'green', fn: () => { T.i = 1; this.fadeTo(true, '', () => { this.endRun(); T.next(); }); } }],
+        });
+        return;
+      }
+      const [r0, r1] = T.runs, s0 = r0.score, s1 = r1.score;
+      const win = s0 === s1 ? -1 : (low ? (s0 < s1 ? 0 : 1) : (s0 > s1 ? 0 : 1));
+      // both go in the Hall of Fame, if they make it
+      T.runs.forEach((r, i) => { if (HOF.rank(r.board, r.score) >= 0) HOF.add(r.board, names[i], r.score); });
+      S.fanfare(); setTimeout(() => S.ho(null, 0.8), 400);
+      this.ui.card({
+        title: win < 0 ? 'A tie!' : `${names[win]} wins!`,
+        html: `<div class="versus">${T.runs.map((r, i) => `<div class="vs ${i === win ? 'win' : ''}"><span>${i === 0 ? '🎅' : '🤶'}</span><b>${names[i]}</b><em>${show(r)}</em>${i === win ? '<i>🏆</i>' : ''}</div>`).join('')}</div>`,
+        buttons: [
+          { label: 'Rematch!', cls: 'green', fn: () => this.fadeTo(true, '', () => { this.endRun(); this.startTurns(k, o, names); }) },
+          { label: 'Games', cls: 'gold', fn: () => this.fadeTo(true, '', () => { const t = run.town; this.endRun(); this.toTitle(t); this.gamesMenu(); }) },
+          { label: 'Title', cls: 'ghost', fn: () => this.fadeTo(true, '', () => { const t = run.town; this.endRun(); this.toTitle(t); }) },
+        ],
+      });
+    };
+    this.ui.clearScreens();
+    T.next();
+  }
+  togetherMenu() { this.net.menu(); }
+  // the end of a game played together online
+  netOver(run) {
+    if (this.run !== run) return;
+    const net = this.net, race = run.mode === 'race';
+    this.paused = true; this.input.onRelease(); S.fanfare();
+    let title, big;
+    if (race) {
+      const order = net.seats().filter(s => net.fins[s] != null).sort((a, b) => net.fins[a] - net.fins[b]), p = order.indexOf(net.seat) + 1;
+      title = p === 1 ? '🥇 You won!' : p === 2 ? '🥈 Second!' : p === 3 ? '🥉 Third!' : 'Finished!'; big = fmtT(run.score);
+      const nm = HOF.names()[0] || run.player; if (HOF.rank(`race-${run.key}`, run.score) >= 0) HOF.add(`race-${run.key}`, nm, run.score);
+    } else {
+      const T = run.team_(); run.score = T.s;
+      title = 'Together!'; big = Math.round(T.s).toLocaleString('en-US');
+      if (HOF.rank('together', T.s) >= 0) HOF.add('together', run.teamName(), T.s);
+    }
+    const toRoom = () => this.fadeTo(true, '', () => { this.endRun(); this.toTitle(); net.lobby(); });
+    const btns = net.host ? [{ label: 'Again!', cls: 'green', fn: () => net.start() }, { label: 'Back to the room', cls: 'gold', fn: () => { net.send({ t: 'lobby' }); toRoom(); } }]
+      : [{ label: 'Back to the room', cls: 'gold', fn: toRoom }];
+    btns.push({ label: 'Leave', cls: 'ghost', fn: () => net.leave() });
+    this.ui.card({
+      title, html: `<div class="bigscore">${big}</div>${race ? '' : `<p class="small">${run.team_().n} chimneys, all of you together</p>`}
+        <div class="tally">${run.lines().map(([i, t]) => `<span>${i}</span><b>${t}</b>`).join('')}</div>
+        ${net.host ? '' : `<p class="small">${'Santa'} can start the next one.</p>`}`,
+      buttons: btns,
+    });
+  }
+
   // ---------------------------------------------------------------- houses
   enterHouse(h) {
     this.flight.exit();
@@ -340,13 +658,14 @@ class Game {
     this.persist();
     // the results card
     const ui = this.ui;
-    const lines = r.tally.map(([ok, txt]) => `<span>${ok ? '✅' : '➖'}</span><b>${txt}</b>`).join('') + (canes ? `<span>🍬</span><b>+${canes} candy canes</b>` : '');
+    const runPts = this.run ? this.run.onHouse(r) : 0;
+    const lines = r.tally.map(([ok, txt]) => `<span>${ok ? '✅' : '➖'}</span><b>${txt}</b>`).join('') + (this.run ? `<span>🎁</span><b>+${runPts.toLocaleString('en-US')} points</b>` : canes ? `<span>🍬</span><b>+${canes} candy canes</b>` : '');
     let extra = '';
     if (r.photoCanvas) extra += '<div class="photo"><canvas width="256" height="180"></canvas>Caught on camera!</div>';
-    const newElf = sv.elves > elvesBefore ? sv.elves - 1 : -1;
-    if (newElf >= 0) extra += `<div class="newelf"><canvas width="112" height="112"></canvas><div><b>${NAMES.elves[newElf]} joined your crew!</b><br>${['Throws a squeaky toy so pets run off to play.', 'Sprinkles hush dust: no footstep makes a sound.', 'Packs away every trap in the house.', 'Sings a lullaby: everyone sleeps tight.'][newElf]}</div></div>`;
+    const newElf = sv.elves > elvesBefore && !this.run ? sv.elves - 1 : -1;
+    if (this.run) {} else if (newElf >= 0) extra += `<div class="newelf"><canvas width="112" height="112"></canvas><div><b>${NAMES.elves[newElf]} joined your crew!</b><br>${['Throws a squeaky toy so pets run off to play.', 'Sprinkles hush dust: no footstep makes a sound.', 'Packs away every trap in the house.', 'Sings a lullaby: everyone sleeps tight.'][newElf]}</div></div>`;
     else if (sv.elves < 4) { const need = ELF_AT[sv.elves] - sv.treats; extra += `<p style="font-size:17px;opacity:.85">🍪 ${need} more milk & cookies for the next elf</p>`; }
-    if (sv.elves >= 4 && elvesBefore < 4) extra += '<p><b>All four elves! Fill the candy meter for an ELF RUSH.</b></p>';
+    if (sv.elves >= 4 && elvesBefore < 4 && !this.run) extra += '<p><b>All four elves! Fill the candy meter for an ELF RUSH.</b></p>';
     const title = r.caught ? 'Ho ho... caught!' : r.timeUp ? 'Christmas magic!' : r.stars === 3 ? 'Perfect!' : 'Delivered!';
     S.fanfare();
     ui.card({
@@ -370,6 +689,7 @@ class Game {
     });
   }
   afterHouseNews() {
+    if (this.run) { this.flight.pickDefaultTarget(); this.flight.refreshHud(); return; }
     const F = this.flight, st = this.save.towns[F.townIdx], n = Object.keys(st.houses).length;
     const newQ = F.def.quests.find(q => q.after === n && st.quests[q.id] == null);
     if (n >= 5 && !st.done) {
@@ -435,6 +755,7 @@ class Game {
     const sv = this.save;
     sv.chapter = 5; sv.ended = true; sv.town = 3; sv.unlocked = 3;
     if (!sv.paints.includes('gold')) sv.paints.push('gold');
+    this.world.page('firststar', true);
     this.persist();
     this.storybook([{ text: STORY.starLit }, ...STORY.ending], () => this.credits(stars));
   }

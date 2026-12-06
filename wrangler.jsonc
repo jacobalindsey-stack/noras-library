@@ -1,9 +1,10 @@
 // Cloudflare settings for noralindsey.com.
 // The site is static files in this folder; there is no build step.
 // worker/index.js hands every request to those files, except the small
-// NUBBINS online relay under /nubbins-online/, the charades rooms under
-// /charades-online/ and the Slap Happy relay under /slaphappy-online/ (each
-// kind of room lives in its own Durable Object).
+// NUBBINS online relay under /nubbins-online/, the Christmas Dash sleighs
+// under /christmasdash-online/ (the same relay, rooms of its own), the charades
+// rooms under /charades-online/ and the Slap Happy relay under
+// /slaphappy-online/ (each kind of room lives in its own Durable Object).
 {
   "name": "noras-library",
   "compatibility_date": "2026-10-12",
@@ -18,12 +19,14 @@
     "bindings": [
       { "name": "NUBBINS_ROOMS", "class_name": "NubbinsRoom" },
       { "name": "CHARADES_ROOMS", "class_name": "CharadesRoom" },
-      { "name": "SLAP_ROOMS", "class_name": "SlapRoom" }
+      { "name": "SLAP_ROOMS", "class_name": "SlapRoom" },
+      { "name": "SLEIGH_ROOMS", "class_name": "SleighRoom" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["NubbinsRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["CharadesRoom"] },
-    { "tag": "v3", "new_sqlite_classes": ["SlapRoom"] }
+    { "tag": "v3", "new_sqlite_classes": ["SlapRoom"] },
+    { "tag": "v4", "new_sqlite_classes": ["SleighRoom"] }
   ]
 }

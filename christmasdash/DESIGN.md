@@ -45,6 +45,104 @@ else; every name is in `js/names.js`.
   You a Merry Christmas, Silent Night); a tension layer swells when a child
   stirs and the music ducks while they're up.
 
+## The story (Dec 6 2026)
+
+Jacob asked for a real game: a narrative arc, maps, depth and an ending.
+
+- **Chapters** (`save.chapter`): 0 the North Pole after a storm (practice
+  rings, then the star gate south); 1-3 one chapter per town, each with five
+  houses and a lost reindeer to find before the star gate opens; 4 the storm
+  over the North Pole (lanterns, the last reindeer, lighting the Christmas
+  Star); 5 Christmas morning, fly anywhere. Story pages are read aloud if
+  Settings says so. Saves from the first version get a one-page recap.
+- **Depth.** Candy canes (from the sky, chimneys and houses) buy workshop
+  upgrades (oats, bells, candy magnet, elf whistle, velvet boots); snow globes
+  hidden in each town unlock sleigh paints; the team grows as reindeer come
+  home.
+- **Maps.** Town map (pause), world map between towns, a little round map
+  while flying (`js/map.js`).
+- **Three sleighs** (save slots): `christmasdash.save.v1` (the first
+  version's key, carried over), `christmasdash.slot2.v1`,
+  `christmasdash.slot3.v1`; device settings and which sleigh was last used in
+  `christmasdash.meta.v1`.
+
+## Quick games, races and the Hall of Fame (Dec 6 2026)
+
+Jacob: keep the fire-off-and-play feeling. The title's big gold button is
+**QUICK DASH**: one tap and the sleigh swoops into the town behind the title
+for three minutes of night (presents down chimneys with combos and gold
+chimneys, candy canes, houses on the list; the clock waits inside a house).
+Arrows under it switch town. Quick games play on a throwaway save, never the
+story sleighs (`js/run.js`).
+
+- **Present Drop** (`js/drop.js`): presents are tossed forward in an arc; a
+  ring on the snow shows where they'll land and turns green over a chimney;
+  a gentle assist pulls a close throw in. In the story, chimneys pay candy
+  canes and are remembered per town (`save.towns[i].chim`).
+- **Races** (`js/race.js`, rivals in `js/rivals.js`): two laps through
+  glowing rings against a rival from a Christmas story somewhere in the
+  world, plus Jingle the elf on a toboggan. Mrs. Claus at the North Pole,
+  the Yule Goat (with a tomte riding) at Candy Cane Corner, Grandfather
+  Frost's troika at Sugar Plum Village, La Befana on her broom over
+  Gingerbread City, and the secret Krampus Run. Rivals rubber-band (ease off
+  ahead, push behind, much less in the last stretch). Speeds were set with a
+  bot flying on Easy Flight with sensible BOOST: it wins every race by 2-5 s.
+  Rings stay under 155 m (the sleigh can't climb past 175 m). In the story,
+  race arches appear in towns already reached (first win: 25 candy canes).
+- **Hall of Fame** (`js/scores.js`, key `christmasdash.scores.v1`): top ten
+  per game with names; names used before come back as buttons.
+
+## Christmas around the world (Dec 6 2026)
+
+Visitors from Christmas stories turn up in the story towns (`js/world.js`),
+each opening a page of the book *Christmas Around the World* (`BOOK` in
+`js/names.js`, kept per device in `meta.book`; title button and pause menu,
+pages read aloud): the tomte on the North Pole stable roof, St. Nicholas
+boots on the doorsteps and licitar hearts round the square (Croatia) in
+Candy Cane Corner, thirteen Yule Lads hiding on its roofs (Iceland; each 3
+candy canes, all thirteen 30 more, kept in `save.world.lads`), St. Lucia's
+candle parade in Sugar Plum Village, the seven-point piñata (once per
+sleigh, 20 candy canes), the Christmas spider's web on the barn and parol
+star lanterns in Gingerbread City, plus pages for each race rival and the
+Christmas Star.
+
+**Krampus** is glimpsed now and then on a rooftop ahead, in any game (more
+often in the mountains), with a clank of iron bells. Fly close or look right
+at him and he leaps away in soot (`meta.krampus` counts sightings). The third
+time, a coal note: "SLEIGHS ARE SLOW. RACE ME. — K." That opens the Krampus
+Run; beating him earns the Krampus Coal paint on every sleigh (`meta.coal`).
+He's grumbly, never scary: no chains, no switches.
+
+## Toy Wrap (Dec 6 2026)
+
+A one-minute mini game in the elves' workshop (`js/wrap.js`, 2D canvas).
+Toys ride a conveyor through the Wrap-o-Matic; each toy's tag shows the paper
+its kid wished for (green trees, red stripes, blue snowflakes, gold stars: a
+pattern on each so it reads without colour). Tap that paper while the toy is
+under the machine. Five right in a row raises the bonus (up to x5), gold toys
+count double, wrong paper just bounces off. Elfy sometimes rides the belt:
+don't wrap him, let him by and he waves (+150). Keys 1-4 or A S D F;
+controller A B X Y match the paper colours.
+
+## Playing together (Dec 6 2026)
+
+Jacob: multiplayer as Mrs. Claus.
+
+- **Taking turns on one screen** (Games, "2 players", or Together): Player 1
+  flies Santa's sleigh, then passes the iPad to Player 2 in Mrs. Claus's plum
+  sleigh (plum sleeves on the reins); a card shows who won and both scores go
+  in the Hall of Fame. Works for Toy Wrap, Present Drop and every race.
+- **Online** (`js/online.js`, `js/net.js`): make a room, read out its four
+  letters, up to three more join. Seats are roles: Santa (made the room),
+  Mrs. Claus, Jingle, Tinsel, each with their own sleigh. Santa picks Present
+  Drop together (two minutes, chimneys shared, one team score), a race (two
+  laps, no computer racers) or Just fly (Easy Flight steers toward the nearest
+  friend). Each sleigh sends where it is ten times a second; the others draw
+  it smoothed. The relay is NUBBINS's (`worker/index.js`), in its own rooms:
+  `SleighRoom`, path `/christmasdash-online/room2/CODE`, migration `v4`. No
+  names are sent. The private Claude test link can't reach it; it works on
+  noralindsey.com or locally (`npx wrangler dev --port 8770`).
+
 ## Files
 
 `js/main.js` modes and saving · `js/flight.js` sleigh, landing, takeoff, Elfy
@@ -54,8 +152,16 @@ house engine (rooms, physics, Santa, child, pets, traps, elves, scoring) ·
 `js/houses.js` the 16 house layouts · `js/furniture.js` furniture ·
 `js/models.js` characters and objects · `js/gfx.js` renderer, sky, snow,
 particles · `js/ui.js` HUD and cards · `js/input.js` touch/keys ·
-`js/audio.js` / `js/music.js` sound.
+`js/audio.js` / `js/music.js` sound · `js/map.js` maps · `js/sleigh.js`
+the sleigh and the dashboard · `js/run.js` quick games · `js/drop.js`
+chimneys · `js/race.js` races · `js/rivals.js` rival racers and friends'
+sleighs · `js/world.js` visitors and Krampus · `js/scores.js` Hall of Fame ·
+`js/wrap.js` Toy Wrap · `js/online.js` / `js/net.js` playing together.
 
-Save key `christmasdash.save.v1`. Test hooks: `window.CD` (the game);
+Keys: `christmasdash.save.v1`, `.slot2.v1`, `.slot3.v1` (sleighs),
+`christmasdash.meta.v1` (settings, last sleigh, `quick` town, `book`,
+`krampus`, `coal`), `christmasdash.scores.v1` (Hall of Fame). Test hooks: `window.CD` (the game);
 `CD.speed` runs several steps per frame; `CD.enterHouse(CD.flight.town.houses[i])`
-jumps into a house; `CD.flight.pick(i)` picks a list item.
+jumps into a house; `CD.flight.pick(i)` picks a list item; `CD.noRender`
+skips most frames; `CD.playGame('race-pole')`, `CD.quickDash(0)`, `CD.world`
+(visitors; `CD.world.krT = 0` brings Krampus), `CD.net` (online).
