@@ -2,8 +2,8 @@
 // Nora gets to name things: change any of these and they change everywhere.
 export const NAMES = {
   game: 'Christmas Dash',
-  // the three towns (Nora is naming these; until then they're numbered)
-  towns: ['Town 1', 'Town 2', 'Town 3'],
+  // the three towns, named by Nora (Dec 5 2026)
+  towns: ['Candy Cane Corner', 'Sugar Plum Village', 'Gingerbread City'],
   townKind: ['by the sea', 'in the mountains', 'in the country'],
   // the elves who join Santa's crew when he's had enough milk and cookies
   elves: ['Squeaky', 'Hush', 'Fixit', 'Snooze'],

@@ -17,8 +17,9 @@ interior reference "Harbor View"). Neither ChatGPT name is used in the game.
 | Elfy, her Elf on the Shelf, appears at random and offers a boost | In flight he waves from a chimney or lamp ahead ("yoo-hoo!" from where he is); fly past and he hops on the dashboard with an offer (Jingle Jet, candy cane rain, candy magnet, reindeer snacks). In houses he's hidden on a mantel, shelf, fridge, clock or windowsill about 60% of the time (shh-boots, sand stopper, sleepy sparkle, elf eyes). He's his own design (green, striped scarf, freckles), not a copy of the store-bought elf. |
 | Side quests (Jacob, Dec 5): present for a pet, decorate the town-square tree, super Christmassy things, candy cane dash, the Georgia Buns | Town 1: Candy Cane Dash, Decorate the town tree, Presents for the seals. Town 2: Candy Cane Dash, The bell run (12 floating bells play Jingle Bells), Presents for the sled dogs. Town 3: Candy Cane Dash, Presents for the barn animals, Presents for the Georgia Buns (their burrow, with Roof Bun on the roof). |
 
-Names: Nora names the towns (still "Town 1/2/3"), and can rename anything
-else. Every name is in `js/names.js`.
+Names: Nora named the towns Candy Cane Corner (by the sea), Sugar Plum
+Village (mountains) and Gingerbread City (country). She can rename anything
+else; every name is in `js/names.js`.
 
 ## Physics, light, sound (Jacob's asks)
 
