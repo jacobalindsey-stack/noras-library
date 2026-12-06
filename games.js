@@ -229,5 +229,21 @@ window.NORA_GAMES = [
     ground: '#2b1a6e',
     foil: '#ffc83d',
     emblem: '<rect x="12" y="20" width="40" height="25" rx="5"/><rect x="18" y="26" width="28" height="13" rx="2"/><path d="M24 32.5h16"/><path d="M57 34c4 4 4 10 0 14"/><path d="M52.5 45.5l4.5 3 3-4.5"/><path d="M7 30c-4-4-4-10 0-14"/><path d="M11.5 18.5L7 15.5l-3 4.5"/>'
+    },
+  {
+    key: 'christmasdash',
+    title: 'Christmas Dash',
+    kind: '3D sleigh flight and sneaking adventure',
+    isNew: true,
+    beta: true,
+    platforms: ['iPad', 'PC', 'iPhone'],
+    blurb: "It's Christmas Eve and Santa has a list. Fly the sleigh over snowy towns by night, land on each roof and slip down the chimney. Inside, every creak, bark and toppled ornament can wake the house, so tiptoe, hide, and get the presents under the tree before the sand runs out.",
+    howto: "Hold a finger (or the mouse) where you want to fly; BOOST, ROLL and SLOW are on the buttons, and EASY lets the sleigh fly itself. Fly through the gold ring over a house to land. Inside, hold where Santa should go: close is a tiptoe, far is a run. Tap things to use them, or press the big button. On a keyboard: arrows or WASD, Space, Shift to tiptoe.",
+    note: "From Nora's notebook: deliver the presents without waking anyone, traps set by the kids, and elves you earn with milk and cookies. Her own elf, Elfy, turns up when you least expect him.",
+    shots: ['previews/christmasdash-play.jpg', 'previews/christmasdash-title.jpg'],
+    href: 'christmasdash/',
+    ground: '#141a4a',
+    foil: '#f2c040',
+    emblem: '<path d="M5 48h42a8 8 0 0 0 8-8"/><path d="M15 48v-4M39 48v-4"/><path d="M9 44V28a4 4 0 0 1 4-4h3v8h20l8 6v6z"/><rect x="21" y="16" width="12" height="10"/><path d="M27 16v10M21 21h12"/><path d="M27 16c-2-4-6-4-5-1M27 16c2-4 6-4 5-1"/><path d="M51 4l1.8 4.2 4.2 1.8-4.2 1.8L51 16l-1.8-4.2L45 10l4.2-1.8z" fill="currentColor" stroke="none"/>'
   }
 ];

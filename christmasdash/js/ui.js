@@ -1,0 +1,294 @@
+// Christmas Dash: everything on screen that isn't the 3D world. The paper
+// list, ornament buttons, meters, the hourglass, cards and settings.
+import { el, $, isTouch } from './util.js';
+import { holdButton } from './input.js';
+import { NAMES } from './names.js';
+import { S } from './audio.js';
+
+export const ICON = {
+  boost: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>',
+  roll: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M17 2v4h-4"/></svg>',
+  dash: '<svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round"><path d="M8 22V8a4 4 0 0 1 8 0v1" stroke="#fff"/><path d="M8 20v-3M8 13v-3M11 5l3 2" stroke="#e8203a"/></svg>',
+  brake: '<svg viewBox="0 0 24 24" fill="#fff"><rect x="5" y="5" width="5" height="14" rx="1.5"/><rect x="14" y="5" width="5" height="14" rx="1.5"/></svg>',
+  gift: '<svg viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="11" rx="1.5" fill="#fff"/><rect x="2" y="7" width="20" height="4" rx="1" fill="#fff"/><path d="M11 7h2v14h-2z" fill="#d42636"/><path d="M12 7c-2-4-6-4-6-1 0 1 2 1 6 1zM12 7c2-4 6-4 6-1 0 1-2 1-6 1z" fill="#d42636"/></svg>',
+  cookie: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e0a860"/><circle cx="9" cy="9" r="1.6" fill="#5a3218"/><circle cx="15" cy="10" r="1.4" fill="#5a3218"/><circle cx="11" cy="15" r="1.5" fill="#5a3218"/><circle cx="16" cy="15" r="1.1" fill="#5a3218"/></svg>',
+  milk: '<svg viewBox="0 0 24 24"><path d="M7 3h10l-1.5 18h-7z" fill="#fff"/><path d="M7.6 9h8.8l-1 12H8.6z" fill="#dfe8ff"/></svg>',
+  carrot: '<svg viewBox="0 0 24 24"><path d="M4 20 15 9l2 2L6 22z" fill="#ff8a20"/><path d="M15 9c1-3 3-5 5-5-1 2-1 3-3 6M15 9c-1-2-1-5 1-7 1 2 1 4 1 7" fill="#2f9a4e"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3 4 12h5v9h6v-9h5z"/></svg>',
+  hide: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 11c3 4 15 4 18 0"/><path d="M6 14l-2 3M12 15v3M18 14l2 3"/></svg>',
+  paw: '<svg viewBox="0 0 24 24" fill="#fff"><ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="6" cy="10" r="2"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="7" r="2"/><circle cx="18" cy="10" r="2"/></svg>',
+  elf: '<svg viewBox="0 0 24 24"><path d="M4 18 13 2l3 12z" fill="#2f9a4e"/><rect x="3" y="16" width="16" height="4" rx="2" fill="#fff"/><circle cx="13" cy="3" r="2" fill="#f2b838"/></svg>',
+  squeak: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="15" rx="8" ry="6" fill="#ffd040"/><circle cx="15" cy="8" r="4.5" fill="#ffd040"/><path d="M19 8l4 1-4 1.5z" fill="#ff8a20"/><circle cx="16" cy="7" r="1" fill="#222"/></svg>',
+  hush: '<svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="13" r="8" fill="#f0bd98"/><rect x="11" y="4" width="3" height="13" rx="1.5" fill="#fff"/><path d="M8 16h8" stroke="#8a3a2a" stroke-width="1.6"/></svg>',
+  fix: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M21 6.5a5 5 0 0 1-6.6 4.7L6 19.6a2 2 0 0 1-2.8-2.8l8.4-8.4A5 5 0 0 1 16.3 2l-2.8 2.8 1.4 3.3 3.3 1.4z"/></svg>',
+  snooze: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M14 3a8 8 0 1 0 7 11 7 7 0 0 1-7-11z"/><path d="M5 4h4L5 8h4" stroke="#fff" stroke-width="1.6" fill="none"/></svg>',
+  rush: '<svg viewBox="0 0 24 24"><path d="M3 18 10 4l2 10z" fill="#2f9a4e"/><path d="M9 20 15 6l2 10z" fill="#d42636"/><path d="M15 21 20 9l2 9z" fill="#3a6ad8"/></svg>',
+  tiptoe: '<svg viewBox="0 0 24 24" fill="#fff"><ellipse cx="8" cy="9" rx="3" ry="5"/><ellipse cx="16" cy="15" rx="3" ry="5"/><circle cx="8" cy="2.5" r="1.3"/><circle cx="16" cy="8.5" r="1.3"/></svg>',
+  house: '<svg viewBox="0 0 24 24" fill="#3b2a1e"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="#d89a10"><path d="m12 2 3 7 7 .6-5.4 4.7 1.7 7.2L12 17.8 5.7 21.5l1.7-7.2L2 9.6 9 9z"/></svg>',
+  candy: '<svg viewBox="0 0 24 24" fill="none" stroke-width="3.4" stroke-linecap="round"><path d="M9 22V8a4 4 0 0 1 8 0v1" stroke="#fff"/><path d="M9 20v-2.5M9 14v-2.5M12 5l3 1.8" stroke="#e8203a"/></svg>',
+  deer: '<svg viewBox="0 0 24 24" fill="#c8945a"><ellipse cx="12" cy="15" rx="5" ry="6"/><path d="M8 9 5 3M6 6 3 5M16 9l3-6M18 6l3-1" stroke="#d8bf8e" stroke-width="1.8" fill="none"/><circle cx="12" cy="19" r="1.8" fill="#222"/></svg>',
+  drop: '<svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="11" rx="1.5" fill="#fff"/><path d="M11 9h2v11h-2z" fill="#d42636"/><path d="M12 2v5M9 4.5l3 3 3-3" stroke="#fff" stroke-width="2" fill="none"/></svg>',
+};
+const STAR_URL = "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#ffd34a" stroke="#8a4a00" stroke-width="1.2" d="m12 2 3 7 7 .6-5.4 4.7 1.7 7.2L12 17.8 5.7 21.5l1.7-7.2L2 9.6 9 9z"/></svg>') + "')";
+const ELF_ICONS = ['squeak', 'hush', 'fix', 'snooze'];
+
+export class UI {
+  constructor(G) {
+    this.G = G;
+    this.hud = $('#hud'); this.scr = $('#screens');
+    if (isTouch()) document.body.classList.add('touch');
+    this.build();
+    this.applySize();
+    addEventListener('resize', () => { this.applySize(); this.applyLayout(); this.checkRotate(); });
+    this.checkRotate();
+  }
+  build() {
+    const h = this.hud;
+    h.innerHTML = '';
+    // ---- shared
+    this.pauseBtn = el('button', 'ctl', ''); this.pauseBtn.id = 'pauseBtn'; this.pauseBtn.setAttribute('aria-label', 'Pause'); h.appendChild(this.pauseBtn);
+    this.pauseBtn.addEventListener('click', e => { e.stopPropagation(); S.click(); this.G.pause(); });
+    this.toastEl = el('div', '', ''); this.toastEl.id = 'toast'; h.appendChild(this.toastEl);
+    // ---- flight
+    const f = this.fl = el('div', ''); f.id = 'flightHud'; h.appendChild(f);
+    this.easyBtn = el('button', 'ctl', '<span class="sw"></span>EASY'); this.easyBtn.id = 'easyBtn'; this.easyBtn.dataset.id = 'easy'; f.appendChild(this.easyBtn);
+    this.easyBtn.addEventListener('click', e => { e.stopPropagation(); S.click(); this.G.toggleEasy(); });
+    this.list = el('div', 'paper panel', ''); this.list.id = 'list'; f.appendChild(this.list);
+    this.meters = el('div', '', `<div class="meter" id="magicM"><span class="ico">${ICON.candy}</span><span class="bar"><i></i></span></div><div class="meter" id="boostM"><span class="ico">${ICON.deer}</span><span class="bar"><i></i></span></div>`);
+    this.meters.id = 'meters'; f.appendChild(this.meters);
+    this.magicBar = $('#magicM i', this.meters); this.boostBar = $('#boostM i', this.meters); this.magicM = $('#magicM', this.meters);
+    this.arrowEl = el('div', '', '<svg viewBox="0 0 24 24"><path d="M12 2 22 20 12 15 2 20z" fill="#ffd34a" stroke="#5a2a00" stroke-width="1.5"/></svg>'); this.arrowEl.id = 'arrow'; f.appendChild(this.arrowEl);
+    this.reticleEl = el('div'); this.reticleEl.id = 'reticle'; f.appendChild(this.reticleEl);
+    this.qchip = el('div', 'chip', ''); this.qchip.id = 'qchip'; this.qchip.style.cssText = 'left:50%;top:calc(12px + var(--st));transform:translateX(-50%)'; this.qchip.hidden = true; f.appendChild(this.qchip);
+    const orn = (id, cls, icon, label, parent) => { const b = el('button', 'orn ctl ' + cls, `${ICON[icon] || ''}<span>${label}</span>`); b.id = id; b.dataset.id = id; parent.appendChild(b); return b; };
+    this.boostBtn = orn('boostBtn', 'gold', 'boost', 'BOOST', f);
+    this.rollBtn = orn('rollBtn', 'blue', 'roll', 'ROLL', f);
+    this.dashBtn = orn('dashBtn', 'candy', 'dash', 'DASH', f);
+    this.brakeBtn = orn('brakeBtn', '', 'brake', 'SLOW', f); this.brakeBtn.style.setProperty('--c1', '#9aa0c8'); this.brakeBtn.style.setProperty('--c2', '#3a3f70');
+    this.dropBtn = orn('dropBtn', 'green', 'drop', 'DROP', f);
+    this.hold = {
+      boost: holdButton(this.boostBtn), brake: holdButton(this.brakeBtn),
+      roll: holdButton(this.rollBtn, () => this.G.press('roll')), dash: holdButton(this.dashBtn, () => this.G.press('dash')), drop: holdButton(this.dropBtn, () => this.G.press('drop')),
+    };
+    this.bubbleEl = el('div', 'panel', ''); this.bubbleEl.id = 'bubble'; this.bubbleEl.hidden = true; h.appendChild(this.bubbleEl);
+    // ---- house
+    const hh = this.hh = el('div', ''); hh.id = 'houseHud'; h.appendChild(hh);
+    this.tasksEl = el('div', 'paper panel', ''); this.tasksEl.id = 'tasks'; hh.appendChild(this.tasksEl);
+    this.houseTop = el('div', '', `<canvas id="glass" width="112" height="168"></canvas><div id="noiseM"><span class="lbl">NOISE</span><span class="pips">${'<i></i>'.repeat(10)}</span></div>`);
+    this.houseTop.id = 'houseTop'; hh.appendChild(this.houseTop);
+    this.glass = $('#glass', this.houseTop); this.noiseEl = $('#noiseM', this.houseTop); this.pips = [...this.noiseEl.querySelectorAll('i')];
+    this.actBtn = orn('actBtn', 'gold', 'gift', 'GIFTS', hh);
+    this.hold.act = holdButton(this.actBtn, () => this.G.press('act'));
+    this.rushBtn = orn('rushBtn', 'green', 'rush', 'ELF RUSH', hh); this.rushBtn.style.setProperty('--d', '96px');
+    this.hold.rush = holdButton(this.rushBtn, () => this.G.press('rush'));
+    this.elfBtns = [0, 1, 2, 3].map(i => { const b = orn('elf' + i, 'green elfb', ELF_ICONS[i], NAMES.elves[i].toUpperCase(), hh); b.insertAdjacentHTML('beforeend', '<span class="uses">1</span>'); holdButton(b, () => this.G.press('elf', i)); return b; });
+    this.tipBtn = el('button', 'orn ctl blue', `${ICON.tiptoe}<span>TIPTOE</span>`); this.tipBtn.id = 'tipBtn'; this.tipBtn.dataset.id = 'tipBtn';
+    this.tipBtn.style.cssText = '--d:96px;left:calc(22px + var(--sl));bottom:calc(26px + var(--sb))';
+    hh.appendChild(this.tipBtn);
+    this.tipBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.G.toggleTiptoe(); });
+    this.hideCue = el('div', '', 'HIDE!'); this.hideCue.id = 'hideCue'; this.hideCue.hidden = true; hh.appendChild(this.hideCue);
+    this.mode(null);
+  }
+  mode(m) {
+    this.fl.hidden = m !== 'flight';
+    this.hh.hidden = m !== 'house';
+    this.pauseBtn.hidden = !(m === 'flight' || m === 'house');
+    this.bubbleEl.hidden = true;
+    this.curMode = m;
+    this.applyLayout();
+  }
+  applySize() {
+    const k = { S: 0.82, M: 1, L: 1.18 }[this.G.save.settings.size] || 1;
+    const small = innerHeight < 520 ? 0.72 : innerWidth < 700 ? 0.82 : 1;
+    document.documentElement.style.setProperty('--bs', (k * small).toFixed(3));
+  }
+  checkRotate() {
+    // phones play sideways (like Georgia Buns): show a reminder when upright
+    const phone = isTouch() && Math.min(screen.width, screen.height) < 600;
+    const upright = innerHeight > innerWidth;
+    let r = $('#rotate');
+    if (phone && upright) {
+      if (!r) { r = el('div', 'screen', '<div class="ph"></div><div style="font-size:24px;font-weight:700">Turn your phone sideways</div>'); r.id = 'rotate'; document.body.appendChild(r); }
+    } else if (r) r.remove();
+  }
+  // ---------------------------------------------------------------- flight
+  setEasy(on) { this.easyBtn.classList.toggle('on', !!on); }
+  setMeters(magic, boost, dashReady) {
+    this.magicBar.style.width = Math.round(magic * 100) + '%'; this.boostBar.style.width = Math.round(boost * 100) + '%';
+    this.magicM.classList.toggle('full', magic >= 1);
+  }
+  setFlightButtons(o) {
+    this.dashBtn.hidden = !o.dash; this.dashBtn.classList.toggle('ready', !!o.dash);
+    this.dropBtn.hidden = !o.drop;
+    this.boostBtn.classList.toggle('off', o.boostEmpty);
+  }
+  renderList(items, head, mini) {
+    const l = this.list;
+    l.classList.toggle('mini', !!mini);
+    l.innerHTML = `<div class="hd"><span class="town">${head.title}</span><span class="count">${head.count}</span></div><ul>${items.map((it, i) =>
+      `<li data-i="${i}" class="${it.done ? 'done' : ''} ${it.sel ? 'sel' : ''} ${it.quest ? 'quest' : ''} ${it.isNew ? 'new' : ''}"><span class="bx"></span><span class="nm">${it.label}</span>${it.stars != null ? `<span class="st">${'★'.repeat(it.stars)}</span>` : ''}</li>`).join('')}</ul>`;
+    $('.hd', l).addEventListener('click', e => { e.stopPropagation(); S.page(); this.G.toggleList(); });
+    l.querySelectorAll('li').forEach(li => li.addEventListener('click', e => { e.stopPropagation(); S.page(); this.G.pickTarget(+li.dataset.i); }));
+  }
+  arrow(x, y, ang, on) {
+    const a = this.arrowEl; a.style.display = on ? 'block' : 'none'; if (!on) return;
+    a.style.left = x + 'px'; a.style.top = y + 'px'; a.style.transform = `rotate(${ang}rad)`;
+  }
+  questChip(text) { if (!text) { this.qchip.hidden = true; return; } this.qchip.hidden = false; if (this.qchip._t !== text) { this.qchip._t = text; this.qchip.textContent = text; } }
+  reticle(x, y, on) { const r = this.reticleEl; r.classList.toggle('on', !!on); if (on) { r.style.left = x + 'px'; r.style.top = y + 'px'; } }
+  toast(text, sec = 2.2) {
+    const t = this.toastEl; t.textContent = text; t.classList.add('on');
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), sec * 1000);
+  }
+  bubble(html, btn, fn, face) {
+    const b = this.bubbleEl; b.hidden = false;
+    b.innerHTML = `${face ? '<canvas width="112" height="112"></canvas>' : ''}<span>${html}</span>${btn ? `<button class="btn green small">${btn}</button>` : ''}`;
+    if (face) face($('canvas', b));
+    if (btn) $('button', b).addEventListener('click', e => { e.stopPropagation(); S.click(); fn && fn(); });
+  }
+  hideBubble() { this.bubbleEl.hidden = true; }
+  // ---------------------------------------------------------------- house
+  renderTasks(title, tasks) {
+    this.tasksEl.innerHTML = `<div class="town">${title}</div><ul>${tasks.map(t => `<li class="${t.done ? 'done' : ''} ${t.locked ? 'locked' : ''}"><span class="bx"></span><span class="ic">${ICON[t.icon]}</span><span class="nm">${t.label}</span></li>`).join('')}</ul>`;
+  }
+  setAct(label, icon, on, calm) {
+    const b = this.actBtn;
+    if (b._l !== label || b._i !== icon) { b._l = label; b._i = icon; b.innerHTML = `${ICON[icon] || ICON.gift}<span>${label}</span>`; }
+    b.classList.toggle('off', !on);
+    b.classList.toggle('ready', !!on && !calm && label !== '');
+  }
+  setElves(have, used, rush) {
+    this.elfBtns.forEach((b, i) => { b.hidden = i >= have; b.classList.toggle('off', !!used[i]); $('.uses', b).textContent = used[i] ? '0' : '1'; });
+    this.rushBtn.hidden = !rush; this.rushBtn.classList.toggle('ready', !!rush);
+  }
+  setTiptoe(on) { this.tipBtn.classList.toggle('ready', !!on); this.tipBtn.style.setProperty('--c1', on ? '#7affb0' : '#5ab0ff'); this.tipBtn.style.setProperty('--c2', on ? '#0f7a3a' : '#173a8e'); }
+  setNoise(v, warn) {
+    const n = Math.round(v * 10);
+    this.pips.forEach((p, i) => { p.style.background = i < n ? (i < 4 ? '#4cd06e' : i < 7 ? '#ffd040' : '#ff5040') : ''; });
+    this.noiseEl.classList.toggle('warn', !!warn);
+  }
+  drawGlass(frac, t, paused) {
+    // an hourglass with real falling sand
+    const c = this.glass, x = c.getContext('2d'), W = c.width, H = c.height;
+    x.clearRect(0, 0, W, H);
+    const top = 14, mid = H / 2, bot = H - 14, cx = W / 2, hw = W * 0.36;
+    x.fillStyle = '#7a4a24'; x.fillRect(6, 2, W - 12, 12); x.fillRect(6, H - 14, W - 12, 12);
+    x.fillStyle = '#5a3218'; x.fillRect(10, 14, 6, H - 28); x.fillRect(W - 16, 14, 6, H - 28);
+    const shape = new Path2D(); shape.moveTo(cx - hw, top); shape.lineTo(cx + hw, top); shape.quadraticCurveTo(cx + hw, mid - 16, cx + 5, mid); shape.quadraticCurveTo(cx + hw, mid + 16, cx + hw, bot); shape.lineTo(cx - hw, bot); shape.quadraticCurveTo(cx - hw, mid + 16, cx - 5, mid); shape.quadraticCurveTo(cx - hw, mid - 16, cx - hw, top); shape.closePath();
+    x.fillStyle = 'rgba(200,220,255,0.18)'; x.fill(shape);
+    x.save(); x.clip(shape);
+    const sand = frac <= 0.25 ? '#ff7050' : '#ffc84a';
+    x.fillStyle = sand;
+    const topH = (mid - top - 6) * frac; x.fillRect(0, mid - 6 - topH, W, topH + 6 * frac);
+    const botH = (bot - mid - 4) * (1 - frac); x.beginPath(); x.moveTo(cx - hw, bot); x.lineTo(cx + hw, bot); x.lineTo(cx + hw, bot - botH * 0.7); x.quadraticCurveTo(cx, bot - botH * 1.25 - 2, cx - hw, bot - botH * 0.7); x.fill();
+    if (frac > 0 && frac < 1 && !paused) { x.fillRect(cx - 1.5, mid - 2, 3, bot - mid - botH); for (let i = 0; i < 6; i++) { const yy = mid + ((t * 120 + i * 17) % (bot - mid - botH)); x.fillRect(cx - 2 + Math.sin(i * 7 + t * 9), yy, 2, 2); } }
+    x.restore();
+    x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 3; x.stroke(shape);
+  }
+  // ---------------------------------------------------------------- screens
+  clearScreens() { this.scr.innerHTML = ''; }
+  screen(html, id, cls = 'screen') { const s = el('div', cls, html); if (id) s.id = id; this.scr.appendChild(s); return s; }
+  loading(p) { const i = $('#loading .loadbar i'); if (i) i.style.width = Math.round(p * 100) + '%'; }
+  title(o) {
+    this.clearScreens();
+    const s = this.screen(`<h1 class="title-type">${NAMES.game}</h1><div class="go"><button class="btn play">${o.cont ? 'PLAY' : 'PLAY'}</button><div class="row">${o.towns > 1 ? '<button class="btn small ghost" data-a="towns">Towns</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div><div class="kbd" style="margin-top:4px">Click or press Enter</div></div>`, 'title');
+    $('.play', s).addEventListener('click', e => { e.stopPropagation(); S.click(); o.play(); });
+    s.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); o[b.dataset.a](); }));
+    return s;
+  }
+  card(o) {
+    const wrap = el('div', 'screen', ''); const dim = el('div', 'dim'); wrap.appendChild(dim);
+    const c = el('div', 'card', `${o.title ? `<h2>${o.title}</h2>` : ''}${o.html || ''}<div class="btns">${(o.buttons || []).map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}">${b.label}</button>`).join('')}</div>`);
+    c.style.zIndex = 12; wrap.appendChild(c); this.scr.appendChild(wrap);
+    c.querySelectorAll('.btns button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); const bt = o.buttons[+b.dataset.i]; if (!bt.keep) wrap.remove(); bt.fn && bt.fn(); }));
+    wrap.close = () => wrap.remove();
+    if (o.onShow) o.onShow(c);
+    return wrap;
+  }
+  stars(n) { return `<div class="stars">${[0, 1, 2].map(i => `<i data-s="${i}" style="background-image:${STAR_URL}"></i>`).join('')}</div>`; }
+  popStars(root, n) { [0, 1, 2].forEach(i => setTimeout(() => { if (i < n) { root.querySelector(`[data-s="${i}"]`).classList.add('on'); S.star(i); } }, 350 + i * 380)); }
+  settings(onClose) {
+    const st = this.G.save.settings;
+    const seg = (key, opts) => `<div class="seg" data-k="${key}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(st[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const w = this.card({
+      title: 'Settings',
+      html: `<div style="text-align:left">
+        <div class="setrow"><div><span class="lbl">Easy Flight</span><span class="note">Start every flight with Easy on: the sleigh flies itself to the house you pick.</span></div>${seg('easy', [[true, 'On'], [false, 'Off']])}</div>
+        <div class="setrow"><div><span class="lbl">Steering</span><span class="note">How far your finger moves for a full turn. Higher turns more with less.</span></div><input class="dial" type="range" min="0.6" max="1.8" step="0.1" value="${st.sens}" data-k="sens"></div>
+        <div class="setrow"><div><span class="lbl">Button size</span><span class="note">Makes the round buttons bigger or smaller.</span></div>${seg('size', [['S', 'S'], ['M', 'M'], ['L', 'L']])}</div>
+        <div class="setrow"><div><span class="lbl">Move buttons</span><span class="note">Drag any button to where your thumbs like it. Saved separately for sideways and upright.</span></div><div class="seg"><button data-a="edit">Move</button><button data-a="reset">Reset</button></div></div>
+        <div class="setrow"><div><span class="lbl">Sound</span></div>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
+        <div class="setrow"><div><span class="lbl">Music</span></div>${seg('music', [[true, 'On'], [false, 'Off']])}</div>
+        <div class="setrow"><div><span class="lbl">Start over</span><span class="note">Erase every delivery and star on this device.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
+      </div>`,
+      buttons: [{ label: 'Done', cls: 'green', fn: onClose }],
+    });
+    const c = w.querySelector('.card');
+    c.querySelectorAll('.seg[data-k]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', e => {
+      e.stopPropagation(); S.click(); const k = sg.dataset.k; let v = b.dataset.v; if (v === 'true') v = true; else if (v === 'false') v = false;
+      st[k] = v; sg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); this.G.applySettings();
+    })));
+    c.querySelector('.dial').addEventListener('input', e => { st.sens = parseFloat(e.target.value); this.G.applySettings(); });
+    c.querySelector('[data-a="edit"]').addEventListener('click', e => { e.stopPropagation(); w.remove(); this.editLayout(onClose); });
+    c.querySelector('[data-a="reset"]').addEventListener('click', e => { e.stopPropagation(); S.click(); st.layout = {}; this.G.applySettings(); this.applyLayout(true); this.toast('Buttons back where they started'); });
+    c.querySelector('[data-a="erase"]').addEventListener('click', e => {
+      e.stopPropagation(); S.click(); w.remove();
+      this.card({ title: 'Start over?', html: '<p>This erases every delivery, star and elf on this device.</p>', buttons: [{ label: 'Keep it', cls: 'green', fn: onClose }, { label: 'Erase', fn: () => this.G.eraseAll() }] });
+    });
+    return w;
+  }
+  // ---------------------------------------------------------------- layout editor
+  layoutKey() { return innerWidth >= innerHeight ? 'land' : 'port'; }
+  applyLayout(reset) {
+    const lay = (this.G.save.settings.layout || {})[this.layoutKey()] || {};
+    this.hud.querySelectorAll('.ctl').forEach(b => {
+      const id = b.dataset.id || b.id; const p = lay[id];
+      if (reset || !p) { b.style.left = b.style.top = ''; if (b.id !== 'tipBtn') { b.style.right = b.style.bottom = ''; } else { b.style.left = 'calc(22px + var(--sl))'; b.style.bottom = 'calc(26px + var(--sb))'; b.style.top = ''; b.style.right = ''; } return; }
+      b.style.left = (p[0] * innerWidth - b.offsetWidth / 2) + 'px'; b.style.top = (p[1] * innerHeight - b.offsetHeight / 2) + 'px'; b.style.right = 'auto'; b.style.bottom = 'auto';
+    });
+  }
+  editLayout(onDone) {
+    const G = this.G, prevMode = this.curMode;
+    document.body.classList.add('editing');
+    // show both sets of controls so every button can be placed
+    this.fl.hidden = false; this.hh.hidden = false;
+    [this.dashBtn, this.dropBtn, this.rushBtn, ...this.elfBtns].forEach(b => b.hidden = false);
+    this.list.style.visibility = this.tasksEl.style.visibility = 'hidden';
+    const bar = el('div', '', '<b>Drag the buttons</b><button class="btn small green">Done</button>'); bar.id = 'editBar'; document.body.appendChild(bar);
+    const st = G.save.settings; st.layout = st.layout || {}; const key = this.layoutKey(); st.layout[key] = st.layout[key] || {};
+    const handlers = [];
+    this.hud.querySelectorAll('.ctl').forEach(b => {
+      let drag = null;
+      const down = e => { e.preventDefault(); e.stopPropagation(); const r = b.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId }; try { b.setPointerCapture(e.pointerId); } catch (_) {} };
+      const move = e => { if (!drag || e.pointerId !== drag.id) return; b.style.left = (e.clientX - drag.dx) + 'px'; b.style.top = (e.clientY - drag.dy) + 'px'; b.style.right = 'auto'; b.style.bottom = 'auto'; };
+      const up = e => { if (!drag) return; drag = null; const r = b.getBoundingClientRect(); st.layout[key][b.dataset.id || b.id] = [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight]; };
+      b.addEventListener('pointerdown', down, true); b.addEventListener('pointermove', move, true); b.addEventListener('pointerup', up, true);
+      handlers.push(() => { b.removeEventListener('pointerdown', down, true); b.removeEventListener('pointermove', move, true); b.removeEventListener('pointerup', up, true); });
+    });
+    bar.querySelector('button').addEventListener('click', e => {
+      e.stopPropagation(); S.click(); handlers.forEach(f => f()); bar.remove(); document.body.classList.remove('editing');
+      this.list.style.visibility = this.tasksEl.style.visibility = '';
+      G.applySettings(); this.mode(prevMode); G.refreshHud && G.refreshHud(); onDone && onDone();
+    });
+  }
+}
+// a little picture of an elf for cards and bubbles (drawn in 2D)
+export function drawElfFace(c, o = {}) {
+  const x = c.getContext('2d'), W = c.width;
+  x.clearRect(0, 0, W, W);
+  const s = W / 112;
+  x.save(); x.scale(s, s);
+  x.fillStyle = o.tunic || '#2a9a54'; x.beginPath(); x.ellipse(56, 104, 30, 18, 0, 0, Math.PI * 2); x.fill();
+  if (o.scarf) { x.fillStyle = o.scarf; x.fillRect(32, 82, 48, 10); x.fillStyle = '#fff'; x.fillRect(40, 82, 6, 10); x.fillRect(56, 82, 6, 10); x.fillRect(72, 82, 6, 10); }
+  x.fillStyle = '#f0bd98'; x.beginPath(); x.arc(56, 62, 24, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.moveTo(32, 58); x.lineTo(14, 48); x.lineTo(34, 68); x.fill(); x.beginPath(); x.moveTo(80, 58); x.lineTo(98, 48); x.lineTo(78, 68); x.fill();
+  x.fillStyle = '#222'; x.beginPath(); x.arc(48, 62, 3, 0, 7); x.arc(64, 62, 3, 0, 7); x.fill();
+  x.fillStyle = '#ec8a86'; x.beginPath(); x.arc(42, 70, 4, 0, 7); x.arc(70, 70, 4, 0, 7); x.fill();
+  x.strokeStyle = '#8a3a2a'; x.lineWidth = 2.5; x.beginPath(); x.arc(56, 70, 7, 0.2, Math.PI - 0.2); x.stroke();
+  if (o.freckles) { x.fillStyle = '#a85a3a'; [[44, 67], [47, 70], [41, 71], [68, 67], [65, 70], [71, 71]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 1.1, 0, 7); x.fill(); }); }
+  x.fillStyle = '#fff'; x.fillRect(30, 40, 52, 9);
+  x.fillStyle = o.hat || '#2a9a54'; x.beginPath(); x.moveTo(30, 41); x.lineTo(82, 41); x.lineTo(92, 6); x.closePath(); x.fill();
+  x.fillStyle = '#f2b838'; x.beginPath(); x.arc(92, 7, 6, 0, 7); x.fill();
+  x.restore();
+}
