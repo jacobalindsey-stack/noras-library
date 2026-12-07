@@ -341,8 +341,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   #dropBtn{right:calc(140px * var(--bs) + var(--sr));bottom:calc(122px * var(--bs) + var(--sb))}
   #dashBtn{right:calc(30px * var(--bs) + var(--sr));bottom:calc(160px * var(--bs) + var(--sb))}
   #brakeBtn{left:calc(18px * var(--bs) + var(--sl));bottom:calc(22px * var(--bs) + var(--sb))}
-  #tasks{--hs:.72;width:auto;max-width:calc((100% - 230px) / var(--u));transform:rotate(-1deg) scale(var(--u))}
-  #tasks li{white-space:nowrap;line-height:21px}
+  /* the house list is one row of pictures (presents, cookies, milk, carrots, chimney) */
+  #tasks{--hs:.9;width:auto;padding:6px 10px;transform:rotate(-1deg) scale(var(--u))}
+  #tasks .town{font-size:18px}
+  #tasks ul{display:flex;gap:6px;margin-top:4px}
+  #tasks li{line-height:24px;gap:2px}
+  #tasks li .nm{display:none}
+  #tasks li .ic{width:24px;height:24px}
+  #tasks li .bx{width:15px;height:15px}
   #houseTop{left:auto;right:calc(12px + var(--sr));top:calc(64px * var(--u) + var(--st));transform:scale(var(--u));transform-origin:100% 0;gap:6px}
   #glass{width:36px;height:54px}
   #noiseM{padding:4px 8px}#noiseM .lbl{font-size:12px}#noiseM .pips{gap:3px}#noiseM .pips i{width:11px;height:15px}
@@ -359,8 +365,15 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   .btn{min-height:50px;font-size:20px}
   .seg button{padding:8px 11px}
   #title h1{font-size:clamp(50px,18vw,96px)}
-  #title .go{transform:scale(var(--u));transform-origin:50% 100%}
-  #title .row.main .tb{min-width:0;flex:1 1 40%}
+  /* the three big title buttons sit side by side; the small ones stay one row */
+  #title .go{gap:10px;width:100%}
+  #title .play{min-height:60px;font-size:clamp(22px,7vw,30px);padding:.35em 1.2em}
+  #title .qtown span{min-width:0;flex:1}#title .qtown{width:100%;max-width:340px}
+  #title .row{gap:8px;width:100%;flex-wrap:nowrap}
+  #title .row.main .tb{min-width:0;flex:1 1 0;padding:.3em .3em;min-height:52px}
+  #title .row.main .tb b{font-size:clamp(14px,4.4vw,19px)}#title .row.main .tb small{font-size:11px;max-width:100%}
+  #title .row:not(.main){flex-wrap:wrap}
+  #title .row:not(.main) .btn.small{min-height:38px;font-size:14px;padding:.3em .8em}
 }
 /* ---------- phones held sideways (short screens): smaller cards and title so nothing falls off the bottom */
 @media (max-height:520px) and (orientation:landscape){

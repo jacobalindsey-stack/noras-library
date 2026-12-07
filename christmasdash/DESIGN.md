@@ -177,6 +177,13 @@ Jacob: multiplayer as Mrs. Claus.
   across it. House buttons: GIFTS bottom right, ELF RUSH above it, the four
   elves in a square between it and TIPTOE. Toy Wrap: bigger toys, the belt
   lower, nearer the paper buttons.
+- **Small iPhones (Dec 7).** Jacob's screenshot: in Safari, with its bars and
+  zoomed text, the game gets about 320 x 560 upright, and the HUD covered most
+  of it. Now `--u` (from the screen's size) shrinks every corner panel into its
+  corner, the round buttons and their gaps follow, the delivery list starts
+  folded to its title line (tap to open), the house list is a row of pictures
+  and the title's three big buttons sit side by side. Test at 320 x 560 and
+  393 x 660 upright, 590 x 264 and 750 x 330 sideways, not only 390 x 844.
 - **Small sideways phones** (Safari's bars and the notch leave about
   750 x 340): the title, cards, menus and settings are smaller, the round
   buttons shrink with the screen's height (`--bs` from 0.6 up), and messages
