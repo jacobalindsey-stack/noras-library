@@ -18,7 +18,7 @@
   --display:'Mountains of Christmas','Georgia',serif;
   --ui:'Fredoka','Arial Rounded MT Bold',system-ui,-apple-system,sans-serif;
   --hand:'Patrick Hand','Comic Sans MS','Chalkboard SE',cursive;
-  --bs:1; --sl:env(safe-area-inset-left); --sr:env(safe-area-inset-right); --st:env(safe-area-inset-top); --sb:env(safe-area-inset-bottom);
+  --bs:1; --u:1; --sl:env(safe-area-inset-left); --sr:env(safe-area-inset-right); --st:env(safe-area-inset-top); --sb:env(safe-area-inset-bottom);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -125,6 +125,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #list li .ic{width:20px;height:20px;flex:none}
 #list.mini ul{display:none}
 #list.mini{width:auto}
+#list.mini .count::after{content:" ▸";opacity:.7}
 
 /* ---------- HUD: chips & meters */
 .chip{position:absolute;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(14,14,46,.72);
@@ -321,37 +322,44 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   .mapside .btns{flex-direction:column}
   .mapcv{order:-1}
 }
-/* ---------- phones held upright: the top corners share out the HUD, the house buttons fit between the thumbs */
+/* ---------- phones held upright: the HUD panels shrink into their corners with the screen (--u), the
+   round buttons and the gaps between them with --bs (both set by applySize() in ui.js) */
 @media (orientation:portrait) and (max-width:600px){
   #easyBtn,#pauseBtn{height:44px}
-  #pauseBtn{width:44px}#pauseBtn::before,#pauseBtn::after{top:11px;height:22px}#pauseBtn::before{left:12px}#pauseBtn::after{right:12px}
-  #easyBtn{padding:0 12px 0 7px;font-size:15px;gap:6px}
+  #pauseBtn{width:44px;transform:scale(var(--u));transform-origin:100% 0}#pauseBtn::before,#pauseBtn::after{top:11px;height:22px}#pauseBtn::before{left:12px}#pauseBtn::after{right:12px}
+  #easyBtn{padding:0 12px 0 7px;font-size:15px;gap:6px;transform:scale(var(--u));transform-origin:0 0}
   #easyBtn .sw{width:34px;height:20px}#easyBtn .sw::after{width:14px;height:14px}#easyBtn.on .sw::after{left:17px}
-  #qchip{font-size:15px;padding:5px 10px;top:calc(17px + var(--st))!important}
-  #list{--hs:.7;top:calc(64px + var(--st))}
-  #meters{top:calc(64px + var(--st));right:calc(12px + var(--sr));gap:5px}
-  .meter{padding:3px 8px 3px 4px}.meter .ico{width:20px;height:20px}.meter .bar{width:76px;height:10px}
-  #mini{--hs:.78;top:calc(130px + var(--st))}
-  #toast{top:calc(246px + var(--st));white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 28px);font-size:17px}
-  #bubble{bottom:calc(250px + var(--sb));max-width:calc(100% - 20px)}
-  #tasks{--hs:.72;width:auto;max-width:calc(100% - 230px)}
+  #qchip{font-size:15px;padding:5px 10px;top:calc(17px * var(--u) + var(--st))!important;transform:translateX(-50%) scale(var(--u))!important;transform-origin:50% 0}
+  #list{--hs:.74;top:calc(64px * var(--u) + var(--st));transform:rotate(-1.2deg) scale(var(--u))}
+  #meters{top:calc(64px * var(--u) + var(--st));right:calc(12px + var(--sr));gap:5px;transform:scale(var(--u));transform-origin:100% 0}
+  .meter{padding:3px 8px 3px 4px}.meter .ico{width:20px;height:20px}.meter .bar{width:70px;height:9px}
+  #mini{--hs:.8;top:calc(136px * var(--u) + var(--st));transform:scale(var(--u));transform-origin:100% 0}
+  #toast{top:calc(238px * var(--u) + var(--st));white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 28px);font-size:calc(18px * var(--u));padding:6px 14px}
+  #bubble{bottom:calc(266px * var(--bs) + var(--sb));max-width:calc(100% - 20px)}
+  #boostBtn{right:calc(18px * var(--bs) + var(--sr));bottom:calc(22px * var(--bs) + var(--sb))}
+  #rollBtn{right:calc(150px * var(--bs) + var(--sr));bottom:calc(16px * var(--bs) + var(--sb))}
+  #dropBtn{right:calc(140px * var(--bs) + var(--sr));bottom:calc(122px * var(--bs) + var(--sb))}
+  #dashBtn{right:calc(30px * var(--bs) + var(--sr));bottom:calc(160px * var(--bs) + var(--sb))}
+  #brakeBtn{left:calc(18px * var(--bs) + var(--sl));bottom:calc(22px * var(--bs) + var(--sb))}
+  #tasks{--hs:.72;width:auto;max-width:calc((100% - 230px) / var(--u));transform:rotate(-1deg) scale(var(--u))}
   #tasks li{white-space:nowrap;line-height:21px}
-  #houseTop{left:auto;right:calc(12px + var(--sr));top:calc(64px + var(--st));transform:none;gap:6px}
+  #houseTop{left:auto;right:calc(12px + var(--sr));top:calc(64px * var(--u) + var(--st));transform:scale(var(--u));transform-origin:100% 0;gap:6px}
   #glass{width:36px;height:54px}
   #noiseM{padding:4px 8px}#noiseM .lbl{font-size:12px}#noiseM .pips{gap:3px}#noiseM .pips i{width:11px;height:15px}
-  #hud[data-mode="house"] #toast{top:calc(158px + var(--st))}
-  #actBtn{right:calc(16px + var(--sr));bottom:calc(20px + var(--sb))}
-  #rushBtn{right:calc(16px + 14px * var(--bs) + var(--sr));bottom:calc(34px + 124px * var(--bs) + var(--sb))}
-  #elf0{right:calc(28px + 124px * var(--bs) + var(--sr));bottom:calc(18px + var(--sb))}
-  #elf1{right:calc(38px + 198px * var(--bs) + var(--sr));bottom:calc(18px + var(--sb))}
-  #elf2{right:calc(28px + 124px * var(--bs) + var(--sr));bottom:calc(28px + 74px * var(--bs) + var(--sb))}
-  #elf3{right:calc(38px + 198px * var(--bs) + var(--sr));bottom:calc(28px + 74px * var(--bs) + var(--sb))}
+  #hud[data-mode="house"] #toast{top:calc(158px * var(--u) + var(--st))}
+  #actBtn{right:calc(16px * var(--bs) + var(--sr));bottom:calc(20px * var(--bs) + var(--sb))}
+  #rushBtn{right:calc(30px * var(--bs) + var(--sr));bottom:calc(158px * var(--bs) + var(--sb))}
+  #elf0{right:calc(152px * var(--bs) + var(--sr));bottom:calc(18px * var(--bs) + var(--sb))}
+  #elf1{right:calc(236px * var(--bs) + var(--sr));bottom:calc(18px * var(--bs) + var(--sb))}
+  #elf2{right:calc(152px * var(--bs) + var(--sr));bottom:calc(102px * var(--bs) + var(--sb))}
+  #elf3{right:calc(236px * var(--bs) + var(--sr));bottom:calc(102px * var(--bs) + var(--sb))}
   .card{padding:16px 14px 18px;border-radius:24px}
   .card h2{font-size:34px}
   .card p{font-size:17px}
   .btn{min-height:50px;font-size:20px}
   .seg button{padding:8px 11px}
-  #title h1{font-size:clamp(56px,19vw,96px)}
+  #title h1{font-size:clamp(50px,18vw,96px)}
+  #title .go{transform:scale(var(--u));transform-origin:50% 100%}
   #title .row.main .tb{min-width:0;flex:1 1 40%}
 }
 /* ---------- phones held sideways (short screens): smaller cards and title so nothing falls off the bottom */
@@ -376,7 +384,25 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   /* messages go in the gap between the list and the little map, under the meters */
   #toast{top:calc(96px + var(--st));left:calc(50% + (var(--sl) - var(--sr)) / 2 + 24px);white-space:normal;text-align:center;width:max-content;max-width:calc(100% - var(--sl) - var(--sr) - 380px);min-width:200px;font-size:16px;padding:6px 14px}
   #hud[data-mode="house"] #toast{left:50%;max-width:60%}
-  #houseTop{left:auto;right:calc(70px + var(--sr));transform:none}
+  #houseTop{left:auto;right:calc(12px + 58px * var(--u) + var(--sr));transform:scale(var(--u));transform-origin:100% 0}
+  #easyBtn{transform:scale(var(--u));transform-origin:0 0}
+  #pauseBtn{transform:scale(var(--u));transform-origin:100% 0}
+  #qchip{transform:translateX(-50%) scale(var(--u))!important;transform-origin:50% 0}
+  #meters{right:calc(12px + 54px * var(--u) + var(--sr));transform:scale(var(--u));transform-origin:100% 0}
+  #list{top:calc(66px * var(--u) + var(--st));transform:rotate(-1.2deg) scale(var(--u))}
+  #mini{top:calc(88px * var(--u) + var(--st));transform:scale(var(--u));transform-origin:100% 0}
+  #tasks{transform:rotate(-1deg) scale(var(--u))}
+  #title .go{transform:scale(calc(var(--u) * 1.1));transform-origin:50% 100%}
+  #boostBtn{right:calc(14px + var(--sr));bottom:calc(14px + var(--sb))}
+  #rollBtn{right:calc(14px + 136px * var(--bs) + var(--sr));bottom:calc(10px + var(--sb))}
+  #dashBtn{right:calc(14px + 8px * var(--bs) + var(--sr));bottom:calc(14px + 144px * var(--bs) + var(--sb))}
+  #dropBtn{right:calc(14px + 128px * var(--bs) + var(--sr));bottom:calc(14px + 108px * var(--bs) + var(--sb))}
+  #actBtn{right:calc(14px + var(--sr));bottom:calc(14px + var(--sb))}
+  #rushBtn{right:calc(18px + var(--sr));bottom:calc(14px + 150px * var(--bs) + var(--sb))}
+  #elf0{right:calc(14px + 136px * var(--bs) + var(--sr));bottom:calc(10px + var(--sb))}
+  #elf1{right:calc(14px + 219px * var(--bs) + var(--sr));bottom:calc(16px + var(--sb))}
+  #elf2{right:calc(14px + 131px * var(--bs) + var(--sr));bottom:calc(14px + 83px * var(--bs) + var(--sb))}
+  #elf3{right:calc(14px + 214px * var(--bs) + var(--sr));bottom:calc(14px + 94px * var(--bs) + var(--sb))}
 }
 @media (max-height:360px) and (orientation:landscape){
   #title h1{font-size:40px}
@@ -384,8 +410,6 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   #title .row.main .tb small{display:none}
   #title .row.main .tb{min-height:40px}
   .card h2{font-size:26px}
-  #list{--hs:.74;top:calc(60px + var(--st))}
-  #mini{--hs:.8;top:calc(84px + var(--st))}
 }
 #editBar{position:fixed;left:50%;top:calc(12px + var(--st));transform:translateX(-50%);z-index:20;display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:999px;background:rgba(14,14,46,.92);box-shadow:0 0 0 2px var(--gold)}
 body.editing .ctl{outline:3px dashed var(--gold);outline-offset:4px}

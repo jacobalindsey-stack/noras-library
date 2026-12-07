@@ -46,7 +46,8 @@ class Game {
     this.ui = new UI(this);
     this.maps = new Maps(this);
     this.easy = !!this.settings.easy;
-    this.listMini = innerHeight < 520;
+    // small screens start with the list folded to its title line (tap it to open)
+    this.listMini = innerHeight < 520 || (innerHeight > innerWidth && innerWidth < 600);
     this.world = new World(this);
     this.net = new Together(this);
     this.flight = new Flight(this);

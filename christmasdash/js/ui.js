@@ -120,8 +120,13 @@ export class UI {
     const k = { S: 0.82, M: 1, L: 1.18 }[this.G.save.settings.size] || 1;
     // phones and small windows: the buttons shrink with the screen (by its height
     // when sideways, by its width when upright), so every one stays on it
-    const W = innerWidth, H = innerHeight;
-    const small = Math.min(W, H) >= 700 ? 1 : H <= W ? Math.min(1, Math.max(0.6, H / 540)) : Math.min(1, Math.max(0.7, W / 475));
+    // --u scales the HUD panels in the corners, --bs the round buttons. A phone in
+    // Safari (bars, notch, maybe zoomed text) can leave only about 320 x 560
+    // upright or 590 x 260 sideways, so both follow the screen's size.
+    const W = innerWidth, H = innerHeight, port = H > W;
+    const u = Math.min(1, Math.max(0.55, port ? Math.min(W / 400, H / 780) : Math.min(H / 430, W / 900)));
+    const small = u >= 1 ? 1 : Math.max(0.56, u * (port ? 0.85 : 0.8));
+    document.documentElement.style.setProperty('--u', u.toFixed(3));
     document.documentElement.style.setProperty('--bs', (k * small).toFixed(3));
   }
   checkRotate() {
