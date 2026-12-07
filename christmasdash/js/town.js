@@ -618,7 +618,7 @@ function makeWater(moonDir) {
         vec3 V = normalize(cameraPosition - vW);
         float w1 = n(vW.xz * 0.15 + vec2(time * 0.3, time * 0.2)), w2 = n(vW.xz * 0.6 - vec2(time * 0.5, -time * 0.4));
         vec3 N = normalize(vec3((w1 - 0.5) * 0.35 + (w2 - 0.5) * 0.25, 1.0, (w2 - 0.5) * 0.35));
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        float fres = pow(clamp(1.0 - dot(N, V), 0.0, 1.0), 3.0); // clamped: a hair below zero gives NaN on PC cards
         vec3 c = mix(deep, sky, fres * 0.9);
         vec3 R = reflect(-V, N);
         float s = pow(max(dot(R, moon), 0.0), 180.0);

@@ -42,6 +42,8 @@ export class Flight {
     this.camHolder = new THREE.Group(); this.rig.add(this.camHolder); this.camHolder.add(this.camera);
     // dashboard and lantern in first person
     this.seatPitch = -0.11;
+    // Santa's eye sits a little up and back from the rig, so the reindeer and town show more and the sleigh less
+    this.seat = new THREE.Vector3(0, 0.35, 1.2);
     this.paint = null; this.setPaint(G.save.paint || 'classic');
     const lg = new Geo(5, 0); lg.box(0.16, 0.24, 0.16, '#ffcf6a', T(0, 0.12, 0)); const lantern = lg.mesh(MAT.glow, false);
     const lf = new Geo(6, 0.02); lf.box(0.24, 0.05, 0.24, '#2a2020', T(0, 0.27, 0)); lf.box(0.24, 0.04, 0.24, '#2a2020', T(0, -0.02, 0)); lf.cyl(0.02, 0.02, 0.5, 4, '#c8a040', T(0, -0.3, 0)); lantern.add(lf.mesh(MAT.vc, false));
@@ -83,7 +85,7 @@ export class Flight {
     this.paint = key;
     const dispose = o => o && o.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); });
     const oldDash = this.dash, oldSleigh = this.sleigh;
-    this.dash = makeDash(key); this.dash.position.set(0, -1.02, -1.75); this.camera.add(this.dash); this.setDriver(this.driver);
+    this.dash = makeDash(key); this.dash.position.set(0, -1.16, -1.75); this.dash.scale.setScalar(0.75); this.camera.add(this.dash); this.setDriver(this.driver);
     if (oldDash) {
       this.dash.visible = oldDash.visible;
       oldDash.children.filter(c => c === this.elfyDash || (this.quest && c === this.quest.hangPivot)).forEach(c => this.dash.add(c));
@@ -229,7 +231,15 @@ export class Flight {
     const A = this.dash && this.dash.userData.arms; if (!A) return;
     A.forEach(a => { const sl = a.g.children[0]; if (sl && sl.material) sl.material.color.set(this.driver || '#c41e2e'); });
   }
-  firstPerson() { this.dash.visible = true; this.sleigh.visible = false; this.santa.visible = false; this.camHolder.position.set(0, 0, 0); this.camHolder.quaternion.identity(); this.camera.position.set(0, 0, 0); this.camera.quaternion.identity(); this.camera.rotation.x = this.seatPitch; }
+  // the moon's shadow follows the sleigh in whole shadow-map steps, so shadow edges don't shimmer as it flies
+  followMoon() {
+    const sh = this.moon.shadow, step = (sh.camera.right - sh.camera.left) / sh.mapSize.x;
+    if (!this.moonM || !this.moonM.dir.equals(this.moonDir)) { const m = new THREE.Matrix4().lookAt(this.moonDir, new THREE.Vector3(), UP); this.moonM = { dir: this.moonDir.clone(), m, inv: m.clone().invert() }; }
+    const q = (this.moonQ ||= new THREE.Vector3()).copy(this.pos).applyMatrix4(this.moonM.inv);
+    q.x = Math.round(q.x / step) * step; q.y = Math.round(q.y / step) * step; q.applyMatrix4(this.moonM.m);
+    this.moon.target.position.copy(q); this.moon.position.copy(q).addScaledVector(this.moonDir, 260);
+  }
+  firstPerson() { this.dash.visible = true; this.sleigh.visible = false; this.santa.visible = false; this.camHolder.position.copy(this.seat); this.camHolder.quaternion.identity(); this.camera.position.set(0, 0, 0); this.camera.quaternion.identity(); this.camera.rotation.x = this.seatPitch; }
   snapDeer() { this.applyRig(); this.team.forEach(d => { d.position.copy(this.rig.localToWorld(d.userData.anchor.clone())); d.quaternion.copy(this.rig.quaternion).multiply(_q.setFromAxisAngle(UP, Math.PI)); }); }
   applyRig() { this.rig.position.copy(this.pos); this.rig.rotation.set(this.pitch, this.yaw, this.bank + this.spin(), 'YXZ'); this.rig.updateMatrixWorld(true); }
   spin() { if (this.rollT <= 0) return 0; const k = 1 - this.rollT / 0.75; return -this.rollDir * Math.PI * 2 * smooth(k); }
@@ -267,7 +277,7 @@ export class Flight {
     this.snow.update({ position: cw }, t);
     if (this.snow2 && this.snow2.visible) this.snow2.update({ position: cw }, t);
     this.town.update(t, dt, { position: cw });
-    this.moon.target.position.copy(this.pos); this.moon.position.copy(this.pos).addScaledVector(this.moonDir, 260);
+    this.followMoon();
     this.sparks.update(dt);
     this.beacons.forEach((b, k) => {
       if (!b.g.visible) return;
@@ -896,7 +906,7 @@ export class Flight {
     }
   }
   blendToSeat(u) {
-    const seatPos = this.rig.getWorldPosition(new THREE.Vector3()), rigQ = this.rig.getWorldQuaternion(new THREE.Quaternion()), seatQ = rigQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.seatPitch));
+    this.rig.updateMatrixWorld(true); const seatPos = this.rig.localToWorld(this.seat.clone()), rigQ = this.rig.getWorldQuaternion(new THREE.Quaternion()), seatQ = rigQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.seatPitch));
     const pos = this.swFrom.clone().lerp(seatPos, u), q = this.swFromQ.clone().slerp(seatQ, u);
     const inv = this.rig.matrixWorld.clone().invert();
     this.camHolder.position.copy(pos).applyMatrix4(inv);

@@ -228,3 +228,20 @@ Keys: `christmasdash.save.v1`, `.slot2.v1`, `.slot3.v1` (sleighs),
 jumps into a house; `CD.flight.pick(i)` picks a list item; `CD.noRender`
 skips most frames; `CD.playGame('race-pole')`, `CD.quickDash(0)`, `CD.world`
 (visitors; `CD.world.krT = 0` brings Krampus), `CD.net` (online).
+
+## A smaller sleigh, and the PC flicker (Dec 7 2026)
+
+- Jacob: the sleigh took up too much of the screen. The dashboard is now 0.75
+  of its old size and lower (`makeDash()` at (0, -1.16, -1.75) under the
+  camera), and Santa's eye sits up 0.35 and back 1.2 from the rig
+  (`this.seat`), so the reindeer shrink a little too and more town shows.
+- Black blocks flickering on the title on a PC: a NaN pixel spread by the
+  bloom blur (a planted NaN patch blacks out the whole picture). The likely
+  source was the sea's fresnel, `pow(1 - max(dot(N, V), 0), 3)`, where the
+  dot can be a hair over 1 and the PC card's `pow()` of a negative number is
+  NaN. Fixed at the source (clamped), in the beams too, and the bloom's
+  bright pass now drops NaN and infinite pixels, so no future slip can do it.
+  Rule: clamp every shader `pow()` base to 0 or more.
+- The moon's shadow camera now follows the sleigh in whole shadow-map texels
+  (`followMoon()`), so shadow edges don't crawl as the sleigh flies.
+

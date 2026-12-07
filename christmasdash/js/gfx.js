@@ -27,6 +27,15 @@ export class Gfx {
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 0.82);
     this.composer.addPass(this.renderPass); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    // a bad pixel (NaN or infinity: some PC graphics cards make one from a tiny rounding slip) must never
+    // reach the glow's blur, where it spreads into flickering black blocks
+    const hp = this.bloom.materialHighPassFilter;
+    hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', `vec4 texel = texture2D( tDiffuse, vUv );
+#if __VERSION__ >= 300
+			if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 );
+#endif
+			texel = clamp( texel, 0.0, 60000.0 );`);
+    hp.needsUpdate = true;
     this.shadowSize = this.tier === 'high' ? 2048 : 1024;
     this.frameTimes = []; this.lastAdapt = 0;
     this.resize();
@@ -90,7 +99,7 @@ export function makeEnv(renderer) {
     const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide,
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'varying vec3 vP; void main(){ float y = vP.y; vec3 top = vec3(0.05,0.07,0.28), hor = vec3(0.42,0.3,0.75), gnd = vec3(0.32,0.34,0.6); vec3 c = y > 0.0 ? mix(hor, top, pow(y, 0.6)) : mix(hor, gnd, min(1.0, -y * 3.0)); gl_FragColor = vec4(c, 1.0); }',
+      fragmentShader: 'varying vec3 vP; void main(){ float y = vP.y; vec3 top = vec3(0.05,0.07,0.28), hor = vec3(0.42,0.3,0.75), gnd = vec3(0.32,0.34,0.6); vec3 c = y > 0.0 ? mix(hor, top, pow(max(y, 0.0), 0.6)) : mix(hor, gnd, min(1.0, -y * 3.0)); gl_FragColor = vec4(c, 1.0); }',
     }));
     sc.add(dome);
     const blob = (col, x, y, z, r) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial({ color: col })); m.position.set(x, y, z); sc.add(m); };
@@ -356,7 +365,7 @@ export function beamMaterial(color, strength = 0.3, fadeTop = true) {
     uniforms: { color: { value: new THREE.Color(color) }, k: { value: strength } },
     vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
     fragmentShader: `uniform vec3 color; uniform float k; varying vec2 vU; varying vec3 vN; varying vec3 vV;
-      void main(){ float along = ${fadeTop ? 'pow(1.0 - vU.y, 2.0)' : 'pow(vU.y, 1.5)'}; float edge = pow(abs(dot(vN, vV)), 1.5); gl_FragColor = vec4(color * along * edge * k, 1.0); }`,
+      void main(){ float along = ${fadeTop ? 'pow(clamp(1.0 - vU.y, 0.0, 1.0), 2.0)' : 'pow(clamp(vU.y, 0.0, 1.0), 1.5)'}; float edge = pow(clamp(abs(dot(vN, vV)), 0.0, 1.0), 1.5); gl_FragColor = vec4(color * along * edge * k, 1.0); }`,
   });
 }
 // a text label painted on a canvas, as a sprite
