@@ -184,6 +184,9 @@ Jacob: multiplayer as Mrs. Claus.
   folded to its title line (tap to open), the house list is a row of pictures
   and the title's three big buttons sit side by side. Test at 320 x 560 and
   393 x 660 upright, 590 x 264 and 750 x 330 sideways, not only 390 x 844.
+  The phone sections of the stylesheet sit at its very end, after every
+  general rule, so they win; a phone rule written above a general one with
+  the same selector silently loses (that is what kept the title too wide).
 - **Small sideways phones** (Safari's bars and the notch leave about
   750 x 340): the title, cards, menus and settings are smaller, the round
   buttons shrink with the screen's height (`--bs` from 0.6 up), and messages

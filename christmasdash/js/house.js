@@ -1078,7 +1078,7 @@ export class House {
     const bs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bs')) || 1;
     const port = H > W;
     const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1;
-    const left = port ? 12 : 120 * bs + 10, right = port ? 12 : 250 * bs + 10, top = port ? 12 + 150 * u : 96, bottom = port ? 12 + 250 * bs : 12;
+    const left = port ? 12 : 120 * bs + 10, right = port ? 12 : 250 * bs + 10, top = port ? 12 + 150 * u : 20 + 76 * u, bottom = port ? 12 + 250 * bs : 12;
     const fw = Math.max(200, W - left - right), fh = Math.max(160, H - top - bottom);
     const R = this.roomAt(this.santa.pos.x);
     // on an upright phone the whole room would be tiny: show most of it and follow Santa across
