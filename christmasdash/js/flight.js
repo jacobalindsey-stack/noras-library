@@ -4,7 +4,7 @@
 // rooftop landings that carry you into the chimney.
 import { THREE, makeSky, makeSnow, Puffs, haloTexture, MAT, Geo, T, beamMaterial } from './gfx.js';
 import { buildTown } from './town.js';
-import { makeReindeer, animReindeer, makeSanta, animSanta, makeElfy, animElf, makePresent, GIFT_COLORS, makeTree, makeSnowGlobe } from './models.js';
+import { makeReindeer, animReindeer, makeSanta, animSanta, makeElfy, animElf, makePresent, GIFT_COLORS, makeTree, makeSnowGlobe, makeMagicKey } from './models.js';
 import { makeSleigh, makeDash, updateDash } from './sleigh.js';
 import { S, Wind, SleighBells, Spot, setReverb, setListener, stopLoops } from './audio.js';
 import { playSong, setTempo, setKey } from './music.js';
@@ -16,6 +16,7 @@ import { Chimneys } from './drop.js';
 import { drawElfFace } from './ui.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const MAGIC_COLS = ['#ffd84a', '#ffffff', '#ffb0d8', '#a8e8ff'];
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const ELFY_OFFERS = [
   { k: 'jet', text: 'Want a <b>Jingle Jet</b>? Super speed!' },
@@ -66,6 +67,11 @@ export class Flight {
     sc.add(this.moon); sc.add(this.moon.target);
     this.snow = makeSnow(this.G.gfx.tier === 'low' ? 1600 : 2600, 120); sc.add(this.snow);
     this.sparks = new Puffs(sc, 400, true);
+    // Santa's magic: the key for houses with no chimney, a comet of sparkles, and a flash
+    this.mkey = makeMagicKey(2.2); this.mkey.visible = false; sc.add(this.mkey);
+    const glowSprite = (c, sz) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: new THREE.Color(...c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })); sp.scale.setScalar(sz); sp.visible = false; sp.renderOrder = 7; sc.add(sp); return sp; };
+    this.comet = glowSprite([3.0, 2.2, 0.8], 5); this.mflash = glowSprite([3.0, 2.2, 0.9], 8);
+    for (const m of [this.comet, this.mflash]) { const core = glowSprite([3.2, 3.0, 2.4], 0.4); core.visible = true; sc.remove(core); m.add(core); }
     // Elfy
     this.elfyObj = makeElfy(); this.elfyObj.visible = false; sc.add(this.elfyObj);
     this.elfyHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: new THREE.Color(0.4, 1.6, 0.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.elfyHalo.scale.setScalar(14); sc.add(this.elfyHalo); this.elfyHalo.visible = false;
@@ -330,6 +336,13 @@ export class Flight {
     const nav = this.navPos();
     if (G.easy && !steering && nav) { const a = this.autopilot(nav); sx = a.sx; sy = a.sy; }
     if (this.hold) { sx = 0; sy = 0; }
+    // keys and the d-pad are all or nothing, so the turn eases in and out instead of
+    // snapping; a thumb or a controller stick only gets a light touch of smoothing
+    if (ax.x || ax.y) this.keyed = !ax.analog; else if (p) this.keyed = false;
+    const sxS = this.sxS || 0;
+    if (G.easy && !steering && nav) this.sxS = sx;
+    else { const grow = Math.abs(sx) > Math.abs(sxS) && sx * sxS >= 0; this.sxS = damp(sxS, sx, this.keyed ? (grow ? 3.6 : 6) : 14, dt); sx = this.sxS; }
+    if (this.keyed) { this.syS = damp(this.syS || 0, sy, 5, dt); sy = this.syS; } else this.syS = sy;
     this.steer = sx;
     // ---- speed
     const boost = (ui.hold.boost.held || inp.key('Space') || inp.padHeld(0, 7)) && this.stamina > 0.02;
@@ -828,30 +841,79 @@ export class Flight {
       // camera swings out to watch from beside the house
       const h = this.landB.house;
       const camPos = this.watchPos(h);
-      const look = h.chimney.clone().lerp(this.park.pos, 0.5).add(new THREE.Vector3(0, -0.5, 0));
+      const look = (h.noChimney ? h.door.clone().lerp(this.park.pos, 0.55) : h.chimney.clone().lerp(this.park.pos, 0.5)).add(new THREE.Vector3(0, -0.5, 0));
       this.thirdPerson(this.camOutFrom.clone().lerp(camPos, k), look, k);
-      // Santa hops from the sleigh to the chimney, then down it
-      const ch = h.chimney;
-      if (lt > 2.4 && lt < 3.6) {
-        const u = smooth((lt - 2.4) / 1.2); const from = this.sleigh.position.clone().add(new THREE.Vector3(0, 0.45, 0));
-        this.santa.position.lerpVectors(from, ch.clone().add(new THREE.Vector3(0, 0.4, 0)), u); this.santa.position.y += Math.sin(u * Math.PI) * 2.2;
-        this.santa.rotation.y = Math.atan2(ch.x - from.x, ch.z - from.z);
-        animSanta(this.santa, dt, 'run', 2);
-      } else if (lt >= 3.6 && lt < 4.4) {
-        if (!this.santaIn) { this.santaIn = true; S.whoosh(); S.ho(ch, 0.7); }
-        const u = (lt - 3.6) / 0.8; this.santa.position.set(ch.x, ch.y + 0.4 - u * 2.6, ch.z); this.santa.scale.setScalar(0.9 * (1 - u * 0.3));
-        if (Math.random() < 0.5) this.sparks.emit(ch.x, ch.y + 0.5, ch.z, (Math.random() - 0.5) * 2, 2 + Math.random() * 2, (Math.random() - 0.5) * 2, 1, 1, '#4a3a3a', 1.5, -0.5);
-      } else animSanta(this.santa, dt, 'idle');
+      if (h.noChimney) this.keyIn(dt, lt, h); else this.chimneyIn(dt, lt, h);
       if (lt > 4.4 && !this.goneIn) {
         this.goneIn = true;
-        G.fadeTo(true, 'soot', () => { this.santaIn = false; this.goneIn = false; this.santa.scale.setScalar(0.9); G.enterHouse(this.landB.house); });
+        G.fadeTo(true, h.noChimney ? 'magic' : 'soot', () => { this.santaIn = false; this.goneIn = false; this.nodDone = false; this.keyUp = false; this.santa.visible = true; this.santa.scale.setScalar(0.9); this.santa.rotation.x = 0; this.hideMagic(); G.enterHouse(this.landB.house); });
       }
     }
   }
+  // ---- Santa's ways in. Down the chimney: a twinkle, a nod ("laying his finger aside of his nose"),
+  // then he spins down in a swirl of gold
+  chimneyIn(dt, lt, h) {
+    const s = this.santa, ch = h.chimney;
+    if (lt > 2.4 && lt < 3.4) {
+      const u = smooth((lt - 2.4) / 1.0); const from = this.sleigh.position.clone().add(new THREE.Vector3(0, 0.45, 0));
+      s.position.lerpVectors(from, ch.clone().add(new THREE.Vector3(0, 0.4, 0)), u); s.position.y += Math.sin(u * Math.PI) * 2.2;
+      s.rotation.y = Math.atan2(ch.x - from.x, ch.z - from.z);
+      animSanta(s, dt, 'run', 2);
+    } else if (lt >= 3.4 && lt < 3.8) {
+      const u = (lt - 3.4) / 0.4;
+      s.position.set(ch.x, ch.y + 0.4, ch.z); s.rotation.x = Math.sin(u * Math.PI) * 0.22; animSanta(s, dt, 'idle');
+      if (!this.nodDone) { this.nodDone = true; S.twinkle(ch); const f = s.position.clone().add(new THREE.Vector3(Math.sin(s.rotation.y) * 0.25, 1.35, Math.cos(s.rotation.y) * 0.25)); for (let i = 0; i < 14; i++) this.sparks.emit(f.x, f.y, f.z, (Math.random() - 0.5) * 1.6, Math.random() * 1.4, (Math.random() - 0.5) * 1.6, 0.3, 0.8, MAGIC_COLS[i % MAGIC_COLS.length], 0, 0.3); }
+    } else if (lt >= 3.8 && lt < 4.4) {
+      if (!this.santaIn) { this.santaIn = true; S.magic(ch, false); S.whoosh(); S.ho(ch, 0.6); this.mflash.visible = true; this.mflash.position.copy(ch).add(new THREE.Vector3(0, 0.5, 0)); }
+      const u = (lt - 3.8) / 0.6;
+      s.rotation.x = 0; s.rotation.y += dt * (8 + u * 30); s.position.set(ch.x, ch.y + 0.4 - u * 2.4, ch.z); s.scale.setScalar(0.9 * Math.max(0.05, 1 - u * 0.8));
+      for (let i = 0; i < 3; i++) { const a = lt * 14 + i * 2.1; this.sparks.emit(ch.x + Math.cos(a) * 0.5, ch.y + 0.3, ch.z + Math.sin(a) * 0.5, Math.cos(a + 1.6) * 1.2, 2.5 + Math.random() * 2, Math.sin(a + 1.6) * 1.2, 0.35, 1.0, MAGIC_COLS[i % MAGIC_COLS.length], 0, -0.6); }
+      if (Math.random() < 0.3) this.sparks.emit(ch.x, ch.y + 0.5, ch.z, (Math.random() - 0.5) * 2, 2 + Math.random() * 2, (Math.random() - 0.5) * 2, 1, 1, '#4a3a3a', 1.5, -0.5);
+      const f = Math.sin(u * Math.PI); this.mflash.scale.setScalar(2 + f * 5); this.glowOp(this.mflash, f);
+    } else animSanta(s, dt, 'idle');
+  }
+  // No chimney: Santa holds up his magic key, turns into a comet of sparkles and slips in at the front door
+  keyIn(dt, lt, h) {
+    const s = this.santa, door = h.door, K = this.mkey, C = this.comet, F = this.mflash;
+    if (!this.keyFrom) this.keyFrom = s.position.clone();
+    if (lt < 2.4) { animSanta(s, dt, 'idle'); return; }
+    if (lt < 3.2) {
+      // the key rises over his head, spinning and twinkling
+      s.rotation.y = Math.atan2(door.x - s.position.x, door.z - s.position.z); animSanta(s, dt, 'wave');
+      if (!this.keyUp) { this.keyUp = true; S.magic(s.position, true); }
+      const u = smooth(clamp((lt - 2.4) / 0.35, 0, 1));
+      K.visible = true; K.scale.setScalar(2.2 * u); K.position.copy(s.position).add(new THREE.Vector3(0, 2.2 + u * 0.8, 0)); K.rotation.set(0, lt * 4, 0.3);
+      if (Math.random() < 0.6) this.sparks.emit(K.position.x + (Math.random() - 0.5) * 0.8, K.position.y + (Math.random() - 0.5) * 0.8, K.position.z + (Math.random() - 0.5) * 0.8, 0, 0.6, 0, 0.3, 0.7, MAGIC_COLS[Math.floor(Math.random() * 3)], 0, -0.2);
+      C.visible = true; C.position.copy(K.position); C.scale.setScalar(2 + u * 3); this.glowOp(C, 0.7 * u);
+      this.keyFrom.copy(s.position);
+      return;
+    }
+    if (lt < 3.95) {
+      // Santa spins into sparkles; the comet carries him and the key down to the door
+      if (!this.santaIn) { this.santaIn = true; S.whoosh(); }
+      const sp = clamp((lt - 3.2) / 0.25, 0, 1); s.rotation.y += dt * 30; s.scale.setScalar(0.9 * (1 - sp)); s.visible = sp < 1;
+      const u = smooth((lt - 3.2) / 0.75), a = this.keyFrom.clone().add(new THREE.Vector3(0, 1.0, 0)), b = door;
+      const m = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, 6, 0)), w = 1 - u;
+      C.visible = true; this.glowOp(C, 1); C.scale.setScalar(5);
+      C.position.set(w * w * a.x + 2 * w * u * m.x + u * u * b.x, w * w * a.y + 2 * w * u * m.y + u * u * b.y, w * w * a.z + 2 * w * u * m.z + u * u * b.z);
+      K.position.copy(C.position).add(new THREE.Vector3(0, 0.3, 0)); K.rotation.y += dt * 12; K.scale.setScalar(2.2 * (1 - u * 0.6));
+      for (let i = 0; i < 4; i++) this.sparks.emit(C.position.x, C.position.y, C.position.z, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, 0.55, 1.3, MAGIC_COLS[i % MAGIC_COLS.length], 0, 0.4);
+      return;
+    }
+    // the door flashes gold and he's inside
+    s.visible = false; K.visible = false; C.visible = false;
+    if (!this.doorFlash) { this.doorFlash = true; S.magic(door, false); S.sparkle(door, 1.5); for (let i = 0; i < 40; i++) this.sparks.emit(door.x, door.y, door.z, (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.35, 1.1, MAGIC_COLS[i % MAGIC_COLS.length], 0, 1); }
+    const u = clamp((lt - 3.95) / 0.45, 0, 1), f = Math.sin(Math.min(1, u * 1.4) * Math.PI);
+    F.visible = true; F.position.copy(door); F.scale.setScalar(4 + u * 10); this.glowOp(F, f);
+  }
+  glowOp(sp, o) { sp.material.opacity = o; sp.children.forEach(c => { c.material.opacity = o; }); }
+  hideMagic() { this.mkey.visible = false; this.comet.visible = false; this.mflash.visible = false; this.keyFrom = null; this.doorFlash = false; this.keyUp = false; this.nodDone = false; }
   // where to stand to watch Santa on the roof: out over the street in front of the house
   watchPos(h) {
     const c = h.center || h.roofTop, f = (h.front || c.clone().add(new THREE.Vector3(0, 0, 10))).clone().sub(c).setY(0).normalize();
-    const p = this.park.pos.clone().addScaledVector(f, 13).addScaledVector(this.park.dir, -9).add(new THREE.Vector3(0, 7.5, 0));
+    // a house with no chimney is watched from further out in front and lower, so the roof and the front door both show
+    const p = h.noChimney ? this.park.pos.clone().addScaledVector(f, 22).addScaledVector(this.park.dir, -7).add(new THREE.Vector3(0, 1.5, 0))
+      : this.park.pos.clone().addScaledVector(f, 13).addScaledVector(this.park.dir, -9).add(new THREE.Vector3(0, 7.5, 0));
     for (let i = 0; i < 12 && this.obstacleHeight(p.x, p.z) > p.y - 2; i++) p.y += 3;
     return p;
   }
@@ -875,7 +937,7 @@ export class Flight {
     this.dash.visible = false; this.sleigh.visible = true; this.santa.visible = true; this.santa.scale.setScalar(0.9);
     this.pos.copy(this.park.pos).add(new THREE.Vector3(0, 1.45, 0)); this.yaw = this.park.yaw; this.pitch = 0; this.bank = 0; this.rollT = 0; this.applyRig();
     this.sleigh.position.copy(this.park.pos).add(new THREE.Vector3(0, -0.2, 0)); this.sleigh.rotation.set(0, this.park.yaw, 0);
-    this.parkedRate = 0.3;
+    this.parkedRate = 0.3; this.popDone = false; this.hideMagic();
     this.team.forEach((d, i) => d.position.copy(this.park.deer[i]));
     this.refreshDelivered(); this.refreshHud();
   }
@@ -886,10 +948,11 @@ export class Flight {
     const t = this.tt;
     const camPos = this.watchPos(h);
     if (t < 2.6) {
-      this.thirdPerson(camPos, ch.clone().lerp(this.park.pos, 0.5).add(new THREE.Vector3(0, -0.5, 0)));
-      if (t < 0.8) { const u = t / 0.8; this.santa.userData.seated = false; this.santa.position.set(ch.x, ch.y - 1.6 + u * 2.2, ch.z); animSanta(this.santa, dt, 'wave'); if (!this.hoDone && t > 0.2) { this.hoDone = true; S.ho(ch); S.sparkle(ch, 1.5); for (let i = 0; i < 30; i++) this.sparks.emit(ch.x, ch.y + 0.5, ch.z, (Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4, 0.5, 1.2, ['#ffd040', '#fff', '#ff6070'][i % 3], 0, 2); } }
+      this.thirdPerson(camPos, (h.noChimney ? h.door.clone().lerp(this.park.pos, 0.55) : ch.clone().lerp(this.park.pos, 0.5)).add(new THREE.Vector3(0, -0.5, 0)));
+      if (h.noChimney && t < 1.8) this.keyOut(dt, t, h, camPos);
+      else if (t < 0.8) { const u = t / 0.8; this.santa.userData.seated = false; this.santa.position.set(ch.x, ch.y - 1.6 + u * 2.2, ch.z); animSanta(this.santa, dt, 'wave'); if (!this.hoDone && t > 0.2) { this.hoDone = true; S.ho(ch); S.sparkle(ch, 1.5); for (let i = 0; i < 30; i++) this.sparks.emit(ch.x, ch.y + 0.5, ch.z, (Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4, 0.5, 1.2, ['#ffd040', '#fff', '#ff6070'][i % 3], 0, 2); } }
       else if (t < 1.8) { const u = smooth((t - 0.8) / 1.0); const to = this.sleigh.position.clone().add(new THREE.Vector3(0, 0.42, 0)).addScaledVector(this.park.dir, -0.42); this.santa.position.lerpVectors(ch.clone().add(new THREE.Vector3(0, 0.6, 0)), to, u); this.santa.position.y += Math.sin(u * Math.PI) * 2; animSanta(this.santa, dt, 'run', 2); this.santa.rotation.y = this.park.yaw + Math.PI; }
-      else { this.seatSanta(dt, 'drive'); this.parkedRate = 1.4; if (!this.jingled) { this.jingled = true; S.jingle(this.park.pos, 1.5, 8); } }
+      else { if (h.noChimney) this.hideMagic(); this.seatSanta(dt, 'drive'); this.parkedRate = 1.4; if (!this.jingled) { this.jingled = true; S.jingle(this.park.pos, 1.5, 8); } }
       if (t > 1.9) { // lift off
         const u = (t - 1.9) / 0.7; const lift = u * u * 6;
         this.sleigh.position.y = this.park.pos.y - 0.2 + lift; this.seatSanta(dt, 'drive');
@@ -897,13 +960,40 @@ export class Flight {
       }
     } else {
       // swoop into Santa's seat
-      if (!this.swInit) { this.swInit = true; this.swFrom = this.camera.getWorldPosition(new THREE.Vector3()); this.swFromQ = this.camera.getWorldQuaternion(new THREE.Quaternion()); this.pos.copy(this.sleigh.position).add(new THREE.Vector3(0, 1.55, 0)); this.applyRig(); }
+      if (!this.swInit) { this.swInit = true; this.hideMagic(); this.santa.visible = true; this.santa.scale.setScalar(0.9); this.swFrom = this.camera.getWorldPosition(new THREE.Vector3()); this.swFromQ = this.camera.getWorldQuaternion(new THREE.Quaternion()); this.pos.copy(this.sleigh.position).add(new THREE.Vector3(0, 1.55, 0)); this.applyRig(); }
       const u = smooth(clamp((t - 2.6) / 0.9, 0, 1));
       this.pos.addScaledVector(this.fwd(_v), dt * 14 * u); this.pos.y += dt * 6 * u; this.applyRig();
       this.sleigh.position.copy(this.pos).add(new THREE.Vector3(0, -1.55, 0)); this.seatSanta(dt, 'drive');
       this.blendToSeat(u);
       if (u >= 1) { this.swInit = false; this.jingled = false; this.park = null; this.parkedRate = null; this.firstPerson(); this.state = 'fly'; this.speed = 18; G.ui.mode('flight'); this.refreshHud(); this.afterHouse && this.afterHouse(); this.afterHouse = null; }
     }
+  }
+  // out of a house with no chimney: the front door flashes, a comet of sparkles flies up to the sleigh, and Santa pops out of it
+  keyOut(dt, t, h, camPos) {
+    const s = this.santa, door = h.door, C = this.comet, F = this.mflash;
+    const seat = this.sleigh.position.clone().add(new THREE.Vector3(0, 0.42, 0)).addScaledVector(this.park.dir, -0.42);
+    s.userData.seated = false;
+    if (t < 0.35) {
+      s.visible = false;
+      if (!this.hoDone) { this.hoDone = true; S.magic(door, true); for (let i = 0; i < 30; i++) this.sparks.emit(door.x, door.y, door.z, (Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3, 0.35, 1, MAGIC_COLS[i % MAGIC_COLS.length], 0, 1); }
+      const f = Math.sin((t / 0.35) * Math.PI * 0.5); F.visible = true; F.position.copy(door); F.scale.setScalar(4 + f * 8); this.glowOp(F, f);
+      return;
+    }
+    if (t < 1.1) {
+      this.glowOp(F, Math.max(0, F.material.opacity - dt * 4)); F.visible = F.material.opacity > 0;
+      const u = smooth((t - 0.35) / 0.75), w = 1 - u, a = door, b = seat, m = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, 6, 0));
+      C.visible = true; this.glowOp(C, 1); C.scale.setScalar(5);
+      C.position.set(w * w * a.x + 2 * w * u * m.x + u * u * b.x, w * w * a.y + 2 * w * u * m.y + u * u * b.y, w * w * a.z + 2 * w * u * m.z + u * u * b.z);
+      for (let i = 0; i < 4; i++) this.sparks.emit(C.position.x, C.position.y, C.position.z, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, 0.55, 1.3, MAGIC_COLS[i % MAGIC_COLS.length], 0, 0.4);
+      return;
+    }
+    // Santa pops out of the comet, right in his seat, and waves
+    F.visible = false;
+    const u = clamp((t - 1.1) / 0.35, 0, 1);
+    if (!this.popDone) { this.popDone = true; S.ho(seat); S.sparkle(seat, 1.5); for (let i = 0; i < 30; i++) this.sparks.emit(seat.x, seat.y + 0.6, seat.z, (Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4, 0.4, 1.1, MAGIC_COLS[i % MAGIC_COLS.length], 0, 2); }
+    this.glowOp(C, 1 - u); C.visible = u < 1; C.position.copy(seat).add(new THREE.Vector3(0, 0.7, 0));
+    s.visible = true; s.position.copy(seat); s.rotation.set(0, Math.atan2(camPos.x - seat.x, camPos.z - seat.z), 0);
+    s.scale.setScalar(0.9 * (u < 1 ? 0.1 + u * 1.05 : 1)); animSanta(s, dt, 'wave');
   }
   blendToSeat(u) {
     this.rig.updateMatrixWorld(true); const seatPos = this.rig.localToWorld(this.seat.clone()), rigQ = this.rig.getWorldQuaternion(new THREE.Quaternion()), seatQ = rigQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.seatPitch));

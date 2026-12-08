@@ -407,6 +407,8 @@ export const S = {
   foghorn(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 40, roll: 0.5, wet: 0.9 }); tone(t, 98, 2.2, 'sawtooth', 0.12, d, 0.3, 1.2); tone(t, 147, 2.2, 'sawtooth', 0.06, d, 0.3, 1.2); },
   treeLit(pos) { if (!ok()) return; S.fanfare(); S.sparkle(pos, 2); setTimeout(() => S.ho(null, 0.6), 500); },
   // a snow globe somewhere near: a tiny music-box twinkle you can follow by ear
+  // a harp-like run for Santa's magic: up when the magic starts, down as he slips inside
+  magic(pos, up = true) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { wet: 0.6, ref: 8 }); const n = [1047, 1319, 1568, 2093, 2637, 3136, 4186]; (up ? n : n.slice().reverse()).forEach((f, i) => tone(t + i * 0.055, f, 0.7, 'sine', 0.055, d, 0.003)); },
   twinkle(pos) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 8, roll: 1, wet: 0.6 }); [2093, 2637, 3136].forEach((f, i) => tone(t + i * 0.08, f, 0.5, 'sine', 0.09, d, 0.002)); },
   // a reindeer comes home to the team
   reindeer(pos) { if (!ok()) return; S.hooves(pos); S.jingle(pos, 1.6, 9); setTimeout(() => S.newThing(), 300); },

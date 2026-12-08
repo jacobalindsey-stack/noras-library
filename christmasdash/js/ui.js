@@ -15,6 +15,7 @@ export const ICON = {
   milk: '<svg viewBox="0 0 24 24"><path d="M7 3h10l-1.5 18h-7z" fill="#fff"/><path d="M7.6 9h8.8l-1 12H8.6z" fill="#dfe8ff"/></svg>',
   carrot: '<svg viewBox="0 0 24 24"><path d="M4 20 15 9l2 2L6 22z" fill="#ff8a20"/><path d="M15 9c1-3 3-5 5-5-1 2-1 3-3 6M15 9c-1-2-1-5 1-7 1 2 1 4 1 7" fill="#2f9a4e"/></svg>',
   up: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3 4 12h5v9h6v-9h5z"/></svg>',
+  key: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="8" cy="8" r="4.5"/><path d="M11.2 11.2 20 20M16.5 16.5l2.5-2.5M14 14l2-2"/></svg>',
   hide: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 11c3 4 15 4 18 0"/><path d="M6 14l-2 3M12 15v3M18 14l2 3"/></svg>',
   paw: '<svg viewBox="0 0 24 24" fill="#fff"><ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="6" cy="10" r="2"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="7" r="2"/><circle cx="18" cy="10" r="2"/></svg>',
   elf: '<svg viewBox="0 0 24 24"><path d="M4 18 13 2l3 12z" fill="#2f9a4e"/><rect x="3" y="16" width="16" height="4" rx="2" fill="#fff"/><circle cx="13" cy="3" r="2" fill="#f2b838"/></svg>',

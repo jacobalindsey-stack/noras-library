@@ -215,6 +215,17 @@ export function makeMrsClaus() {
 }
 
 // ------------------------------------------------------------------ the Christmas Star
+// Santa's magic key: the one he uses for houses with no chimney. Glows gold.
+export function makeMagicKey(size = 1) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.45, 0.55), toneMapped: false, fog: false });
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 8, 20), m); bow.position.y = 0.42; g.add(bow);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.5, 0.6), toneMapped: false, fog: false })); gem.position.y = 0.42; g.add(gem);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 8), m); shaft.position.y = 0.0; g.add(shaft);
+  for (const [y, w] of [[-0.24, 0.16], [-0.12, 0.11]]) { const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.04), m); t.position.set(w / 2, y, 0); g.add(t); }
+  g.scale.setScalar(size);
+  return g;
+}
 export function makeStar() {
   const s = new THREE.Shape();
   for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.42 : 1, a = i / 10 * Math.PI * 2 + Math.PI / 2; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? s.lineTo(x, y) : s.moveTo(x, y); }

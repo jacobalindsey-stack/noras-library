@@ -1,5 +1,5 @@
-// Christmas Dash: dropping presents down chimneys from the sky. Every ordinary
-// house in a town has a chimney. A ring on the rooftops shows where the next
+// Christmas Dash: dropping presents down chimneys from the sky. Most ordinary
+// houses in a town have a chimney (about two in five don't). A ring on the rooftops shows where the next
 // present will land and turns green when it's lined up with one, and a little
 // Christmas magic pulls a near miss in. Hits in a row climb a combo (x2 up to x5).
 //
@@ -34,9 +34,12 @@ export class Chimneys {
     this.F = F; this.G = F.G;
     const town = F.town, sc = F.scene;
     this.group = new THREE.Group(); sc.add(this.group);
-    this.list = (town.chimneys || []).map((p, i) => ({ i, p: p.clone(), lit: false, gold: false, halo: null }));
+    // each chimney's i is its house number in town (town.chimIds), so saved lists stay right
+    // now that some houses have no chimney
+    this.list = (town.chimneys || []).map((p, k) => ({ i: town.chimIds ? town.chimIds[k] : k, p: p.clone(), lit: false, gold: false, halo: null }));
+    this.byId = new Map(this.list.map(c => [c.i, c]));
     const st = this.store();
-    if (st) st.forEach(i => { if (this.list[i]) this.list[i].lit = true; });
+    if (st) st.forEach(i => { const c = this.byId.get(i); if (c) c.lit = true; });
     // a soft gold glow over every chimney still waiting for a present
     const hm = new THREE.SpriteMaterial({ map: twinkleTexture(), color: new THREE.Color(1.5, 1.15, 0.5), transparent: true, depthWrite: false, depthTest: true, fog: false, sizeAttenuation: false, toneMapped: false });
     this.list.forEach(c => { const h = new THREE.Sprite(hm.clone()); h.scale.setScalar(0.035); h.position.copy(c.p).add(new THREE.Vector3(0, 2.2, 0)); h.visible = false; h.renderOrder = 5; this.group.add(h); c.halo = h; });
@@ -181,7 +184,7 @@ export class Chimneys {
   }
   // a friend's present landed here (playing together online): light it, no points
   lightRemote(i) {
-    const c = this.list[i]; if (!c || c.lit) return;
+    const c = this.byId.get(i); if (!c || c.lit) return;
     c.lit = true; if (c.halo) c.halo.visible = false; S.soot(c.p);
     for (let k = 0; k < 16; k++) this.F.sparks.emit(c.p.x, c.p.y + 0.8, c.p.z, (Math.random() - 0.5) * 5, 3 + Math.random() * 5, (Math.random() - 0.5) * 5, 0.7, 1.1, ['#e8a0ff', '#ffffff', '#ffd040'][k % 3], -0.4, 2);
     if (c.gold) { c.gold = false; this.refillGold(); }

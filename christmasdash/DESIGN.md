@@ -245,3 +245,45 @@ skips most frames; `CD.playGame('race-pole')`, `CD.quickDash(0)`, `CD.world`
 - The moon's shadow camera now follows the sleigh in whole shadow-map texels
   (`followMoon()`), so shadow edges don't crawl as the sleigh flies.
 
+## Chimney holes, houses without chimneys, and smoother keys (Dec 8 2026)
+
+Jacob: "Chimneys need a hole. Also, about half of the houses shouldn't have
+chimneys; Santa has to enter a different way. Maybe his entry should be a bit
+more magical? Also, while flying, and using keyboard especially, the sleigh
+motion should be a bit smoother."
+
+- **Holes.** `chimneyTop()` in `js/town.js` builds the top of every chimney as
+  a rim of four bricks round a dark inside, with snow on the rim. The burrow's
+  pipe and the workshop chimneys use it too.
+- **Which houses have none.** Delivery houses with `magic: true` in
+  `js/towns.js`: c2, c4, m2, m4, m5, k1, k3 (7 of 15). Ordinary houses: about
+  4 in 10, picked by `hash01(def.seed * 131 + id * 977) < 0.4` so that the
+  town's seeded `R()` calls stay in the same order and every town keeps its
+  layout. A house with no chimney gets no rooftop perch or chimney smoke.
+- **Present Drop saves.** `town.chimIds[k]` is each remaining chimney's old
+  index among the ordinary houses; `save.towns[i].chim` stores those ids, so
+  old saves still light the right chimneys, and ids of chimneys that are gone
+  are ignored.
+- **Getting in by magic (flight.js).** `keyIn()`: Santa holds up the glowing
+  magic key (`makeMagicKey()` in models.js), spins into a gold comet (an
+  additive glow sprite with a bright core and a sparkle trail) that arcs from
+  the roof down to the front door (`h.door`), the door flashes, and the screen
+  fades through gold (`#fade.magic`). The watching camera stands further out
+  in front and lower for these houses so the roof and the door both show.
+  `keyOut()` is the reverse after the house: the door flashes, the comet flies
+  up to the sleigh and Santa pops out of it in his seat, waving.
+- **Down a chimney (flight.js).** `chimneyIn()`: the hop, then a twinkle and a
+  nod ("laying his finger aside of his nose"), then a spin down the chimney in
+  a swirl of gold sparkles with a flash at the hole.
+- **Inside.** `H.magicDoor` swaps the living room's fireplace for
+  `FURN.frontDoor()` (a door with a lit glass panel, wreath, garland,
+  stockings on hooks, a little table that holds the candles and snow globe as
+  the `mantel`, a boot bench that holds the carrots as the `hearth`). Santa
+  grows out of a burst of sparkles at the door, the fire light becomes a
+  steady warm door lamp (`spots.lamp`), and the way out is "Out by magic"
+  (key icon, act button MAGIC, `leaveByMagic()`).
+- **Smoother keys.** Keys and the d-pad are all or nothing, so `fly()` eases
+  the turn in (`damp` 3.6) and out (6) through `sxS`, and the climb through
+  `syS`; a thumb or a controller stick gets a light smoothing (14). Easy
+  Flight's autopilot is not smoothed, so race times are unchanged.
+

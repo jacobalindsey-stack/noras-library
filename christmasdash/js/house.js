@@ -1,4 +1,5 @@
-// Christmas Dash: inside a house. Santa sneaks from the fireplace to the tree
+// Christmas Dash: inside a house. Santa sneaks from the fireplace (or, in a house
+// with no chimney, the front door he opens by magic) to the tree
 // with presents, eats the cookies, drinks the milk and takes the carrots,
 // then goes back up the chimney. Everything that moves is real physics, and
 // every bump, creak and crash is heard by the house: the noise meter adds it
@@ -7,7 +8,7 @@ import * as CANNON from '../lib/cannon-es.min.js';
 import { THREE, Geo, T, MAT, Puffs, haloTexture, beamMaterial } from './gfx.js';
 import { FURN } from './furniture.js';
 import { HOUSES } from './houses.js';
-import { makeSanta, animSanta, makeKid, animKid, makeDog, animDog, makeCat, animCat, makeElf, animElf, makeElfy, CREW, makePresent, GIFT_COLORS, makeBun, animBun } from './models.js';
+import { makeSanta, animSanta, makeKid, animKid, makeDog, animDog, makeCat, animCat, makeElf, animElf, makeElfy, CREW, makePresent, GIFT_COLORS, makeBun, animBun, makeMagicKey } from './models.js';
 import { S, Spot, setReverb, setListener, stopLoops } from './audio.js';
 import { playSong, setTension, setDuck } from './music.js';
 import { clamp, damp, rng, lerp, angDiff, rand } from './util.js';
@@ -55,6 +56,7 @@ export class House {
       elfyAt: ([x, z], y) => c.elfys.push(new THREE.Vector3(x, y, z)), perch: v => c.perches.push(v), rug: r => c.rugs.push(r), spot: (n, v) => { c.spots[n] = v; },
       window: (x, room) => c.wins.push({ x, w: 1.25, sill: 0.95, top: 2.35, room }), kidDoorAt: x => { c.kidDoor = { x }; },
     };
+    this.magicDoor = !!(h.noChimney || h.magic) && L.rooms.some(o => o.t === 'living');
     this.rooms.forEach(R => TEMPLATES[R.o.t](R, c, R.o, this));
     this.buildShell();
     // ---- the static house in one mesh, lights on the strings in another
@@ -92,10 +94,16 @@ export class House {
     G.ui.mode('house'); this.refreshHud();
     this.active = true;
     this.frame(true);
-    // Santa lands in the fireplace in a puff of soot
     const e = c.spots.entry;
-    S.soot(e); S.ho(e, 0.5);
-    for (let i = 0; i < 40; i++) this.puffs.emit(e.x + (rand() - 0.5) * 0.8, 0.4 + rand() * 1.2, e.z - 0.5 + rand() * 0.5, (rand() - 0.5) * 2, rand() * 1.5, rand() * 1.5, 0.35, 1.4, '#3a3030', 0.4, -0.1);
+    if (this.magicDoor) {
+      // no chimney: the front door flashes gold and Santa grows out of the sparkles
+      S.magic(e, false); S.ho(e, 0.5); this.santa.obj.scale.setScalar(0.1); this.doorGlow = 10;
+      for (let i = 0; i < 60; i++) this.sparks.emit(e.x + (rand() - 0.5) * 0.6, 0.3 + rand() * 1.8, e.z - 0.6 + rand() * 0.5, (rand() - 0.5) * 2.4, rand() * 1.6, rand() * 1.8, 0.14, 1.4, ['#ffd84a', '#ffffff', '#ffb0d8', '#a8e8ff'][i % 4], 0, -0.2);
+    } else {
+      // Santa lands in the fireplace in a puff of soot
+      S.soot(e); S.ho(e, 0.5);
+      for (let i = 0; i < 40; i++) this.puffs.emit(e.x + (rand() - 0.5) * 0.8, 0.4 + rand() * 1.2, e.z - 0.5 + rand() * 0.5, (rand() - 0.5) * 2, rand() * 1.5, rand() * 1.5, 0.35, 1.4, '#3a3030', 0.4, -0.1);
+    }
     this.intro = 1.2;
   }
   exit() {
@@ -242,8 +250,9 @@ export class House {
     moon.position.set(this.W / 2 - 3, 9, -9); moon.target.position.set(this.W / 2, 0, 3); moon.castShadow = true;
     const s = moon.shadow; s.mapSize.set(1024, 1024); s.camera.left = -this.W / 2 - 4; s.camera.right = this.W / 2 + 4; s.camera.top = 9; s.camera.bottom = -9; s.camera.near = 1; s.camera.far = 30; s.bias = -0.002; s.normalBias = 0.03;
     sc.add(moon, moon.target);
-    const fp = c.spots.fire || new THREE.Vector3(this.W / 2, 0.6, 0.5);
-    this.fire = new THREE.PointLight('#ff9a40', 12, 16, 1.3); this.fire.position.copy(fp).add(new THREE.Vector3(0, 0, 0.35));
+    const fp = c.spots.fire || c.spots.lamp || new THREE.Vector3(this.W / 2, 0.6, 0.5);
+    // with no fireplace the same light is the warm glow over the front door
+    this.fire = new THREE.PointLight(c.spots.fire ? '#ff9a40' : '#ffc070', c.spots.fire ? 12 : 4, 16, 1.3); this.fire.position.copy(fp).add(new THREE.Vector3(0, 0, 0.35));
     this.fire.castShadow = tier !== 'low'; this.fire.shadow.mapSize.set(512, 512); this.fire.shadow.bias = -0.004; this.fire.shadow.camera.near = 0.2; this.fire.shadow.camera.far = 14; sc.add(this.fire);
     const tp = c.spots.tree || fp;
     this.treeLight = new THREE.PointLight('#ff6a6a', 3, 7, 1.5); this.treeLight.position.set(tp.x, 1.5, tp.z + 0.7); sc.add(this.treeLight);
@@ -284,7 +293,8 @@ export class House {
     this.carrots.add(cr.mesh());
     tasks.push({ k: 'carrots', label: 'Carrots', icon: 'carrot', act: 'CARROTS', pos: ca.clone(), reach: 1.35, done: false, opt: true });
     const e = c.spots.entry;
-    tasks.push({ k: 'chimney', label: 'Up the chimney', icon: 'up', act: 'UP!', pos: e.clone(), reach: 1.2, done: false, locked: true });
+    tasks.push(this.magicDoor ? { k: 'chimney', label: 'Out by magic', icon: 'key', act: 'MAGIC', pos: e.clone(), reach: 1.2, done: false, locked: true }
+      : { k: 'chimney', label: 'Up the chimney', icon: 'up', act: 'UP!', pos: e.clone(), reach: 1.2, done: false, locked: true });
     tasks.forEach(t => { t.pos.y = Math.max(t.pos.y, 0); });
   }
   pickSurface(R, names) {
@@ -509,7 +519,7 @@ export class House {
     if (!this.active) return;
     this.t += dt;
     const G = this.G, s = this.santa;
-    if (this.intro > 0) this.intro -= dt;
+    if (this.intro > 0) { this.intro -= dt; if (this.magicDoor) s.obj.scale.setScalar(0.92 * Math.min(1, 0.1 + Math.max(0, 1.2 - this.intro) * 1.8)); }
     // ---- timer (paused by Elfy's sand stopper and during the endings)
     if (!this.ended && !this.seq) {
       if (this.sandT > 0) this.sandT -= dt; else this.time -= dt;
@@ -698,7 +708,7 @@ export class House {
     // nothing in reach: the button walks Santa to the next thing on the list
     const next = this.tasks.find(t => !t.done && !t.locked && t.k !== 'chimney') || this.tasks.find(t => t.k === 'chimney' && !t.locked);
     this.actNow = next ? { ...next, task: next, go: true } : null;
-    ui.setAct(next ? (next.k === 'chimney' ? 'UP!' : 'GO') : '', next ? next.icon : 'gift', !!next, true);
+    ui.setAct(next ? (next.k === 'chimney' ? next.act : 'GO') : '', next ? next.icon : 'gift', !!next, true);
   }
   press(what, arg) {
     if (!this.active || this.ended) return;
@@ -726,7 +736,7 @@ export class House {
     if (t.k === 'cookies') { this.cookies.visible = false; this.crumbs.visible = true; this.treats++; }
     if (t.k === 'milk') { this.milk.visible = false; this.treats++; }
     if (t.k === 'carrots') this.carrots.visible = false;
-    if (t.k === 'gifts') { const ch = this.tasks.find(x => x.k === 'chimney'); ch.locked = false; this.G.ui.toast('Presents delivered! Now the rest, or back up the chimney', 2.6); S.chime(); }
+    if (t.k === 'gifts') { const ch = this.tasks.find(x => x.k === 'chimney'); ch.locked = false; this.G.ui.toast(this.magicDoor ? 'Presents delivered! Now the rest, or out by magic' : 'Presents delivered! Now the rest, or back up the chimney', 2.6); S.chime(); }
     else S.sparkle(t.pos, 0.8);
     this.refreshHud();
   }
@@ -863,16 +873,34 @@ export class House {
     let st = 0;
     this.seq = dt => { st += dt; s.anim = 'wave'; if (st > 2.4 && !this.leaving) this.leave(true); };
   }
-  // back up the chimney
+  // back up the chimney (or out by magic)
   leave(forced) {
     if (this.leaving) return;
     this.leaving = true; this.ended = true;
     const s = this.santa, e = this.ctx.spots.entry; let st = 0;
+    if (this.magicDoor) return this.leaveByMagic(s, e);
     S.whoosh(); S.ho(e, 0.7);
     this.seq = dt => {
       st += dt;
       s.pos.lerp(new THREE.Vector3(e.x, 0, e.z - 0.3), Math.min(1, dt * 6)); s.obj.position.y = Math.max(0, (st - 0.3) * 6); s.anim = 'wave';
       if (Math.random() < 0.6) this.puffs.emit(e.x + (rand() - 0.5) * 0.6, 0.5 + rand(), e.z - 0.4, (rand() - 0.5), rand() * 2, rand() * 0.8, 0.3, 1.2, '#3a3030', 0.4, -0.2);
+      if (st > 1.0 && !this.reported) { this.reported = true; this.report(); }
+    };
+  }
+  // Santa holds up his magic key, spins into sparkles and is gone through the door
+  leaveByMagic(s, e) {
+    let st = 0, gone = false;
+    const key = makeMagicKey(0.5); key.visible = false; this.scene.add(key);
+    S.magic(e, true); S.ho(e, 0.7);
+    const cols = ['#ffd84a', '#ffffff', '#ffb0d8', '#a8e8ff'];
+    this.seq = dt => {
+      st += dt;
+      s.pos.lerp(new THREE.Vector3(e.x, 0, e.z), Math.min(1, dt * 6)); s.anim = 'wave';
+      const u = Math.min(1, st / 0.3);
+      key.visible = !gone; key.scale.setScalar(0.5 * u); key.position.set(s.pos.x, 1.75 + u * 0.3, s.pos.z + 0.1); key.rotation.set(0, st * 5, 0.3);
+      if (st > 0.55) { const k = Math.min(1, (st - 0.55) / 0.3); s.obj.rotation.y += dt * 26; s.obj.scale.setScalar(0.92 * (1 - k) + 0.001); if (k >= 1 && !gone) { gone = true; s.obj.visible = false; S.sparkle(e, 1.5); for (let i = 0; i < 50; i++) this.sparks.emit(e.x, 1, e.z - 0.3, (rand() - 0.5) * 2.5, rand() * 2, -rand() * 1.5, 0.14, 1.2, cols[i % 4], 0, -0.3); } }
+      if (rand() < 0.8) this.sparks.emit(s.pos.x + (rand() - 0.5) * 0.7, 0.2 + rand() * 1.8, s.pos.z + (rand() - 0.5) * 0.5, 0, 0.8 + rand(), 0, 0.12, 0.9, cols[Math.floor(rand() * 4)], 0, -0.3);
+      this.doorGlow = Math.sin(Math.min(1, st / 1.0) * Math.PI) * 8;
       if (st > 1.0 && !this.reported) { this.reported = true; this.report(); }
     };
   }
@@ -1045,7 +1073,8 @@ export class House {
   updateFx(dt, t) {
     const c = this.ctx, s = this.santa;
     const fl = c.spots.flames; if (fl) { fl.scale.set(1 + Math.sin(t * 13) * 0.08, 1 + Math.sin(t * 9) * 0.15 + Math.sin(t * 23) * 0.06, 1); }
-    this.fire.intensity = 11 + Math.sin(t * 11) * 1.6 + Math.sin(t * 27) * 0.9 + (Math.random() - 0.5) * 0.9;
+    if (this.magicDoor) { this.fire.intensity = 4 + (this.doorGlow || 0); this.doorGlow = Math.max(0, (this.doorGlow || 0) - dt * 14); }
+    else this.fire.intensity = 11 + Math.sin(t * 11) * 1.6 + Math.sin(t * 27) * 0.9 + (Math.random() - 0.5) * 0.9;
     const hue = (t * 0.05) % 1; this.treeLight.color.setHSL(hue, 0.8, 0.6); this.treeLight.intensity = 2.6 + Math.sin(t * 3) * 0.6;
     if (this.glowMesh) this.glowMesh.material.color.setScalar(1.8 + Math.sin(t * 4) * 0.4);
     const tob = c.spots.treeObj; if (tob && tob.userData.wobble) { tob.userData.wobble = Math.max(0, tob.userData.wobble - dt * 1.5); tob.rotation.z = Math.sin(t * 25) * 0.04 * tob.userData.wobble; }
@@ -1126,7 +1155,8 @@ export class House {
 const TEMPLATES = {
   living(R, c, o, H) {
     const { X0, w } = R, fx = X0 + w / 2;
-    FURN.fireplace(c, fx, 0, 0, { stockings: o.kid === 'door' || o.kid === 'sofa' ? 2 : 3, stone: o.stone });
+    if (H.magicDoor) FURN.frontDoor(c, fx, 0, 0, { stockings: o.kid === 'door' || o.kid === 'sofa' ? 2 : 3, color: c.r.pick(['#8a2430', '#2a5a3a', '#2a4a7a']) });
+    else FURN.fireplace(c, fx, 0, 0, { stockings: o.kid === 'door' || o.kid === 'sofa' ? 2 : 3, stone: o.stone });
     const treeL = o.tree === 'L';
     const tx = treeL ? X0 + 1.05 : X0 + w - 1.05;
     FURN.tree(c, tx, 1.15, 0, { seed: c.seed + 5 });
@@ -1144,7 +1174,8 @@ const TEMPLATES = {
     else { FURN.plant(c, treeL ? X0 + w - 0.5 : X0 + 0.5, D - 0.6); c.hide(treeL ? X0 + w - 0.5 : X0 + 0.5, D - 1.25); }
     c.hide(tx + (treeL ? -0.55 : 0.55), 2.05);
     // things on the mantel and the coffee table that can fall
-    c.props.push({ kind: 'candle', x: fx - 1.0, y: 1.42, z: 0.88 }, { kind: 'globe', x: fx + 0.95, y: 1.42, z: 0.88 }, { kind: 'candle', x: fx + 0.55, y: 1.42, z: 0.85 });
+    if (H.magicDoor) c.props.push({ kind: 'candle', x: fx - 1.4, y: 0.87, z: 0.2 }, { kind: 'globe', x: fx - 1.12, y: 0.87, z: 0.26 }, { kind: 'candle', x: fx - 0.92, y: 0.87, z: 0.18 });
+    else c.props.push({ kind: 'candle', x: fx - 1.0, y: 1.42, z: 0.88 }, { kind: 'globe', x: fx + 0.95, y: 1.42, z: 0.88 }, { kind: 'candle', x: fx + 0.55, y: 1.42, z: 0.85 });
     if (H.L.buns) {} else if (!o.treats) c.props.push({ kind: 'books', x: fx + 0.1, y: 0.46, z: D - 3.05 }, { kind: 'mug', x: fx + 0.6, y: 0.46, z: D - 2.95 });
     else c.props.push({ kind: 'vase', x: fx + 0.75, y: 0.46, z: D - 3.12 });
   },
@@ -1406,6 +1437,7 @@ function iconTexture(name) {
     cookie: () => { x.fillStyle = '#d8a050'; x.beginPath(); x.arc(64, 58, 28, 0, 7); x.fill(); x.fillStyle = '#5a3218'; [[54, 50], [72, 52], [62, 68], [76, 66], [50, 64]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 4, 0, 7); x.fill(); }); },
     milk: () => { x.fillStyle = '#b8c8e8'; x.beginPath(); x.moveTo(48, 28); x.lineTo(80, 28); x.lineTo(76, 90); x.lineTo(52, 90); x.fill(); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(50, 46); x.lineTo(78, 46); x.lineTo(76, 88); x.lineTo(52, 88); x.fill(); },
     carrot: () => { x.fillStyle = '#ff8a20'; x.beginPath(); x.moveTo(40, 86); x.lineTo(78, 46); x.lineTo(88, 56); x.fill(); x.fillStyle = '#2f9a4e'; x.beginPath(); x.moveTo(80, 48); x.lineTo(96, 26); x.lineTo(86, 54); x.fill(); x.beginPath(); x.moveTo(82, 50); x.lineTo(76, 24); x.lineTo(90, 46); x.fill(); },
+    key: () => { x.strokeStyle = '#c8901a'; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath(); x.arc(50, 44, 16, 0, 7); x.stroke(); x.beginPath(); x.moveTo(62, 56); x.lineTo(92, 86); x.moveTo(82, 76); x.lineTo(74, 84); x.moveTo(90, 84); x.lineTo(84, 90); x.stroke(); x.fillStyle = '#d42636'; x.beginPath(); x.arc(50, 44, 6, 0, 7); x.fill(); },
     up: () => { x.fillStyle = '#d42636'; x.beginPath(); x.moveTo(64, 24); x.lineTo(92, 58); x.lineTo(74, 58); x.lineTo(74, 90); x.lineTo(54, 90); x.lineTo(54, 58); x.lineTo(36, 58); x.fill(); },
   };
   (draw[name] || draw.gift)();

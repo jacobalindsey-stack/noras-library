@@ -685,7 +685,7 @@ class Game {
     });
   }
   backToSleigh(h) {
-    this.fadeTo(true, 'soot', () => {
+    this.fadeTo(true, h && (h.noChimney || h.magic) ? 'magic' : 'soot', () => {
       this.house.exit();
       this.mode = 'flight';
       this.flight.afterHouse = () => this.afterHouseNews();

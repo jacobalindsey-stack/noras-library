@@ -42,6 +42,35 @@ export const FURN = {
     ctx.elfyAt(W(-1.0, 0.86), 1.42); ctx.elfyAt(W(0.95, 0.86), 1.42);
     return { mantel };
   },
+  // a house with no chimney: Santa comes and goes by magic through the front door
+  frontDoor(ctx, x, z, rot, o = {}) {
+    const { g, glow } = ctx, { M, R, W } = placer(x, z, rot);
+    const trim = '#efe8da', door = o.color || '#8a2430', dk = new THREE.Color(door).offsetHSL(0, 0, -0.07).getStyle(), wood = o.wood || '#6a4226';
+    g.box(0.16, 2.5, 0.16, trim, M(-0.7, 1.25, 0.08)); g.box(0.16, 2.5, 0.16, trim, M(0.7, 1.25, 0.08)); g.box(1.6, 0.18, 0.18, trim, M(0, 2.56, 0.09));
+    g.box(1.24, 2.4, 0.08, door, M(0, 1.2, 0.05));
+    for (const px of [-0.28, 0.28]) { g.box(0.42, 0.78, 0.03, dk, M(px, 0.55, 0.1)); g.box(0.42, 0.42, 0.03, dk, M(px, 1.3, 0.1)); }
+    glow.box(0.86, 0.42, 0.02, '#b88a48', M(0, 1.98, 0.1)); g.box(0.04, 0.42, 0.03, trim, M(0, 1.98, 0.115)); g.box(0.86, 0.04, 0.03, trim, M(0, 1.98, 0.115)); // the lit glass at the top
+    g.ball(0.05, 0, '#e0b040', M(0.46, 1.05, 0.15)); // knob
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; g.ball(0.075, 0, i % 2 ? '#1f7a3e' : '#2a8a48', M(Math.cos(a) * 0.25, 1.55 + Math.sin(a) * 0.25, 0.15)); if (i % 3 === 0) glow.ball(0.028, 0, '#ff3040', M(Math.cos(a) * 0.25, 1.55 + Math.sin(a) * 0.25, 0.22)); }
+    g.box(0.18, 0.1, 0.06, '#d42636', M(0, 1.3, 0.2)); g.box(0.06, 0.2, 0.04, '#d42636', M(-0.05, 1.18, 0.2, 0, 0, 0.3)); g.box(0.06, 0.2, 0.04, '#d42636', M(0.05, 1.18, 0.2, 0, 0, -0.3)); // wreath and bow
+    for (let i = 0; i < 9; i++) { g.ball(0.09, 0, '#1f7a3e', M(-0.84 + i * 0.21, 2.7, 0.16)); if (i % 2 === 0) glow.ball(0.035, 0, ['#ff4040', '#ffd040', '#40a0ff'][i % 3], M(-0.84 + i * 0.21, 2.76, 0.24)); }
+    g.box(1.1, 0.02, 0.55, '#7a4a2a', M(0, 0.012, 0.5)); g.box(0.9, 0.022, 0.38, '#a8743a', M(0, 0.014, 0.5)); // doormat
+    // a little table on one side (things that can fall), a boot bench on the other
+    g.box(0.72, 0.06, 0.42, wood, M(-1.18, 0.84, 0.24)); for (const [lx, lz] of [[-1.48, 0.07], [-0.88, 0.07], [-1.48, 0.41], [-0.88, 0.41]]) g.box(0.05, 0.81, 0.05, wood, M(lx, 0.405, lz));
+    g.box(0.72, 0.08, 0.4, wood, M(1.18, 0.42, 0.22)); g.box(0.72, 0.38, 0.06, wood, M(1.18, 0.19, 0.05)); g.box(0.06, 0.38, 0.38, wood, M(0.84, 0.19, 0.22)); g.box(0.06, 0.38, 0.38, wood, M(1.52, 0.19, 0.22));
+    g.box(0.16, 0.22, 0.3, '#3a2a22', M(1.06, 0.11, 0.62)); g.box(0.16, 0.22, 0.3, '#3a2a22', M(1.28, 0.11, 0.66, 0, 0.2)); // boots
+    // stockings on hooks beside the door
+    const n = o.stockings || 2;
+    for (let i = 0; i < n; i++) { const sx = -0.95 - i * 0.28; g.box(0.18, 0.34, 0.1, ['#d42636', '#2f9a4e', '#3a6ad8'][i % 3], M(sx, 1.55, 0.1)); g.box(0.22, 0.09, 0.12, '#f4f1ea', M(sx, 1.74, 0.1)); g.box(0.03, 0.06, 0.06, '#c8a040', M(sx, 1.82, 0.05)); }
+    ctx.obs({ ...R(-1.56, 0, -0.8, 0.48), h: 0.9, kind: 'table', jolt: true });
+    ctx.obs({ ...R(0.8, 0, 1.56, 0.45), h: 0.46, kind: 'bench' });
+    const mantel = { ...R(-1.52, 0.05, -0.84, 0.43), y: 0.87, name: 'mantel' }; ctx.surf(mantel);
+    ctx.surf({ ...R(0.86, 0.05, 1.5, 0.4), y: 0.46, name: 'hearth' });
+    const [ex, ez] = W(0, 1.3), [lx, lz] = W(0, 1.3);
+    ctx.spot('entry', V(ex, 0, ez)); ctx.spot('lamp', V(lx, 2.5, lz)); 
+    ctx.elfyAt(W(-1.3, 0.24), 0.87); ctx.elfyAt(W(1.3, 0.22), 0.46);
+    return { mantel };
+  },
   tree(ctx, x, z, rot, o = {}) {
     const t = makeTree(o.h || 2.5, { seed: o.seed || 131, pot: '#a83232' }); t.position.set(x, 0, z); t.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.add(t);
     ctx.obs({ x0: x - 0.6, x1: x + 0.6, z0: z - 0.6, z1: z + 0.6, h: 2.5, tall: true, kind: 'tree', soft: true });

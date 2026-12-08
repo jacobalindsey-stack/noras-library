@@ -50,6 +50,21 @@ export function heightFn(style) {
   };
 }
 
+// ------------------------------------------------------------------ chimney tops
+// an open chimney top: a brick rim around a sooty dark hole, snow on the rim.
+// m is a matrix at the middle of the shaft's top face; s is the shaft's width.
+export function chimneyTop(g, m, s, rim = '#6a3a30', snow = '#eef2ff') {
+  const at = (x, y, z) => m.clone().multiply(T(x, y, z));
+  const o = s * 1.22, i = s * 0.62, t = (o - i) / 2, rh = s * 0.28;
+  g.box(i + 0.02, 0.5, i + 0.02, '#0b0705', at(0, -0.21, 0)); // the dark inside
+  for (const sd of [-1, 1]) {
+    g.box(o, rh, t, rim, at(0, rh / 2 - 0.05, sd * (i + t) / 2));
+    g.box(t, rh, i, rim, at(sd * (i + t) / 2, rh / 2 - 0.05, 0));
+    g.box(o - 0.04, 0.1, t * 0.8, snow, at(0, rh, sd * (i + t) / 2));
+    g.box(t * 0.8, 0.1, i, snow, at(sd * (i + t) / 2, rh, 0));
+  }
+}
+
 // ------------------------------------------------------------------ house builder
 // writes one house into the shared static geometry; windows go to a glow builder
 export function buildHouse(g, glowG, darkG, pool, p) {
@@ -72,9 +87,10 @@ export function buildHouse(g, glowG, darkG, pool, p) {
   // chimney
   const cx = p.chim ? p.chim[0] : w * 0.28 * (r() < 0.5 ? -1 : 1), cz = p.chim ? p.chim[1] : -d * 0.12;
   const ch = ridge + 1.3;
-  g.box(0.9, ch - H + 0.2, 0.9, p.brick || '#9a4a3a', M(cx, H + (ch - H) / 2 - 0.1, cz));
-  g.box(1.1, 0.25, 1.1, '#6a3a30', M(cx, ch, cz));
-  g.box(1.05, 0.12, 1.05, '#eef2ff', M(cx, ch + 0.18, cz));
+  if (!p.noChimney) {
+    g.box(0.9, ch - H + 0.2, 0.9, p.brick || '#9a4a3a', M(cx, H + (ch - H) / 2 - 0.1, cz));
+    chimneyTop(g, M(cx, ch + 0.1, cz), 0.9);
+  }
   // windows: a grid on the front and back, lit or dark
   const winC = ['#ffb04a', '#ffc070', '#ffa040', '#ff8a5a', '#ffd890'];
   const lit = p.lit ?? 0.6;
@@ -101,7 +117,7 @@ export function buildHouse(g, glowG, darkG, pool, p) {
     g.box(1.4, 0.2, 0.25, p.trim || '#f2eee4', M(dx, 2.1, d / 2 + 0.1));
     g.torus(0.28, 0.09, 4, 8, '#1f7a3e', M(dx, 1.35, d / 2 + 0.13));
     g.box(0.18, 0.12, 0.05, '#d42636', M(dx, 1.08, d / 2 + 0.17));
-    p.doorPos = localToWorld(x, z, ry, dx, d / 2 + 0.8);
+    p.doorPos = localToWorld(x, z, ry, dx, d / 2 + 0.8); p.doorX = dx;
   }
   // string lights along the front eave
   if (p.lights && glowG) {
@@ -111,11 +127,13 @@ export function buildHouse(g, glowG, darkG, pool, p) {
   }
   const world = (lx, ly, lz) => { const [wx, wz] = localToWorld(x, z, ry, lx, lz); return new THREE.Vector3(wx, y + ly, wz); };
   return {
-    ridge: y + ridge, eave: y + H, chimney: world(cx, ch + 0.3, cz), chimLocal: [cx, cz], center: new THREE.Vector3(x, y, z),
+    ridge: y + ridge, eave: y + H, chimney: world(cx, ch + 0.3, cz), chimLocal: [cx, cz], center: new THREE.Vector3(x, y, z), noChimney: !!p.noChimney,
+    door: world(p.doorX || 0, 1.0, d / 2 + 0.16), doorOut: world(p.doorX || 0, 0, d / 2 + 1.4), eaveFront: world(p.doorX || 0, H + 0.2, d / 2 + 0.3),
     roofTop: world(cx < 0 ? w * 0.18 : -w * 0.18, ridge, 0), front: world(0, 0, d / 2 + 4),
     box: aabb(x, z, ry, w + 0.8, d + 0.8, y - 1, y + ridge + 0.4), chimBox: aabb(...localToWorld(x, z, ry, cx, cz), ry, 1.2, 1.2, y, y + ch + 0.5),
   };
 }
+function hash01(n) { n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
 function localToWorld(x, z, ry, lx, lz) { const c = Math.cos(ry), s = Math.sin(ry); return [x + lx * c + lz * s, z - lx * s + lz * c]; }
 function aabb(x, z, ry, w, d, y0, y1) {
   const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry));
@@ -126,7 +144,7 @@ function aabb(x, z, ry, w, d, y0, y1) {
 // ------------------------------------------------------------------ the town
 export function buildTown(def, scene) {
   const style = def.style, R = rng(def.seed), H = heightFn(style);
-  const town = { def, H, boxes: [], cyls: [], perches: [], canes: [], houses: [], pools: [], smoke: [], spots: [], chimneys: [], landmarks: {}, anim: [], group: new THREE.Group() };
+  const town = { def, H, boxes: [], cyls: [], perches: [], canes: [], houses: [], pools: [], smoke: [], spots: [], chimneys: [], chimIds: [], landmarks: {}, anim: [], group: new THREE.Group() };
   scene.add(town.group);
   const g = new Geo(def.seed, 0.07), glow = new Geo(def.seed + 1, 0), dark = new Geo(def.seed + 2, 0), add = new Geo(def.seed + 3, 0);
   const pal = def.palette;
@@ -185,13 +203,12 @@ export function buildTown(def, scene) {
     const [x, z] = hd.at, y = H(x, z) + 0.2;
     reserve(x, z, 16);
     const wg = new Geo(900 + i, 0);
-    const info = buildHouse(g, glow, dark, town.pools, { ...hd.look, x, y, z, ry: hd.ry || 0, seed: 500 + i, lights: true, lit: 1, winTarget: wg });
+    const info = buildHouse(g, glow, dark, town.pools, { ...hd.look, x, y, z, ry: hd.ry || 0, seed: 500 + i, lights: true, lit: 1, winTarget: wg, noChimney: !!hd.magic });
     const wm = wg.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(2.4, 2.4, 2.4) }), false);
     town.group.add(wm);
     town.houses.push({ ...hd, ...info, idx: i, windows: wm });
     town.boxes.push(info.box);
-    town.perches.push(info.chimney.clone().add(new THREE.Vector3(0, 0.6, 0)));
-    town.smoke.push(info.chimney);
+    if (!hd.magic) { town.perches.push(info.chimney.clone().add(new THREE.Vector3(0, 0.6, 0))); town.smoke.push(info.chimney); }
     for (const pz of [-1, 1]) town.pools.push([info.front.x + pz * 2, info.front.z, y + 0.15, 4, 0xffb060]);
   });
 
@@ -218,14 +235,21 @@ export function buildTown(def, scene) {
         const y = H(x, z) + 0.2;
         if (y < 0.6 && style === 'coast') continue;
         reserve(x, z, Math.max(w, d) * 0.62);
+        // about two houses in five have no chimney (Santa has a magic key for those). Decided from the
+        // house's number, not the town's dice, so every town keeps its layout, and each chimney keeps
+        // its number (chimIds) so the story's saved list of filled chimneys still matches.
+        const id = hn, noChim = hash01(def.seed * 131 + id * 977) < 0.4;
         const info = buildHouse(g, glow, dark, town.pools, {
           x, y, z, ry: ang + (side > 0 ? -Math.PI / 2 : Math.PI / 2), w, d, floors: R() < 0.35 ? 2 : 1,
-          wall: R.pick(pal.walls), roof: R.pick(pal.roofs), style: R.pick(pal.roofStyles), seed: 1000 + hn++, lights: R() < 0.4, lit: R.range(0.3, 0.85),
+          wall: R.pick(pal.walls), roof: R.pick(pal.roofs), style: R.pick(pal.roofStyles), seed: 1000 + hn++, lights: R() < 0.4, lit: R.range(0.3, 0.85), noChimney: noChim,
         });
         town.boxes.push(info.box);
-        town.chimneys.push(info.chimney.clone());
-        if (R() < 0.5) town.perches.push(info.chimney.clone().add(new THREE.Vector3(0, 0.6, 0)));
-        if (R() < 0.35) town.smoke.push(info.chimney);
+        const perch = R() < 0.5, smoke = R() < 0.35;
+        if (!noChim) {
+          town.chimneys.push(info.chimney.clone()); town.chimIds.push(id);
+          if (perch) town.perches.push(info.chimney.clone().add(new THREE.Vector3(0, 0.6, 0)));
+          if (smoke) town.smoke.push(info.chimney);
+        }
         town.spots.push(info.roofTop);
       }
     }
@@ -459,7 +483,7 @@ const LANDMARK = {
     g.cyl(1.8, 1.8, 0.3, 14, '#2a5a2a', T(x, y + 2, z + 11.6, Math.PI / 2, 0, 0)); g.ball(0.18, 0, '#f2b838', T(x + 1.1, y + 2, z + 11.8));
     for (const s of [-1, 1]) { glow.cyl(1.4, 1.4, 0.15, 12, '#ffb04a', T(x + s * 5, y + 3.6, z + 11.55, Math.PI / 2, 0, 0)); g.torus(1.45, 0.18, 4, 12, '#5a3a24', T(x + s * 5, y + 3.6, z + 11.6)); }
     glow.cyl(1.4, 1.4, 0.15, 12, '#bfe4ff', T(x, y + 7.5, z + 9.8, Math.PI / 2 - 0.4, 0, 0)); // the snowy round window
-    g.box(1.6, 3, 1.6, '#7a5a40', T(x + 5, y + 10, z - 2)); g.box(1.9, 0.3, 1.9, '#eef2ff', T(x + 5, y + 11.6, z - 2)); // chimney pipe
+    g.box(1.6, 3, 1.6, '#7a5a40', T(x + 5, y + 10, z - 2)); chimneyTop(g, T(x + 5, y + 11.5, z - 2), 1.6, '#5a3a24'); // chimney pipe
     // Sunny's tree right outside
     g.cyl(0.9, 1.3, 12, 7, '#5a3a24', T(x - 18, y + 6, z + 10)); g.ball(6, 1, '#eef2ff', T(x - 18, y + 13, z + 10, 0, 0, 0, 1, 0.6, 1)); g.ball(5.5, 1, '#5a4a3a', T(x - 18, y + 11.5, z + 10, 0, 0, 0, 1, 0.6, 1));
     // carrot-light string on the porch
@@ -523,7 +547,7 @@ const LANDMARK = {
     g.hip(8, 6, 8, '#1f5a3a', T(x, y + Hh + 12.9, z)); g.hip(7.6, 5.8, 7.6, '#eef2ff', T(x, y + Hh + 13.1, z));
     g.cyl(0.12, 0.12, 2.5, 4, '#c8a040', T(x, y + Hh + 20, z)); glow.ball(0.5, 0, '#ffd84a', T(x, y + Hh + 21.4, z));
     // chimneys
-    for (const cx of [-14, 14]) { g.box(2, 7, 2, '#7a3a30', T(x + cx, y + Hh + 5, z - 3)); g.box(2.4, 0.4, 2.4, '#eef2ff', T(x + cx, y + Hh + 8.6, z - 3)); town.smoke.push(new THREE.Vector3(x + cx, y + Hh + 8.8, z - 3)); }
+    for (const cx of [-14, 14]) { g.box(2, 7, 2, '#7a3a30', T(x + cx, y + Hh + 5, z - 3)); chimneyTop(g, T(x + cx, y + Hh + 8.5, z - 3), 2); town.smoke.push(new THREE.Vector3(x + cx, y + Hh + 8.8, z - 3)); }
     // string lights along the eaves
     for (let i = 0; i <= 44; i++) glow.ball(0.22, 0, ['#ff4040', '#ffd040', '#40a0ff', '#40ff80', '#ff70d0'][i % 5], T(x - W / 2 + i, y + Hh - 0.3 - Math.sin(i / 44 * Math.PI * 6) * 0.25, z + D / 2 + 0.9));
     town.boxes.push({ x0: x - W / 2 - 1, x1: x + W / 2 + 1, z0: z - D / 2 - 1, z1: z + D / 2 + 1.5, y0: y, y1: y + Hh + 8.5 });
