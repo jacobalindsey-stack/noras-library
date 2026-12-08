@@ -18,7 +18,7 @@ import { House } from './house.js';
 import { Maps, totalStars, canVisit } from './map.js';
 import { tickLoops, setPrefs, S } from './audio.js';
 import { musicTick, playSong } from './music.js';
-import { TOWNS } from './towns.js';
+import { TOWNS, wayIn, WAY_FADE } from './towns.js';
 import { NAMES, STORY, PAINTS, LEVELS, UPGRADES, BOOK, tell } from './names.js';
 import { CREW } from './models.js';
 import { QuickRun, RaceRun } from './run.js';
@@ -685,7 +685,7 @@ class Game {
     });
   }
   backToSleigh(h) {
-    this.fadeTo(true, h && (h.noChimney || h.magic) ? 'magic' : 'soot', () => {
+    this.fadeTo(true, WAY_FADE[wayIn(h)], () => {
       this.house.exit();
       this.mode = 'flight';
       this.flight.afterHouse = () => this.afterHouseNews();

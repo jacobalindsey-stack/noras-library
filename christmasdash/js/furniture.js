@@ -71,6 +71,52 @@ export const FURN = {
     ctx.elfyAt(W(-1.3, 0.24), 0.87); ctx.elfyAt(W(1.3, 0.22), 0.46);
     return { mantel };
   },
+  // a house with no chimney, where Santa floats in at the window: a big window with a
+  // deep sill (candles) and a cushioned window seat (the carrots) under it
+  windowNook(ctx, x, z, rot, o = {}) {
+    const { g, glow } = ctx, { M, R, W } = placer(x, z, rot);
+    const wood = o.wood || '#ece4d4', cush = o.color || '#2a5a8a';
+    ctx.wins.push({ x, w: 1.7, sill: 0.95, top: 2.5 });
+    g.box(2.1, 0.07, 0.34, wood, M(0, 0.91, 0.14)); // deep sill shelf
+    g.box(2.0, 0.42, 0.5, wood, M(0, 0.21, 0.42)); g.box(1.9, 0.1, 0.46, cush, M(0, 0.47, 0.42)); // window seat and cushion
+    for (const [lx, c] of [[-0.62, '#d42636'], [0.6, '#e8c860'], [0.05, '#f4f1ea']]) g.box(0.36, 0.3, 0.12, c, M(lx, 0.66, 0.24, -0.25)); // pillows
+    for (let i = 0; i < 3; i++) g.box(0.5, 0.03, 0.42, '#c8a060', M(-0.6 + i * 0.6, 0.02, 0.42)); // drawer lines
+    for (let i = 0; i < 7; i++) glow.ball(0.035, 0, ['#ff4040', '#ffd040', '#40a0ff', '#40ff80'][i % 4], M(-0.75 + i * 0.25, 2.62, 0.16)); // lights over the window
+    g.box(0.22, 0.32, 0.22, '#a83232', M(0.9, 1.11, 0.14)); g.ball(0.2, 0, '#2f7a3e', M(0.9, 1.4, 0.14)); // a little poinsettia
+    ctx.obs({ ...R(-1.0, 0.1, 1.0, 0.68), h: 0.52, kind: 'bench' });
+    const mantel = { ...R(-1.0, 0.0, 1.0, 0.3), y: 0.95, name: 'mantel', high: true }; ctx.surf(mantel);
+    ctx.surf({ ...R(-0.8, 0.22, 0.8, 0.62), y: 0.52, name: 'hearth' });
+    const [ex, ez] = W(0, 1.3), [sx, sz] = W(0, 0.2);
+    ctx.spot('entry', V(ex, 0, ez)); ctx.spot('lamp', V(ex, 2.5, ez)); ctx.spot('sill', V(sx, 0.95, sz));
+    ctx.elfyAt(W(-0.8, 0.15), 0.95);
+    return { mantel };
+  },
+  // a house with no chimney, where the reindeer magic Santa in: an upright piano with
+  // candles on top, its bench, a little round table (the carrots) and a picture of the team
+  parlorPiano(ctx, x, z, rot, o = {}) {
+    const { g, glow } = ctx, { M, R, W } = placer(x, z, rot);
+    const body = o.color || '#3a2218', hi = new THREE.Color(body).offsetHSL(0, 0, 0.06).getStyle();
+    const px = -0.7;
+    g.box(1.55, 1.22, 0.58, body, M(px, 0.61, 0.29)); g.box(1.6, 0.06, 0.62, hi, M(px, 1.25, 0.3)); // case and lid
+    g.box(1.45, 0.08, 0.3, body, M(px, 0.72, 0.68)); g.box(1.36, 0.03, 0.2, '#f4f1ea', M(px, 0.775, 0.71)); // keyboard
+    for (let i = 0; i < 18; i++) if (i % 7 !== 2 && i % 7 !== 6) g.box(0.04, 0.03, 0.11, '#141014', M(px - 0.64 + i * 0.075 + 0.037, 0.795, 0.66));
+    g.box(0.07, 0.62, 0.07, body, M(px - 0.66, 0.31, 0.72)); g.box(0.07, 0.62, 0.07, body, M(px + 0.66, 0.31, 0.72)); // legs
+    g.box(0.5, 0.32, 0.02, '#f8f4e8', M(px, 1.0, 0.6, -0.25)); // music
+    g.box(0.9, 0.08, 0.36, body, M(px, 0.48, 1.08)); for (const lx of [-0.4, 0.4]) for (const lz of [0.93, 1.23]) g.box(0.05, 0.46, 0.05, body, M(px + lx, 0.23, lz)); // bench
+    g.box(0.95, 0.66, 0.05, '#c8a040', M(px, 1.9, 0.03)); g.box(0.85, 0.56, 0.02, '#1a2450', M(px, 1.9, 0.06)); // a picture of the team flying past the moon
+    glow.ball(0.09, 0, '#fff4c0', M(px + 0.25, 2.02, 0.08));
+    for (let i = 0; i < 4; i++) g.box(0.1, 0.06, 0.02, '#8a5a32', M(px - 0.3 + i * 0.12, 1.82 + i * 0.03, 0.08));
+    g.cyl(0.32, 0.32, 0.04, 14, '#6a4226', M(1.1, 0.62, 0.42)); g.cyl(0.04, 0.04, 0.6, 6, '#6a4226', M(1.1, 0.31, 0.42)); g.cyl(0.2, 0.2, 0.03, 10, '#6a4226', M(1.1, 0.02, 0.42)); // round table
+    ctx.obs({ ...R(px - 0.8, 0, px + 0.8, 0.8), h: 1.3, tall: true, kind: 'piano', jolt: true });
+    ctx.obs({ ...R(px - 0.47, 0.9, px + 0.47, 1.26), h: 0.52, kind: 'bench' });
+    ctx.obs({ ...R(0.78, 0.1, 1.42, 0.74), h: 0.64, kind: 'table', jolt: true });
+    const mantel = { ...R(px - 0.76, 0.05, px + 0.76, 0.56), y: 1.28, name: 'mantel' }; ctx.surf(mantel);
+    ctx.surf({ ...R(0.86, 0.18, 1.34, 0.66), y: 0.64, name: 'hearth' });
+    const [ex, ez] = W(0.45, 1.45);
+    ctx.spot('entry', V(ex, 0, ez)); const [lx, lz] = W(px, 1.0); ctx.spot('lamp', V(lx, 2.3, lz));
+    ctx.elfyAt(W(px + 0.55, 0.3), 1.28); ctx.elfyAt(W(1.1, 0.42), 0.64);
+    return { mantel };
+  },
   tree(ctx, x, z, rot, o = {}) {
     const t = makeTree(o.h || 2.5, { seed: o.seed || 131, pot: '#a83232' }); t.position.set(x, 0, z); t.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); ctx.add(t);
     ctx.obs({ x0: x - 0.6, x1: x + 0.6, z0: z - 0.6, z1: z + 0.6, h: 2.5, tall: true, kind: 'tree', soft: true });

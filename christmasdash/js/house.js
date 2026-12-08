@@ -8,10 +8,11 @@ import * as CANNON from '../lib/cannon-es.min.js';
 import { THREE, Geo, T, MAT, Puffs, haloTexture, beamMaterial } from './gfx.js';
 import { FURN } from './furniture.js';
 import { HOUSES } from './houses.js';
+import { wayIn } from './towns.js';
 import { makeSanta, animSanta, makeKid, animKid, makeDog, animDog, makeCat, animCat, makeElf, animElf, makeElfy, CREW, makePresent, GIFT_COLORS, makeBun, animBun, makeMagicKey } from './models.js';
 import { S, Spot, setReverb, setListener, stopLoops } from './audio.js';
 import { playSong, setTension, setDuck } from './music.js';
-import { clamp, damp, rng, lerp, angDiff, rand } from './util.js';
+import { clamp, damp, rng, lerp, angDiff, rand, smooth } from './util.js';
 import { NAMES } from './names.js';
 import { drawElfFace } from './ui.js';
 
@@ -56,7 +57,9 @@ export class House {
       elfyAt: ([x, z], y) => c.elfys.push(new THREE.Vector3(x, y, z)), perch: v => c.perches.push(v), rug: r => c.rugs.push(r), spot: (n, v) => { c.spots[n] = v; },
       window: (x, room) => c.wins.push({ x, w: 1.25, sill: 0.95, top: 2.35, room }), kidDoorAt: x => { c.kidDoor = { x }; },
     };
+    // no chimney: Santa came in by his magic key at the front door, through a window, or by reindeer magic
     this.magicDoor = !!(h.noChimney || h.magic) && L.rooms.some(o => o.t === 'living');
+    this.way = this.magicDoor ? wayIn(h) : 'chimney';
     this.rooms.forEach(R => TEMPLATES[R.o.t](R, c, R.o, this));
     this.buildShell();
     // ---- the static house in one mesh, lights on the strings in another
@@ -96,9 +99,13 @@ export class House {
     this.frame(true);
     const e = c.spots.entry;
     if (this.magicDoor) {
-      // no chimney: the front door flashes gold and Santa grows out of the sparkles
-      S.magic(e, false); S.ho(e, 0.5); this.santa.obj.scale.setScalar(0.1); this.doorGlow = 10;
-      for (let i = 0; i < 60; i++) this.sparks.emit(e.x + (rand() - 0.5) * 0.6, 0.3 + rand() * 1.8, e.z - 0.6 + rand() * 0.5, (rand() - 0.5) * 2.4, rand() * 1.6, rand() * 1.8, 0.14, 1.4, ['#ffd84a', '#ffffff', '#ffb0d8', '#a8e8ff'][i % 4], 0, -0.2);
+      // no chimney: the front door (or the window) flashes and Santa grows out of the sparkles,
+      // or the reindeer's magic sets him down in a whirl of green and gold
+      const at = this.way === 'window' ? c.spots.sill : e, cols = this.way === 'deer' ? DEER_COLS : MAGIC_COLS;
+      S.magic(at, false); S.ho(e, 0.5); this.santa.obj.scale.setScalar(0.1); this.doorGlow = 10;
+      if (this.way === 'deer') S.jingle(e, 1.2, 10);
+      if (this.way === 'window') this.santa.pos.set(at.x, at.y, at.z);
+      for (let i = 0; i < 60; i++) this.sparks.emit(at.x + (rand() - 0.5) * 0.6, (this.way === 'window' ? at.y : 0.3) + rand() * 1.6, at.z - (this.way === 'door' ? 0.6 : 0.2) + rand() * 0.5, (rand() - 0.5) * 2.4, rand() * 1.6, rand() * 1.8, 0.14, 1.4, cols[i % cols.length], 0, -0.2);
     } else {
       // Santa lands in the fireplace in a puff of soot
       S.soot(e); S.ho(e, 0.5);
@@ -293,7 +300,8 @@ export class House {
     this.carrots.add(cr.mesh());
     tasks.push({ k: 'carrots', label: 'Carrots', icon: 'carrot', act: 'CARROTS', pos: ca.clone(), reach: 1.35, done: false, opt: true });
     const e = c.spots.entry;
-    tasks.push(this.magicDoor ? { k: 'chimney', label: 'Out by magic', icon: 'key', act: 'MAGIC', pos: e.clone(), reach: 1.2, done: false, locked: true }
+    const out = { door: ['Out by magic', 'key'], window: ['Out the window', 'window'], deer: ['Reindeer magic', 'deer'] }[this.way];
+    tasks.push(out ? { k: 'chimney', label: out[0], icon: out[1], act: 'MAGIC', pos: e.clone(), reach: 1.2, done: false, locked: true }
       : { k: 'chimney', label: 'Up the chimney', icon: 'up', act: 'UP!', pos: e.clone(), reach: 1.2, done: false, locked: true });
     tasks.forEach(t => { t.pos.y = Math.max(t.pos.y, 0); });
   }
@@ -519,7 +527,18 @@ export class House {
     if (!this.active) return;
     this.t += dt;
     const G = this.G, s = this.santa;
-    if (this.intro > 0) { this.intro -= dt; if (this.magicDoor) s.obj.scale.setScalar(0.92 * Math.min(1, 0.1 + Math.max(0, 1.2 - this.intro) * 1.8)); }
+    if (this.intro > 0) {
+      this.intro -= dt;
+      const k = clamp(1 - this.intro / 1.2, 0, 1);
+      if (this.magicDoor) s.obj.scale.setScalar(0.92 * Math.min(1, 0.1 + k * 2.2));
+      if (this.way === 'window') { // hop down from the window sill
+        const a = this.ctx.spots.sill, b = this.ctx.spots.entry, u = clamp(k * 1.4, 0, 1);
+        s.pos.set(lerp(a.x, b.x, u), lerp(a.y, 0, u) + Math.sin(u * Math.PI) * 0.35, lerp(a.z, b.z, u));
+      } else if (this.way === 'deer') { // a whirl of reindeer magic sets him down
+        s.obj.rotation.y = s.face + (1 - k) * (1 - k) * 9;
+        const e = this.ctx.spots.entry; for (let i = 0; i < 2; i++) { const a = this.t * 9 + i * Math.PI; this.sparks.emit(e.x + Math.cos(a) * 0.7, 0.2 + rand() * 1.6, e.z + Math.sin(a) * 0.7, -Math.sin(a) * 1.5, 0.6, Math.cos(a) * 1.5, 0.13, 0.8, DEER_COLS[(i + Math.floor(this.t * 10)) % DEER_COLS.length], 0, -0.2); }
+      }
+    }
     // ---- timer (paused by Elfy's sand stopper and during the endings)
     if (!this.ended && !this.seq) {
       if (this.sandT > 0) this.sandT -= dt; else this.time -= dt;
@@ -878,6 +897,8 @@ export class House {
     if (this.leaving) return;
     this.leaving = true; this.ended = true;
     const s = this.santa, e = this.ctx.spots.entry; let st = 0;
+    if (this.way === 'window') return this.leaveByWindow(s, e);
+    if (this.way === 'deer') return this.leaveByDeer(s, e);
     if (this.magicDoor) return this.leaveByMagic(s, e);
     S.whoosh(); S.ho(e, 0.7);
     this.seq = dt => {
@@ -902,6 +923,34 @@ export class House {
       if (rand() < 0.8) this.sparks.emit(s.pos.x + (rand() - 0.5) * 0.7, 0.2 + rand() * 1.8, s.pos.z + (rand() - 0.5) * 0.5, 0, 0.8 + rand(), 0, 0.12, 0.9, cols[Math.floor(rand() * 4)], 0, -0.3);
       this.doorGlow = Math.sin(Math.min(1, st / 1.0) * Math.PI) * 8;
       if (st > 1.0 && !this.reported) { this.reported = true; this.report(); }
+    };
+  }
+  // out the window: up onto the sill, then he twinkles away into the night
+  leaveByWindow(s, e) {
+    let st = 0, gone = false; const sill = this.ctx.spots.sill;
+    S.magic(sill, true); S.ho(e, 0.7);
+    this.seq = dt => {
+      st += dt; s.anim = 'wave';
+      if (st < 0.3) s.pos.lerp(new THREE.Vector3(e.x, 0, e.z), Math.min(1, dt * 8));
+      else { const u = Math.min(1, (st - 0.3) / 0.35); s.pos.set(lerp(e.x, sill.x, u), lerp(0, sill.y, u) + Math.sin(u * Math.PI) * 0.4, lerp(e.z, sill.z + 0.05, u)); s.face = Math.PI; s.obj.rotation.y = s.face; }
+      if (st > 0.7) { const k = Math.min(1, (st - 0.7) / 0.25); s.obj.scale.setScalar(0.92 * (1 - k) + 0.001); if (k >= 1 && !gone) { gone = true; s.obj.visible = false; S.sparkle(sill, 1.5); for (let i = 0; i < 50; i++) this.sparks.emit(sill.x, sill.y + 0.8, sill.z, (rand() - 0.5) * 2, rand() * 2, -rand() * 1.2, 0.14, 1.2, MAGIC_COLS[i % 4], 0, -0.3); } }
+      if (rand() < 0.7) this.sparks.emit(s.pos.x + (rand() - 0.5) * 0.7, s.pos.y + rand() * 0.3, s.pos.z + (rand() - 0.5) * 0.5, 0, -0.2, 0, 0.12, 0.8, MAGIC_COLS[Math.floor(rand() * 4)], 0, 0.3);
+      this.doorGlow = Math.sin(Math.min(1, st / 1.1) * Math.PI) * 8;
+      if (st > 1.1 && !this.reported) { this.reported = true; this.report(); }
+    };
+  }
+  // reindeer magic out: the whirl comes back, lifts him, and he's gone up through the roof
+  leaveByDeer(s, e) {
+    let st = 0, gone = false;
+    S.jingle(e, 1.2, 12); S.magic(e, true); S.ho(e, 0.7);
+    this.seq = dt => {
+      st += dt; s.anim = 'wave';
+      s.pos.x += (e.x - s.pos.x) * Math.min(1, dt * 6); s.pos.z += (e.z - s.pos.z) * Math.min(1, dt * 6);
+      const u = Math.min(1, st / 1.0); s.pos.y = smooth(u) * 1.6; s.obj.rotation.y += dt * (3 + u * 24);
+      if (st > 0.6) { const k = Math.min(1, (st - 0.6) / 0.3); s.obj.scale.setScalar(0.92 * (1 - k) + 0.001); if (k >= 1 && !gone) { gone = true; s.obj.visible = false; S.sparkle(s.pos, 1.5); for (let i = 0; i < 50; i++) this.sparks.emit(s.pos.x, s.pos.y + 0.8, s.pos.z, (rand() - 0.5) * 2.4, rand() * 2.5, (rand() - 0.5) * 2.4, 0.14, 1.2, DEER_COLS[i % DEER_COLS.length], 0, -0.4); } }
+      for (let i = 0; i < 2; i++) { const a = st * 10 + i * Math.PI; this.sparks.emit(s.pos.x + Math.cos(a) * 0.7, s.pos.y + 0.2 + rand() * 1.4, s.pos.z + Math.sin(a) * 0.7, -Math.sin(a) * 1.5, 0.8, Math.cos(a) * 1.5, 0.13, 0.8, DEER_COLS[(i + Math.floor(st * 10)) % DEER_COLS.length], 0, -0.3); }
+      this.doorGlow = Math.sin(Math.min(1, st / 1.1) * Math.PI) * 6;
+      if (st > 1.1 && !this.reported) { this.reported = true; this.report(); }
     };
   }
   report() {
@@ -1151,11 +1200,15 @@ export class House {
   }
 }
 
+const MAGIC_COLS = ['#ffd84a', '#ffffff', '#ffb0d8', '#a8e8ff'], DEER_COLS = ['#a8ffcf', '#ffffff', '#ffd84a', '#c8b0ff', '#80e0ff'];
+
 // ================================================================ room layouts
 const TEMPLATES = {
   living(R, c, o, H) {
     const { X0, w } = R, fx = X0 + w / 2;
-    if (H.magicDoor) FURN.frontDoor(c, fx, 0, 0, { stockings: o.kid === 'door' || o.kid === 'sofa' ? 2 : 3, color: c.r.pick(['#8a2430', '#2a5a3a', '#2a4a7a']) });
+    if (H.way === 'door') FURN.frontDoor(c, fx, 0, 0, { stockings: o.kid === 'door' || o.kid === 'sofa' ? 2 : 3, color: c.r.pick(['#8a2430', '#2a5a3a', '#2a4a7a']) });
+    else if (H.way === 'window') FURN.windowNook(c, fx, 0, 0, { color: c.r.pick(['#2a5a8a', '#8a2a3a', '#3a6a3a']) });
+    else if (H.way === 'deer') FURN.parlorPiano(c, fx, 0, 0, { color: c.r.pick(['#3a2218', '#1a1414', '#5a3420']) });
     else FURN.fireplace(c, fx, 0, 0, { stockings: o.kid === 'door' || o.kid === 'sofa' ? 2 : 3, stone: o.stone });
     const treeL = o.tree === 'L';
     const tx = treeL ? X0 + 1.05 : X0 + w - 1.05;
@@ -1174,7 +1227,9 @@ const TEMPLATES = {
     else { FURN.plant(c, treeL ? X0 + w - 0.5 : X0 + 0.5, D - 0.6); c.hide(treeL ? X0 + w - 0.5 : X0 + 0.5, D - 1.25); }
     c.hide(tx + (treeL ? -0.55 : 0.55), 2.05);
     // things on the mantel and the coffee table that can fall
-    if (H.magicDoor) c.props.push({ kind: 'candle', x: fx - 1.4, y: 0.87, z: 0.2 }, { kind: 'globe', x: fx - 1.12, y: 0.87, z: 0.26 }, { kind: 'candle', x: fx - 0.92, y: 0.87, z: 0.18 });
+    if (H.way === 'door') c.props.push({ kind: 'candle', x: fx - 1.4, y: 0.87, z: 0.2 }, { kind: 'globe', x: fx - 1.12, y: 0.87, z: 0.26 }, { kind: 'candle', x: fx - 0.92, y: 0.87, z: 0.18 });
+    else if (H.way === 'window') c.props.push({ kind: 'candle', x: fx - 0.7, y: 0.95, z: 0.16 }, { kind: 'globe', x: fx - 0.35, y: 0.95, z: 0.17 }, { kind: 'candle', x: fx + 0.45, y: 0.95, z: 0.16 });
+    else if (H.way === 'deer') c.props.push({ kind: 'candle', x: fx - 1.3, y: 1.28, z: 0.3 }, { kind: 'globe', x: fx - 0.95, y: 1.28, z: 0.32 }, { kind: 'candle', x: fx - 0.15, y: 1.28, z: 0.3 });
     else c.props.push({ kind: 'candle', x: fx - 1.0, y: 1.42, z: 0.88 }, { kind: 'globe', x: fx + 0.95, y: 1.42, z: 0.88 }, { kind: 'candle', x: fx + 0.55, y: 1.42, z: 0.85 });
     if (H.L.buns) {} else if (!o.treats) c.props.push({ kind: 'books', x: fx + 0.1, y: 0.46, z: D - 3.05 }, { kind: 'mug', x: fx + 0.6, y: 0.46, z: D - 2.95 });
     else c.props.push({ kind: 'vase', x: fx + 0.75, y: 0.46, z: D - 3.12 });
@@ -1437,6 +1492,8 @@ function iconTexture(name) {
     cookie: () => { x.fillStyle = '#d8a050'; x.beginPath(); x.arc(64, 58, 28, 0, 7); x.fill(); x.fillStyle = '#5a3218'; [[54, 50], [72, 52], [62, 68], [76, 66], [50, 64]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 4, 0, 7); x.fill(); }); },
     milk: () => { x.fillStyle = '#b8c8e8'; x.beginPath(); x.moveTo(48, 28); x.lineTo(80, 28); x.lineTo(76, 90); x.lineTo(52, 90); x.fill(); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(50, 46); x.lineTo(78, 46); x.lineTo(76, 88); x.lineTo(52, 88); x.fill(); },
     carrot: () => { x.fillStyle = '#ff8a20'; x.beginPath(); x.moveTo(40, 86); x.lineTo(78, 46); x.lineTo(88, 56); x.fill(); x.fillStyle = '#2f9a4e'; x.beginPath(); x.moveTo(80, 48); x.lineTo(96, 26); x.lineTo(86, 54); x.fill(); x.beginPath(); x.moveTo(82, 50); x.lineTo(76, 24); x.lineTo(90, 46); x.fill(); },
+    window: () => { x.fillStyle = '#bcd4ff'; x.fillRect(38, 26, 52, 62); x.strokeStyle = '#c8901a'; x.lineWidth = 7; x.strokeRect(38, 26, 52, 62); x.beginPath(); x.moveTo(64, 26); x.lineTo(64, 88); x.moveTo(38, 57); x.lineTo(90, 57); x.stroke(); x.fillStyle = '#ffd84a'; x.beginPath(); x.arc(78, 40, 5, 0, 7); x.fill(); },
+    deer: () => { x.strokeStyle = '#7a4a2a'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(52, 48); x.lineTo(40, 24); x.moveTo(45, 34); x.lineTo(32, 30); x.moveTo(76, 48); x.lineTo(88, 24); x.moveTo(83, 34); x.lineTo(96, 30); x.stroke(); x.fillStyle = '#b07a4a'; x.beginPath(); x.ellipse(64, 66, 18, 24, 0, 0, 7); x.fill(); x.fillStyle = '#ff3040'; x.beginPath(); x.arc(64, 86, 8, 0, 7); x.fill(); x.fillStyle = '#2a1a10'; x.beginPath(); x.arc(57, 60, 3, 0, 7); x.arc(71, 60, 3, 0, 7); x.fill(); },
     key: () => { x.strokeStyle = '#c8901a'; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath(); x.arc(50, 44, 16, 0, 7); x.stroke(); x.beginPath(); x.moveTo(62, 56); x.lineTo(92, 86); x.moveTo(82, 76); x.lineTo(74, 84); x.moveTo(90, 84); x.lineTo(84, 90); x.stroke(); x.fillStyle = '#d42636'; x.beginPath(); x.arc(50, 44, 6, 0, 7); x.fill(); },
     up: () => { x.fillStyle = '#d42636'; x.beginPath(); x.moveTo(64, 24); x.lineTo(92, 58); x.lineTo(74, 58); x.lineTo(74, 90); x.lineTo(54, 90); x.lineTo(54, 58); x.lineTo(36, 58); x.fill(); },
   };

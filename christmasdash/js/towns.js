@@ -27,6 +27,12 @@ const POLE = {
   roofs: ['#f4f1ea', '#c41e2e', '#1f6a3a', '#3a2a5a'], roofStyles: ['steep', 'steep', 'gable'], pines: ['#1a5a3e', '#1f6644', '#174a36'],
 };
 
+// how Santa gets into a house: down the 'chimney', or, for a house with none (magic:
+// in the list below), by his magic key at the front 'door', through a 'window', or by
+// reindeer magic ('deer'); and the colour the screen fades through on the way in
+export function wayIn(h) { return !h || !(h.noChimney || h.magic) ? 'chimney' : typeof h.magic === 'string' ? h.magic : 'door'; }
+export const WAY_FADE = { chimney: 'soot', door: 'magic', window: 'moon', deer: 'aurora' };
+
 export const TOWNS = [
   {
     key: 'coast', style: 'coast', seed: 11, palette: COAST, song: 'jingle', radius: 250,
@@ -44,9 +50,9 @@ export const TOWNS = [
     caneSpirals: [[205, 175, 40, 75, 16], [-60, -84, 20, 55, 14]],
     houses: [
       { id: 'c1', at: [42, 22], ry: Math.PI, layout: 'c1', look: { w: 11, d: 9, floors: 2, wall: '#f4e2c0', roof: '#7a2a2a', style: 'gable' } },
-      { id: 'c2', magic: true, at: [-152, 48], ry: Math.PI / 2, layout: 'c2', look: { w: 12, d: 9, floors: 2, wall: '#c8dcf0', roof: '#2a3a5a', style: 'hip' } },
+      { id: 'c2', magic: 'door', at: [-152, 48], ry: Math.PI / 2, layout: 'c2', look: { w: 12, d: 9, floors: 2, wall: '#c8dcf0', roof: '#2a3a5a', style: 'hip' } },
       { id: 'c3', at: [100, -132], ry: 0, layout: 'c3', look: { w: 12, d: 10, floors: 2, wall: '#f0c8c8', roof: '#3a4a7a', style: 'gable' } },
-      { id: 'c4', magic: true, at: [-168, -132], ry: 0, layout: 'c4', look: { w: 13, d: 10, floors: 2, wall: '#ece2a8', roof: '#2a5a4a', style: 'steep' } },
+      { id: 'c4', magic: 'deer', at: [-168, -132], ry: 0, layout: 'c4', look: { w: 13, d: 10, floors: 2, wall: '#ece2a8', roof: '#2a5a4a', style: 'steep' } },
       { id: 'c5', at: [150, 82], ry: 0, layout: 'c5', look: { w: 14, d: 10, floors: 2, wall: '#d4e6c4', roof: '#4a3a6a', style: 'gable' } },
     ],
     quests: [
@@ -75,10 +81,10 @@ export const TOWNS = [
     caneSpirals: [[-20, -300, 120, 150, 18], [130, 50, 8, 30, 40]],
     houses: [
       { id: 'm1', at: [-5, 30], ry: Math.PI, layout: 'm1', look: { w: 11, d: 9, floors: 2, wall: '#8a5a3a', roof: '#3a2a2a', style: 'steep' } },
-      { id: 'm2', magic: true, at: [-150, -38], ry: Math.PI / 2, layout: 'm2', look: { w: 12, d: 9, floors: 2, wall: '#e8dcc0', roof: '#5a2a2a', style: 'steep' } },
+      { id: 'm2', magic: 'window', at: [-150, -38], ry: Math.PI / 2, layout: 'm2', look: { w: 12, d: 9, floors: 2, wall: '#e8dcc0', roof: '#5a2a2a', style: 'steep' } },
       { id: 'm3', at: [10, -100], ry: 0, layout: 'm3', look: { w: 12, d: 10, floors: 2, wall: '#a86a3a', roof: '#2a3a4a', style: 'steep' } },
-      { id: 'm4', magic: true, at: [-80, 122], ry: Math.PI, layout: 'm4', look: { w: 13, d: 10, floors: 2, wall: '#f4f1ea', roof: '#3a2a2a', style: 'gable' } },
-      { id: 'm5', magic: true, at: [-150, 125], ry: Math.PI / 2, layout: 'm5', look: { w: 14, d: 10, floors: 2, wall: '#6a3a24', roof: '#4a2a2a', style: 'steep' } },
+      { id: 'm4', magic: 'deer', at: [-80, 122], ry: Math.PI, layout: 'm4', look: { w: 13, d: 10, floors: 2, wall: '#f4f1ea', roof: '#3a2a2a', style: 'gable' } },
+      { id: 'm5', magic: 'door', at: [-150, 125], ry: Math.PI / 2, layout: 'm5', look: { w: 14, d: 10, floors: 2, wall: '#6a3a24', roof: '#4a2a2a', style: 'steep' } },
     ],
     quests: [
       { id: 'mq1', type: 'dash', after: 2, title: 'Candy Cane Dash', time: 60 },
@@ -105,9 +111,9 @@ export const TOWNS = [
     ],
     caneSpirals: [[225, -55, 18, 45, 12], [150, 138, 16, 40, 18]],
     houses: [
-      { id: 'k1', magic: true, at: [-10, -22], ry: 0, layout: 'k1', look: { w: 11, d: 9, floors: 2, wall: '#f4f1ea', roof: '#6a2a2a', style: 'gable' } },
+      { id: 'k1', magic: 'window', at: [-10, -22], ry: 0, layout: 'k1', look: { w: 11, d: 9, floors: 2, wall: '#f4f1ea', roof: '#6a2a2a', style: 'gable' } },
       { id: 'k2', at: [65, 122], ry: Math.PI, layout: 'k2', look: { w: 12, d: 9, floors: 2, wall: '#e2b8b0', roof: '#3a4a5a', style: 'hip' } },
-      { id: 'k3', magic: true, at: [150, -72], ry: Math.PI, layout: 'k3', look: { w: 12, d: 10, floors: 2, wall: '#a8bcd0', roof: '#5a3a2a', style: 'gable' } },
+      { id: 'k3', magic: 'deer', at: [150, -72], ry: Math.PI, layout: 'k3', look: { w: 12, d: 10, floors: 2, wall: '#a8bcd0', roof: '#5a3a2a', style: 'gable' } },
       { id: 'k4', at: [-80, -24], ry: 0, layout: 'k4', look: { w: 13, d: 10, floors: 2, wall: '#e8d8b8', roof: '#2a4a3a', style: 'steep' } },
       { id: 'k5', at: [120, 22], ry: Math.PI, layout: 'k5', look: { w: 14, d: 10, floors: 2, wall: '#c8d8b0', roof: '#4a4a3a', style: 'gable' } },
     ],

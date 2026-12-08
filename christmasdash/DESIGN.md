@@ -272,6 +272,27 @@ motion should be a bit smoother."
   in front and lower for these houses so the roof and the door both show.
   `keyOut()` is the reverse after the house: the door flashes, the comet flies
   up to the sleigh and Santa pops out of it in his seat, waving.
+- **Three ways in (Jacob, later: "maybe a window, maybe a door, maybe
+  reindeer magic").** Each chimney-less delivery house names its way in
+  `js/towns.js` (`magic: 'door' | 'window' | 'deer'`; c2 and m5 door, m2 and
+  k1 window, c4, m4 and k3 reindeer magic), read by `wayIn(h)`; `WAY_FADE`
+  picks the fade (gold `magic`, silver-blue `moon`, green `aurora`).
+  - Window (`windowIn()`/`windowOut()`): a cloud of sparkles gathers under
+    his boots and floats him, swaying like a snowflake, down to the upstairs
+    front window (`h.win` from `buildHouse()`), which glows and takes him in.
+    Inside, `FURN.windowNook()`: a wide window, a deep sill holding the
+    candles and snow globe (`mantel`), a cushioned window seat holding the
+    carrots (`hearth`); he grows on the sill and hops down (`spots.sill`),
+    and leaves by hopping back up and twinkling away (`leaveByWindow()`).
+  - Reindeer magic (`deerIn()`/`deerOut()`): the team glows green (`dglow`
+    sprites), tosses their heads faster, and streams of sparkles arc from
+    them to Santa (`deerStream()`), whirl round him (`whirl()`) and lift
+    him; he twinkles down to a star that drops through the roof. Inside,
+    `FURN.parlorPiano()`: an upright piano with candles on top (`mantel`), a
+    bench, a round table with the carrots (`hearth`), and a picture of the
+    team flying past the moon; he's set down in a green and gold whirl and
+    leaves the same way, rising and spinning (`leaveByDeer()`). (There was
+    already an unused `FURN.piano`, so the new one has its own name.)
 - **Down a chimney (flight.js).** `chimneyIn()`: the hop, then a twinkle and a
   nod ("laying his finger aside of his nose"), then a spin down the chimney in
   a swirl of gold sparkles with a flash at the hole.

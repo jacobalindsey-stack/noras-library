@@ -128,6 +128,7 @@ export function buildHouse(g, glowG, darkG, pool, p) {
   const world = (lx, ly, lz) => { const [wx, wz] = localToWorld(x, z, ry, lx, lz); return new THREE.Vector3(wx, y + ly, wz); };
   return {
     ridge: y + ridge, eave: y + H, chimney: world(cx, ch + 0.3, cz), chimLocal: [cx, cz], center: new THREE.Vector3(x, y, z), noChimney: !!p.noChimney,
+    win: world(-w / 2 + (Math.floor(cols / 2) + 0.5) * (w / cols), ((p.floors || 1) - 1) * fh + 1.6, d / 2 + 0.12),
     door: world(p.doorX || 0, 1.0, d / 2 + 0.16), doorOut: world(p.doorX || 0, 0, d / 2 + 1.4), eaveFront: world(p.doorX || 0, H + 0.2, d / 2 + 0.3),
     roofTop: world(cx < 0 ? w * 0.18 : -w * 0.18, ridge, 0), front: world(0, 0, d / 2 + 4),
     box: aabb(x, z, ry, w + 0.8, d + 0.8, y - 1, y + ridge + 0.4), chimBox: aabb(...localToWorld(x, z, ry, cx, cz), ry, 1.2, 1.2, y, y + ch + 0.5),
