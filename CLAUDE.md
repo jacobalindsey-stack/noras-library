@@ -148,15 +148,17 @@ The full steps are in README.md under "Adding a game". In short:
 2. Add an entry to `games.js` with these fields:
    - `key`, `title`, `kind`, `platforms`;
    - `shelf` (a key from `NORA_SHELVES`) and `made` (`'YYYY-MM-DD'`);
-   - `blurb` and `howto`;
+   - `blurb`: one short line, about 15 words at most (the preview card's only
+     text since Dec 10 2026: Jacob wanted no wall of text, so there is no
+     `howto` or `note` any more);
    - two `shots`;
    - `href`;
    - `ground` and `foil`, two colors from the game's own art;
    - a 64×64 line-drawn `emblem`.
 3. Optional flags:
    - `beta: true` adds a "Beta" chip;
-   - `comingSoon: true` with a `note` (and no href or shots) puts it on New
-     Arrivals as "On order";
+   - `comingSoon: true` (and no href or shots) puts it on New Arrivals as
+     "On order";
    - `players: '2 players · online'` (any short line) adds a green
      multiplayer chip under the card's platforms and in the preview.
    There is no New flag any more: the three newest games by `made` get the

@@ -636,24 +636,17 @@
   .pv-info h2 { margin: 0; font-weight: 400; font-size: clamp(28px, 3vw, 38px); line-height: 1.05; padding-right: 36px; }
   .pv-info .kind { margin-top: 0; }
   .pv-info .platforms { justify-content: flex-start; margin-top: 2px; }
+  /* the game's one line: a tagline under a fine rule, nothing more */
   .pv-blurb {
     margin: 6px 0 0;
-    font-family: "Jost", system-ui, sans-serif;
-    font-weight: 400;
-    font-size: 16px;
-    line-height: 1.6;
+    padding-top: 14px;
+    border-top: 1px solid var(--paper-rule);
+    font-style: italic;
+    font-size: clamp(19px, 1.7vw, 22px);
+    line-height: 1.35;
     color: #4a3324;
   }
-  .pv-howto {
-    margin: 2px 0 0;
-    padding-top: 12px;
-    border-top: 1px solid var(--paper-rule);
-    font-family: "Jost", system-ui, sans-serif;
-    font-size: 14px;
-    line-height: 1.55;
-    color: #654a36;
-  }
-  .pv-howto b { display: block; margin-bottom: 2px; font-weight: 500; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink-soft); }
+  .pv-blurb:empty { display: none; }
   .pv-actions { margin-top: auto; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
   .pv-open, .pv-close {
     display: inline-flex;
@@ -749,8 +742,7 @@
     }
     .pv-top { padding-right: 0; }
     .pv-info h2 { font-size: 28px; padding-right: 0; }
-    .pv-blurb { margin-top: 2px; font-size: 15px; line-height: 1.5; }
-    .pv-howto { font-size: 13px; padding-top: 10px; }
+    .pv-blurb { margin-top: 4px; padding-top: 12px; font-size: 19px; }
     .pv-actions {
       position: sticky;
       bottom: 0;
@@ -776,6 +768,21 @@
   @media (max-width: 760px) and (max-height: 700px) {
     .pv-thumbs { display: none; }
     .pv-shot { max-height: 26vh; max-height: 26dvh; }
+  }
+
+  /* phones held sideways (wide but short): the side-by-side card, tightened so it
+     fits the screen with the buttons showing, no scrolling */
+  @media (min-width: 761px) and (max-height: 560px) {
+    .pv-media { padding: 12px; }
+    .pv-thumbs { display: none; }
+    .pv-info { padding: 14px 18px 14px; gap: 6px; }
+    .pv-top { padding-right: 36px; gap: 6px 8px; }
+    .pv-x { top: 8px; right: 8px; }
+    .pv-info h2 { font-size: 24px; padding-right: 0; }
+    .pv-blurb { margin-top: 2px; padding-top: 8px; font-size: 16px; }
+    .pv-actions { padding-top: 8px; flex-wrap: nowrap; }
+    .pv-open, .pv-close { min-height: 42px; padding: 0 16px; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
+    .pv-close { flex: none; }
   }
 
   @media (prefers-reduced-motion: reduce) { .cameo { transition: none; } .pv { animation: none; } }
@@ -861,8 +868,6 @@
       <div class="kind" id="pv-kind"></div>
       <div class="platforms" id="pv-plat"></div>
       <p class="pv-blurb" id="pv-blurb"></p>
-      <p class="pv-howto" id="pv-howto-row"><b id="pv-howto-label">How to play</b><span id="pv-howto"></span></p>
-      <p class="pv-howto" id="pv-note-row" hidden><b>From the workshop</b><span id="pv-note"></span></p>
       <div class="pv-actions">
         <span class="pv-soon" id="pv-soon" hidden>On order</span>
         <a class="pv-open" id="pv-open" target="_blank" rel="noopener">Open the game
@@ -1012,15 +1017,7 @@
       $('pv-shelf').textContent = shelfName(g);
       $('pv-title').textContent = g.title;
       $('pv-kind').textContent = g.kind;
-      $('pv-blurb').textContent = g.blurb || '';
-      var line = g.howto || g.note || '';
-      $('pv-howto-label').textContent = g.howto ? 'How to play' : 'From the workshop';
-      $('pv-howto').textContent = line;
-      $('pv-howto-row').hidden = !line;
-      // a released game with a workshop note shows the note as well
-      var extra = g.howto && g.note ? g.note : '';
-      $('pv-note').textContent = extra;
-      $('pv-note-row').hidden = !extra;
+      $('pv-blurb').textContent = g.blurb || '';   // one short line, and that's all the text
       var flags = $('pv-flags');
       flags.textContent = '';
       if (isNew(g)) flags.appendChild(newBadge());

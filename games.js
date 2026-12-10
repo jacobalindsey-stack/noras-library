@@ -17,8 +17,9 @@
            month is known); shown as a library date stamp, and the newest
            three are the New Arrivals
    platforms  where it plays well, best first: 'PC', 'iPad', 'iPhone'
-   blurb   two or three sentences for the preview, in the game's own voice
-   howto   one line on controls
+   blurb   ONE short line for the preview (about 15 words at most), in the
+           game's own voice: the hook, not the rules. The preview shows only
+           this, so keep it short; the game teaches its own controls.
    shots   preview images in previews/: gameplay first, then the title screen
    href    where the game lives (a file like "game.html" or a folder "game/")
    ground  the cameo's background color (from the game's own art)
@@ -28,13 +29,11 @@
    players optional short line for multiplayer, e.g. '2 players · online';
            shown as a small green chip on the card and in the preview
    beta    true adds a small "Beta" chip after the kind
-   note    optional extra line in the preview, shown as "From the workshop"
 
-   A game that isn't out yet: add  comingSoon: true , leave out href and
-   shots, and give it a  note  (shown as "From the workshop") instead of
-   howto. It goes at the front of New Arrivals marked "On order", and its
-   preview has no Open button. When it's ready, remove comingSoon and add
-   the rest.
+   A game that isn't out yet: add  comingSoon: true  and leave out href and
+   shots. It goes at the front of New Arrivals marked "On order", and its
+   preview shows its emblem and blurb with no Open button. When it's ready,
+   remove comingSoon and add the rest.
    ===================================================================== */
 
 /* The shelves, top to bottom, after New Arrivals. A game whose shelf isn't
@@ -54,8 +53,7 @@ window.NORA_GAMES = [
     shelf: 'adventures',
     made: '2026-09-30',
     platforms: ['PC', 'iPad'],
-    blurb: "Juniper, a witch who can only cast Spark, is summoned to Blackthorn Manor with one instruction: bring the cat. Inside, every clock has read 11:59 for thirty years.",
-    howto: "Arrow keys to move, J to cast, K to act, L to dash, I for the cat. A gamepad or the on-screen buttons work too.",
+    blurb: "Juniper can cast only one spell, and every clock in the manor stopped at 11:59.",
     shots: ['previews/blackthorn-play.jpg', 'previews/blackthorn-title.jpg'],
     href: 'blackthorn.html',
     ground: '#1c1222',
@@ -70,9 +68,7 @@ window.NORA_GAMES = [
     made: '2026-10-22',
     beta: true,
     platforms: ['PC', 'iPad', 'iPhone'],
-    blurb: "The party's over and every ghost has crossed the Lantern Road, except Wick, the smallest ghost in the house, who slept through it. He has until sunrise to climb the manor and catch up.",
-    howto: "WASD to move, Space to jump (hold to float), E to plop, F to fade, Shift to duck, arrows or the mouse to look, H for a hint. A gamepad or the on-screen buttons work too.",
-    note: "Wick comes straight from one of Nora's own drawings: a bedsheet ghost with pink cheeks, glowing in a window.",
+    blurb: "Wick, the littlest ghost, slept through the party. Climb the manor before sunrise.",
     shots: ['previews/blackthorn2-play.jpg', 'previews/blackthorn2-title.jpg'],
     href: 'blackthorn2.html',
     ground: '#1d2340',
@@ -86,8 +82,7 @@ window.NORA_GAMES = [
     shelf: 'cozy',
     made: '2026-10-17',
     platforms: ['PC', 'iPad', 'iPhone'],
-    blurb: "Bake living cat-pastries, serve a town of cats, and journey toward the legendary Cinnamon Roll Cat.",
-    howto: "Click or tap. On a phone, turn it sideways. Your bakery saves automatically.",
+    blurb: "Bake living cat-pastries for a whole town of cats.",
     shots: ['previews/catbakery-play.jpg', 'previews/catbakery-title.jpg'],
     href: 'catbakery/',
     ground: '#2d1a35',
@@ -101,8 +96,7 @@ window.NORA_GAMES = [
     shelf: 'adventures',
     made: '2026-10-17',
     platforms: ['PC', 'iPad', 'iPhone'],
-    blurb: "Alys wakes in Glass Camineet, a city of mirror-stone under one moon and its impossible reflection, remembering nothing but the word home.",
-    howto: "Arrow keys to move, Z to confirm, X to go back. On a touch screen, tap where you want to walk and tap what you want to use; a pad and buttons appear too.",
+    blurb: "Alys wakes in a city of mirror-stone, remembering only the word home.",
     shots: ['previews/algol-play.jpg', 'previews/algol-title.jpg'],
     href: 'algol.html',
     ground: '#0b0640',
@@ -116,8 +110,7 @@ window.NORA_GAMES = [
     shelf: 'adventures',
     made: '2026-10-17',
     platforms: ['PC', 'iPad', 'iPhone'],
-    blurb: "At midnight in Split’s ancient palace, Mira Novak follows her Nona’s old book and the city’s cats in search of thirteen hidden sphinx fragments.",
-    howto: "Arrow keys or WASD to walk, Space to look and talk, J for Mira’s sketchbook. Tap and drag on a touch screen.",
+    blurb: "Follow the cats of Split’s old palace to thirteen hidden sphinx fragments.",
     shots: ['previews/adriatica-play.jpg', 'previews/adriatica-title.jpg'],
     href: 'adriatica/',
     ground: '#0f263b',
@@ -131,8 +124,7 @@ window.NORA_GAMES = [
     shelf: 'adventures',
     made: '2026-10-17',
     platforms: ['iPad', 'PC'],
-    blurb: "Floating off the Croatian coast, Mira hears one enormous held note rising from under the sea, and follows four voices from island to island.",
-    howto: "Click or tap: pick a verb, then something in the painting. Best on an iPad held sideways.",
+    blurb: "A giant note is rising from under the sea. Sail from island to island to find it.",
     shots: ['previews/adriatica2-play.jpg', 'previews/adriatica2-title.jpg'],
     href: 'adriatica2/',
     ground: '#1f4a55',
@@ -146,8 +138,7 @@ window.NORA_GAMES = [
     shelf: 'adventures',
     made: '2026-10-17',
     platforms: ['PC', 'iPad', 'iPhone'],
-    blurb: "Caravans are vanishing on the road to Halois. Lead yours and its bonded Beasts across six wildlands before the Hollowing dims the Lore.",
-    howto: "Click or tap to choose. Three difficulties: Apprentice, Keeper and Grand Keeper.",
+    blurb: "Lead your caravan and its Beasts across six wildlands to Halois.",
     shots: ['previews/apprenticeship-play.jpg', 'previews/apprenticeship-title.jpg'],
     href: 'apprenticeship/',
     ground: '#1a1915',
@@ -161,8 +152,7 @@ window.NORA_GAMES = [
     shelf: 'action',
     made: '2026-10-18',
     platforms: ['iPhone', 'iPad', 'PC'],
-    blurb: "Slice flying pumpkins, candy apples and eyeballs as the night darkens from harvest moon to total eclipse. Just never cut a cursed skull.",
-    howto: "Swipe, or drag with the mouse, through the treats. Treat mode has no skulls; Max only gets faster.",
+    blurb: "Slice the flying pumpkins. Never cut a skull.",
     shots: ['previews/pumpkinslash-play.jpg', 'previews/pumpkinslash-title.jpg'],
     href: 'pumpkinslash.html',
     ground: '#120a24',
@@ -176,8 +166,7 @@ window.NORA_GAMES = [
     shelf: 'action',
     made: '2026-11-02',
     platforms: ['iPad', 'PC', 'iPhone'],
-    blurb: "Ballet at four, groceries in the back, and two drawbridges between you and Ashley Hall. Race a navy blue Volvo across Charleston before the bell, the tide, or the Commodore.",
-    howto: "Arrow keys or WASD to drive, Space for a sweet tea boost, H to honk. On a touch screen, point the stick where you want to go.",
+    blurb: "Race the family Volvo across Charleston and make it to ballet by four.",
     shots: ['previews/holycity-play.jpg', 'previews/holycity-title.jpg'],
     href: 'holycity.html',
     ground: '#1f2f5a',
@@ -192,9 +181,7 @@ window.NORA_GAMES = [
     made: '2026-11-18',
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
-    blurb: "Seventeen bunny cousins share one burrow in the forest, and every morning somebody wakes up wanting something. Haul a grill to the creek, round up the whole family, race the sundown, cruise Peachtree for ice, shop in Paris, make peace with the bobcat. Get a cousin what he wants and he earns his name. Every day ends with a cookout.",
-    howto: "In the burrow, tap a cousin with a bubble to hear what he wants, then GO. You get three suns a day; each run spends one. The mailbox sends cousins on errands (they come back with whatever they think you asked for), the Escalade opens the map and the shops, and the grill ends the day. In a run: arrow keys or WASD and Space, or on an iPad a thumb on the left and the JUMP button (the EASY switch lets you just hold where you want to go). On an iPhone, turn it sideways.",
-    note: "Sega-style covers of the Georgia Buns album. The original six days are in the scrapbook on the burrow wall, golden carrots and stickers and all.",
+    blurb: "Seventeen bunny cousins, one burrow, and a cookout every night.",
     shots: ['previews/georgiabuns-play.jpg', 'previews/georgiabuns-title.jpg'],
     href: 'georgiabuns.html',
     ground: '#2a2058',
@@ -209,9 +196,7 @@ window.NORA_GAMES = [
     made: '2026-11-24',
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
-    blurb: "A little house on Nine Lives Lane, right across from the Cat Bakery. Feed them, play with them, brush them and love them, because a bored cat will push your water glass off the table and a cat with itchy claws will find the sofa.",
-    howto: "Tap a cat to pet, play, brush, treat or trim claws. Tap the bowls, the litter box and any mess to look after the house. Swipe or use the arrows to change rooms, and tap a cat with a yellow ! to stop mischief. Saves automatically.",
-    note: "The cats are little felted models and every wall, rug and cushion is painted fresh each time the game loads. Through the living room window you can see the Cat Bakery across the lane.",
+    blurb: "Feed, pet and play with your cats before they knock something off the table.",
     shots: ['previews/lifewithcats-play.jpg', 'previews/lifewithcats-title.jpg'],
     href: 'lifewithcats/',
     ground: '#3b2f2a',
@@ -226,9 +211,7 @@ window.NORA_GAMES = [
     made: '2026-11-22',
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '2-4 players · online',
-    blurb: "Six gummy bears and one grudge, fought across a whole house at one inch tall: under the couch, the movie theater floor, the windowsill, the birthday cake, inside the fridge and up top, where Gummoth rules the candy jar. It's brutal. Nobody gets hurt. The loser gets inflated, frozen into babies, rolled up, wrapped, stickered or sat on, and is completely fine. Fight the computer or a friend, or throw a party: up to four bears on the floor at once, last bear standing wins. Play together on one iPad, or with up to three friends on their own iPads anywhere.",
-    howto: "Stick or arrow keys to move, then PUNCH, KICK, ★ for a special and BLOCK; RUSH when the rainbow bar fills, and ↓ + ★ at the end to NUB 'EM. For a party, pick VERSUS, then PARTY: two players share the iPad, players 3 and 4 use game controllers, and the computer fills any empty spots. To play friends far away, everyone presses ONLINE: one makes a room and reads out its four letters, the others type them in, and the room maker presses START.",
-    note: "Nora's idea: \u201cMortal Kombat, but gummy bears.\u201d Every bear is moulded from soft see-through jelly each time the game loads.",
+    blurb: "Gummy bears fight all over the house. Nobody gets hurt.",
     shots: ['previews/nubbins-play.jpg', 'previews/nubbins-title.jpg'],
     href: 'nubbins/',
     ground: '#1a0820',
@@ -243,9 +226,7 @@ window.NORA_GAMES = [
     made: '2026-11-27',
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '2-8 teams · phones are buzzers',
-    blurb: "Lights up, buzzers live! The iPad becomes the game show and every team's phone becomes one giant glossy buzzer. Slap first, flood the stage with your color, and pick your answer before the clock runs out.",
-    howto: "On the iPad, press Host the show. Each team scans the code (or types the four letters) on a phone and picks a name, a color and a buzzer sound. The host's voice reads each question while the buzzers stay locked. When your phone lights up, slap it: the fastest team picks A, B, C or D on its phone. Wrong? That answer is crossed out and the other teams can slap to steal it. No phones handy? Add teams on the iPad, slap their podiums and tap the answer on the board. Every screen and phone has an EN | HR switch for English or Croatian, so the big screen can be in English while a TV in Croatia and the phones there show Croatian. Family far away? On their TV or iPad, tap Watch on another screen and type the letters: they see the whole show live and buzz on their own phones.",
-    note: "Ten buzzer sounds, from a cowbell to a duck. Every answer comes with a fun fact, and every fifth question pays double. Twelve topics, every question in English and Croatian.",
+    blurb: "A trivia game show where every team’s phone is a buzzer.",
     shots: ['previews/slaphappy-play.jpg', 'previews/slaphappy-title.jpg'],
     href: 'slaphappy/',
     ground: '#0e3640',
@@ -260,9 +241,7 @@ window.NORA_GAMES = [
     made: '2026-11-27',
     platforms: ['iPhone', 'iPad', 'PC'],
     players: '2-16 players · online',
-    blurb: "Hold the phone on your forehead while everyone else acts out the word on the screen. Nod down when you guess it, tip up to pass, and beat the clock. Eight decks, from Animals and Jobs to Fantasy & Fairy Tales, gold cards worth double, streaks, and a scorecard for every game.",
-    howto: "Press Play, type everyone's names and pick how long each turn lasts. On your turn, pick a deck and put the phone on your forehead: the countdown starts by itself. Nod down for Got it, tip up to Pass. On an iPad or computer, someone else holds it and taps Got it or Pass. Family far away? Press Play online: one person makes a room, the others type its four letters, and whoever's guessing tilts their own phone while everyone else sees the word on theirs.",
-    note: "Every card is something a 10-year-old can act out: no grown-up trivia, no famous people.",
+    blurb: "Phone on your forehead. Everyone else acts it out.",
     shots: ['previews/charades-play.jpg', 'previews/charades-title.jpg'],
     href: 'charades/',
     ground: '#2b1a6e',
@@ -278,9 +257,7 @@ window.NORA_GAMES = [
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '1-4 players · online',
-    blurb: "It's Christmas Eve, a storm has scattered Santa's reindeer and the Christmas Star has gone dark. Fly the sleigh over snowy towns by night, slip down chimneys without waking anyone, find the lost reindeer and light the Star by morning. Or tap QUICK DASH for three minutes of presents down chimneys, race Mrs. Claus, the Yule Goat and Grandfather Frost, wrap toys in the workshop, and keep an eye on the rooftops: somebody shaggy is watching.",
-    howto: "Put a thumb down anywhere on the sky (or hold the mouse) and slide it to steer; BOOST, ROLL and SLOW are on the buttons, DROP tosses a present, and EASY lets the sleigh fly itself. Fly through the gold ring over a house to land. Inside, it's the same thumb stick: slide a little to tiptoe, all the way to run, or tap something to go and use it. Play together: take turns on one iPad, or make a room online and read out its code. Works with a game controller too.",
-    note: "From Nora's notebook: deliver the presents without waking anyone, traps set by the kids, and elves you earn with milk and cookies. Her own elf, Elfy, turns up when you least expect him.",
+    blurb: "Fly Santa’s sleigh, sneak down chimneys and light the Christmas Star by morning.",
     shots: ['previews/christmasdash-play.jpg', 'previews/christmasdash-title.jpg'],
     href: 'christmasdash/',
     ground: '#141a4a',

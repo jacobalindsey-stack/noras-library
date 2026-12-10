@@ -83,6 +83,15 @@ they came over from Claude Design) and Pumpkin Slash (Oct 18, the day it was
 attached) are when they joined the library; their real birthdays may be
 earlier.
 
+**Dec 10 2026 (later): a much simpler preview card.** Jacob asked to lose the
+wall of text. Each game's preview now has one short italic line (the game's
+hook, about 15 words at most) where the long description, the "How to play"
+paragraph and the "From the workshop" note used to be; `howto` and `note` are
+gone from `games.js` (the old wording is in the git history). On a phone held
+sideways the card is tightened to fit the screen with both buttons showing
+(it used to scroll and hide Close). Checked at iPhone upright and sideways,
+iPad both ways and desktop; no console errors.
+
 ## Adding a game
 
 1. Put the game in the site. Single-file games go in the root (`mygame.html`).
@@ -98,25 +107,27 @@ earlier.
    - `emblem`: a small line drawing inside a 64x64 box, drawn in
      `currentColor`. Copy an existing one to start from.
    - `platforms`: where it plays well, best first (`'PC'`, `'iPad'`, `'iPhone'`)
-   - `blurb` and `howto`: the preview's description and its one-line controls
+   - `blurb`: ONE short line for the preview (about 15 words at most), the
+     game's hook in its own voice. It's the only text the preview shows, so
+     no rules or controls: the game teaches those itself.
    - `shots`: two screenshots in `previews/`, gameplay first, then the title
      screen (JPEG, about 1000 px wide)
 3. Save and push. The game appears on its shelf and, being newest, on New
    Arrivals with the New tag.
 
-A game that isn't out yet gets `comingSoon: true` (no `href` or `shots`) and a
-`note` instead of `howto`: it goes at the front of New Arrivals with an "On
-order" tag, and its preview has no Open button. When it ships, remove
-`comingSoon` and add `href`, `howto` and `shots`.
+A game that isn't out yet gets `comingSoon: true` (no `href` or `shots`): it
+goes at the front of New Arrivals with an "On order" tag, and its preview shows
+its emblem and blurb with no Open button. When it ships, remove `comingSoon`
+and add `href` and `shots`.
 
 `beta: true` adds a small "Beta" chip after the kind. Take it off when it no
 longer applies. A game you can play with friends can say so with `players` (a
 short line such as `'2 players · online'`), shown as a small green chip with a
 two-person icon on the card and in its preview.
 
-Clicking a game opens its preview (screenshots, description, how to play, the
-shelf it's on, the date it was made) with **Open the game** and **Close**;
-ctrl/cmd-click still opens the game directly.
+Clicking a game opens its preview (screenshots, the shelf it's on, its chips
+and date stamp, title, kind, devices and its one-line blurb) with **Open the
+game** and **Close**; ctrl/cmd-click still opens the game directly.
 
 ## Cloudflare
 
