@@ -43,10 +43,43 @@ nothing here depends on it any more.
 
 ## The front page
 
-`index.html` is the playbill: a velvet curtain, then one numbered act per game,
-each with a cameo emblem in the game's own colors. Every game opens in a new tab.
-The acts are built from `games.js`; `index.html` itself never needs editing to
+`index.html` is the reading room: a great barrel-vaulted library hall at night
+(after Bates Hall in the Boston Public Library: coffered vault with gilt
+rosettes, arched windows full of stars, oak bookcases, rows of green reading
+lamps, a moonlit window at the far end under a carved FREE TO ALL), with a few
+books floating overhead and motes of gold drifting up through the lamplight.
+Below it, one arched oak case holds the shelves. Every game opens in a new tab.
+
+- **New Arrivals** is always the top shelf: the three newest games by their
+  `made` date, newest first, each with the sparkly gold "New" tag. Nothing to
+  switch on or off: add a newer game and the oldest of the three goes back to
+  its own shelf only.
+- Then one shelf per kind of game, in the order of `NORA_SHELVES` in
+  `games.js` (Adventures, Action, Cozy games, Play together). Within a shelf
+  the games keep their `games.js` order, so sequels follow their originals.
+  Rows are evened out (six games on a shelf that fits five go 3 + 3).
+- Each card has the game's cameo, title, kind, devices, an optional green
+  players chip, and a violet library date stamp with the day the game was
+  made.
+- The hall is `art/reading-room.svg`, drawn by `tools/reading-room.py`
+  (one-point perspective worked out in feet; run it from the repo root after
+  changing it). The title is placed over the room's y 128 on a 1440 x 560
+  picture pinned to the bottom of the header; if the picture's size changes,
+  change the numbers in the `.hall` and `.marquee` rules too.
+
+The shelves are built from `games.js`; `index.html` itself never needs editing to
 add a game.
+
+**Dec 10 2026:** the front page became the reading room (it was a theatre
+playbill with a velvet curtain and numbered acts). New Arrivals, shelves by
+genre and date stamps added; the New tag is now automatic (three newest). On
+iPhone, the multiplayer chips used to stretch cards so their text ran into the
+next card; chips now wrap inside their card, and the New tag sits on top of
+the cameo instead of hanging off its side. The dates for Cat Bakery, Mirror of
+Algol, Adriatica, Adriatica II and The Long Apprenticeship (Oct 17, the day
+they came over from Claude Design) and Pumpkin Slash (Oct 18, the day it was
+attached) are when they joined the library; their real birthdays may be
+earlier.
 
 ## Adding a game
 
@@ -54,6 +87,10 @@ add a game.
    Folder builds get their own folder with `index.html` inside (`mygame/`).
 2. Open `games.js`, copy one entry, and change it:
    - `title`, `kind` (the kind of game, e.g. "Cozy bakery sim"), `href`
+   - `shelf`: which shelf it goes on (`adventures`, `action`, `cozy`,
+     `together`, or a new one added to `NORA_SHELVES`)
+   - `made`: the day it was made, `'YYYY-MM-DD'`. The newest three are the
+     New Arrivals.
    - `ground` and `foil`: two colors taken from the game's own art, a dark
      background and a gold-ish highlight
    - `emblem`: a small line drawing inside a 64x64 box, drawn in
@@ -62,38 +99,22 @@ add a game.
    - `blurb` and `howto`: the preview's description and its one-line controls
    - `shots`: two screenshots in `previews/`, gameplay first, then the title
      screen (JPEG, about 1000 px wide)
-3. Save and push. The game appears as the next act with the next numeral.
+3. Save and push. The game appears on its shelf and, being newest, on New
+   Arrivals with the New tag.
 
 A game that isn't out yet gets `comingSoon: true` (no `href` or `shots`) and a
-`note` instead of `howto`: it shows a "Coming soon" tag, its preview has no
-Open button, and it takes the place of the empty next-act slot. When it ships,
-remove `comingSoon` and add `href`, `howto` and `shots`.
+`note` instead of `howto`: it goes at the front of New Arrivals with an "On
+order" tag, and its preview has no Open button. When it ships, remove
+`comingSoon` and add `href`, `howto` and `shots`.
 
-A brand-new game can carry `isNew: true` (a sparkly gold "New" badge on its
-cameo) and `beta: true` (a small "Beta" chip after its kind). Take them off
-when they no longer apply. A game you can play with a friend can say so with
-`players` (a short line such as `'2 players · online'`), shown as a small ruby
-chip with a two-person icon under the card's platforms and in its preview.
+`beta: true` adds a small "Beta" chip after the kind. Take it off when it no
+longer applies. A game you can play with friends can say so with `players` (a
+short line such as `'2 players · online'`), shown as a small green chip with a
+two-person icon on the card and in its preview.
 
-Clicking a game opens its preview (screenshots, description, how to play)
-with **Open the game** and **Close**; ctrl/cmd-click still opens the game
-directly.
-
-## Steady sound on iPhone and iPad
-
-`shared/steady-sound.js` is loaded first by every game that makes its own
-sound with Web Audio (`<script src="/shared/steady-sound.js"></script>` right
-after `<meta charset>`), except Christmas Dash, Charades and Slap Happy, which
-have their own, and Pumpkin Slash, which stays as it is. Blackthorn Manor I and
-II are built as one file each, so they carry a copy of it
-(`src/00_steady_sound.js` and `blackthorn2/src/00_steady_sound.js` in
-reimagined-chainsaw): when `shared/steady-sound.js` changes, copy it there too
-and sync both games in. It changes nothing
-about how a game sounds: it lets sound play with the iPhone's silent switch on,
-wakes the sound on every tap, picks it up again after iOS pauses it (a call,
-Siri, an alarm, the screen locking), nudges sound that came back from a sleep
-silent, and gives phones and tablets a roomier sound buffer. A game that pauses
-its own sound stays paused until it resumes it. New games should load it too.
+Clicking a game opens its preview (screenshots, description, how to play, the
+shelf it's on, the date it was made) with **Open the game** and **Close**;
+ctrl/cmd-click still opens the game directly.
 
 ## Cloudflare
 

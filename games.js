@@ -1,12 +1,21 @@
 /* =====================================================================
    Nora's Library — the list of games on the front page.
 
-   To add a game: copy one entry, change it, save. It appears as the
-   next act on the playbill, with the next Roman numeral.
+   The front page is a reading room with shelves. Each game sits on the
+   shelf named by its  shelf  key (the shelves are listed just below), in the
+   order it appears in this file. The three newest games (by  made ) also
+   go on the New Arrivals shelf at the top and get the sparkly "New" badge
+   by themselves: there is no flag to add or take off.
+
+   To add a game: copy one entry, change it, save.
 
    key     short id, letters only
-   title   shown on the playbill
+   title   shown on the shelf
    kind    the kind of game, shown under the title
+   shelf   which shelf it sits on: a key from NORA_SHELVES below
+   made    the day the game was made, 'YYYY-MM-DD' ('YYYY-MM' if only the
+           month is known); shown as a library date stamp, and the newest
+           three are the New Arrivals
    platforms  where it plays well, best first: 'PC', 'iPad', 'iPhone'
    blurb   two or three sentences for the preview, in the game's own voice
    howto   one line on controls
@@ -16,23 +25,34 @@
    foil    the emblem's gold color (from the game's own art)
    emblem  the inside of a 64x64 SVG drawn in currentColor
 
-   isNew   true shows a sparkly gold "New" badge on the cameo (remove it
-           once the game has been out a while)
    players optional short line for multiplayer, e.g. '2 players · online';
-           shown as a small chip on the card and in the preview
+           shown as a small green chip on the card and in the preview
    beta    true adds a small "Beta" chip after the kind
    note    optional extra line in the preview, shown as "From the workshop"
 
    A game that isn't out yet: add  comingSoon: true , leave out href and
    shots, and give it a  note  (shown as "From the workshop") instead of
-   howto. It takes the next numeral with a "Coming soon" tag, and its preview
-   has no Open button. When it's ready, remove comingSoon and add the rest.
+   howto. It goes at the front of New Arrivals marked "On order", and its
+   preview has no Open button. When it's ready, remove comingSoon and add
+   the rest.
    ===================================================================== */
+
+/* The shelves, top to bottom, after New Arrivals. A game whose shelf isn't
+   listed here goes on a "More games" shelf at the bottom. */
+window.NORA_SHELVES = [
+  { key: 'adventures', name: 'Adventures',   note: 'Haunted manors, mirror cities and long roads' },
+  { key: 'action',     name: 'Action',       note: 'Slice, race and fly' },
+  { key: 'cozy',       name: 'Cozy games',   note: 'Cats, buns and a bakery' },
+  { key: 'together',   name: 'Play together', note: 'Party games for the whole family' }
+];
+
 window.NORA_GAMES = [
   {
     key: 'blackthorn',
     title: 'Blackthorn Manor',
     kind: 'Spellcasting action adventure',
+    shelf: 'adventures',
+    made: '2026-09-30',
     platforms: ['PC', 'iPad'],
     blurb: "Juniper, a witch who can only cast Spark, is summoned to Blackthorn Manor with one instruction: bring the cat. Inside, every clock has read 11:59 for thirty years.",
     howto: "Arrow keys to move, J to cast, K to act, L to dash, I for the cat. A gamepad or the on-screen buttons work too.",
@@ -46,7 +66,8 @@ window.NORA_GAMES = [
     key: 'blackthorn2',
     title: 'Blackthorn Manor II',
     kind: '3D platformer',
-    isNew: true,
+    shelf: 'adventures',
+    made: '2026-10-22',
     beta: true,
     platforms: ['PC', 'iPad', 'iPhone'],
     blurb: "The party's over and every ghost has crossed the Lantern Road, except Wick, the smallest ghost in the house, who slept through it. He has until sunrise to climb the manor and catch up.",
@@ -62,6 +83,8 @@ window.NORA_GAMES = [
     key: 'catbakery',
     title: 'The Cat Bakery',
     kind: 'Cozy bakery sim',
+    shelf: 'cozy',
+    made: '2026-10-17',
     platforms: ['PC', 'iPad', 'iPhone'],
     blurb: "Bake living cat-pastries, serve a town of cats, and journey toward the legendary Cinnamon Roll Cat.",
     howto: "Click or tap. On a phone, turn it sideways. Your bakery saves automatically.",
@@ -75,6 +98,8 @@ window.NORA_GAMES = [
     key: 'algol',
     title: 'Mirror of Algol',
     kind: 'Retro turn-based RPG',
+    shelf: 'adventures',
+    made: '2026-10-17',
     platforms: ['PC', 'iPad', 'iPhone'],
     blurb: "Alys wakes in Glass Camineet, a city of mirror-stone under one moon and its impossible reflection, remembering nothing but the word home.",
     howto: "Arrow keys to move, Z to confirm, X to go back. On a touch screen, tap where you want to walk and tap what you want to use; a pad and buttons appear too.",
@@ -88,6 +113,8 @@ window.NORA_GAMES = [
     key: 'adriatica',
     title: 'Adriatica',
     kind: 'Top-down puzzle adventure',
+    shelf: 'adventures',
+    made: '2026-10-17',
     platforms: ['PC', 'iPad', 'iPhone'],
     blurb: "At midnight in Split’s ancient palace, Mira Novak follows her Nona’s old book and the city’s cats in search of thirteen hidden sphinx fragments.",
     howto: "Arrow keys or WASD to walk, Space to look and talk, J for Mira’s sketchbook. Tap and drag on a touch screen.",
@@ -101,6 +128,8 @@ window.NORA_GAMES = [
     key: 'adriatica2',
     title: 'Adriatica II',
     kind: 'Point-and-click adventure',
+    shelf: 'adventures',
+    made: '2026-10-17',
     platforms: ['iPad', 'PC'],
     blurb: "Floating off the Croatian coast, Mira hears one enormous held note rising from under the sea, and follows four voices from island to island.",
     howto: "Click or tap: pick a verb, then something in the painting. Best on an iPad held sideways.",
@@ -114,6 +143,8 @@ window.NORA_GAMES = [
     key: 'apprenticeship',
     title: 'The Long Apprenticeship',
     kind: 'Caravan survival strategy',
+    shelf: 'adventures',
+    made: '2026-10-17',
     platforms: ['PC', 'iPad', 'iPhone'],
     blurb: "Caravans are vanishing on the road to Halois. Lead yours and its bonded Beasts across six wildlands before the Hollowing dims the Lore.",
     howto: "Click or tap to choose. Three difficulties: Apprentice, Keeper and Grand Keeper.",
@@ -127,6 +158,8 @@ window.NORA_GAMES = [
     key: 'pumpkinslash',
     title: 'Pumpkin Slash',
     kind: 'Swipe-to-slice arcade',
+    shelf: 'action',
+    made: '2026-10-18',
     platforms: ['iPhone', 'iPad', 'PC'],
     blurb: "Slice flying pumpkins, candy apples and eyeballs as the night darkens from harvest moon to total eclipse. Just never cut a cursed skull.",
     howto: "Swipe, or drag with the mouse, through the treats. Treat mode has no skulls; Max only gets faster.",
@@ -140,7 +173,8 @@ window.NORA_GAMES = [
     key: 'holycity',
     title: 'Holy City Hustle',
     kind: 'RC-style errand racer',
-    isNew: true,
+    shelf: 'action',
+    made: '2026-11-02',
     platforms: ['iPad', 'PC', 'iPhone'],
     blurb: "Ballet at four, groceries in the back, and two drawbridges between you and Ashley Hall. Race a navy blue Volvo across Charleston before the bell, the tide, or the Commodore.",
     howto: "Arrow keys or WASD to drive, Space for a sweet tea boost, H to honk. On a touch screen, point the stick where you want to go.",
@@ -154,7 +188,8 @@ window.NORA_GAMES = [
     key: 'georgiabuns',
     title: 'Georgia Buns',
     kind: 'Family saga with side-scrolling runs',
-    isNew: true,
+    shelf: 'cozy',
+    made: '2026-11-18',
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
     blurb: "Seventeen bunny cousins share one burrow in the forest, and every morning somebody wakes up wanting something. Haul a grill to the creek, round up the whole family, race the sundown, cruise Peachtree for ice, shop in Paris, make peace with the bobcat. Get a cousin what he wants and he earns his name. Every day ends with a cookout.",
@@ -170,7 +205,8 @@ window.NORA_GAMES = [
     key: 'lifewithcats',
     title: 'Life with Cats',
     kind: 'Cosy cat-care life sim',
-    isNew: true,
+    shelf: 'cozy',
+    made: '2026-11-24',
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
     blurb: "A little house on Nine Lives Lane, right across from the Cat Bakery. Feed them, play with them, brush them and love them, because a bored cat will push your water glass off the table and a cat with itchy claws will find the sofa.",
@@ -186,7 +222,8 @@ window.NORA_GAMES = [
     key: 'nubbins',
     title: 'NUBBINS',
     kind: 'Gummy bear fighting game',
-    isNew: true,
+    shelf: 'together',
+    made: '2026-11-22',
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '2-4 players · online',
     blurb: "Six gummy bears and one grudge, fought across a whole house at one inch tall: under the couch, the movie theater floor, the windowsill, the birthday cake, inside the fridge and up top, where Gummoth rules the candy jar. It's brutal. Nobody gets hurt. The loser gets inflated, frozen into babies, rolled up, wrapped, stickered or sat on, and is completely fine. Fight the computer or a friend, or throw a party: up to four bears on the floor at once, last bear standing wins. Play together on one iPad, or with up to three friends on their own iPads anywhere.",
@@ -202,7 +239,8 @@ window.NORA_GAMES = [
     key: 'slaphappy',
     title: 'Slap Happy',
     kind: 'Family trivia game show',
-    isNew: true,
+    shelf: 'together',
+    made: '2026-11-27',
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '2-8 teams · phones are buzzers',
     blurb: "Lights up, buzzers live! The iPad becomes the game show and every team's phone becomes one giant glossy buzzer. Slap first, flood the stage with your color, and pick your answer before the clock runs out.",
@@ -218,7 +256,8 @@ window.NORA_GAMES = [
     key: 'charades',
     title: 'Charades',
     kind: 'Forehead charades party game',
-    isNew: true,
+    shelf: 'together',
+    made: '2026-11-27',
     platforms: ['iPhone', 'iPad', 'PC'],
     players: '2-16 players · online',
     blurb: "Hold the phone on your forehead while everyone else acts out the word on the screen. Nod down when you guess it, tip up to pass, and beat the clock. Eight decks, from Animals and Jobs to Fantasy & Fairy Tales, gold cards worth double, streaks, and a scorecard for every game.",
@@ -229,12 +268,13 @@ window.NORA_GAMES = [
     ground: '#2b1a6e',
     foil: '#ffc83d',
     emblem: '<rect x="12" y="20" width="40" height="25" rx="5"/><rect x="18" y="26" width="28" height="13" rx="2"/><path d="M24 32.5h16"/><path d="M57 34c4 4 4 10 0 14"/><path d="M52.5 45.5l4.5 3 3-4.5"/><path d="M7 30c-4-4-4-10 0-14"/><path d="M11.5 18.5L7 15.5l-3 4.5"/>'
-    },
+  },
   {
     key: 'christmasdash',
     title: 'Christmas Dash',
     kind: '3D sleigh flight and sneaking adventure',
-    isNew: true,
+    shelf: 'action',
+    made: '2026-12-05',
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '1-4 players · online',

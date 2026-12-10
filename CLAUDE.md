@@ -9,8 +9,9 @@ done.
 - **Nora** is Jacob's daughter. She dreams up the games, and some of the art
   comes from her own drawings (Wick in Blackthorn Manor II is one of them).
   Jacob (jacob.a.lindsey@gmail.com) runs the site and talks to Claude.
-- **noralindsey.com** is a playbill-style front page that links to every game.
-  Each game opens in a new tab.
+- **noralindsey.com** is a reading-room front page (a Bates Hall-style library
+  hall at night, then shelves of games) that links to every game. Each game
+  opens in a new tab.
 - **Who plays it:** the games are played mostly on an **iPad**, and also on
   iPhone and PC. Every change gets checked on iPad landscape/portrait,
   phone and desktop.
@@ -70,8 +71,10 @@ done.
 ## Layout of the site repo
 
 ```
-index.html        the playbill front page (never needs editing to add a game)
-games.js          the list of games: the front page builds itself from this
+index.html        the reading-room front page (never needs editing to add a game)
+games.js          the list of games and shelves: the front page builds itself from this
+art/              reading-room.svg, the front page's hall (drawn by tools/reading-room.py)
+tools/            reading-room.py (kept off the site by .assetsignore)
 previews/         two JPEG screenshots per game, ~1000 px wide (play, title)
 README.md         the shelf table and how to add a game
 CLAUDE.md         this file
@@ -94,7 +97,8 @@ adriatica2/       Adriatica II            (folder build, ~19 MB; React + three.j
 
 ## The games
 
-The front page lists the games in this order (games.js order):
+The front page puts each game on its `shelf` in games.js order (below), after a
+New Arrivals shelf of the three newest by `made`:
 
 | Game | Where | Save key | Notes |
 |---|---|---|---|
@@ -143,17 +147,20 @@ The full steps are in README.md under "Adding a game". In short:
    own `index.html`.
 2. Add an entry to `games.js` with these fields:
    - `key`, `title`, `kind`, `platforms`;
+   - `shelf` (a key from `NORA_SHELVES`) and `made` (`'YYYY-MM-DD'`);
    - `blurb` and `howto`;
    - two `shots`;
    - `href`;
    - `ground` and `foil`, two colors from the game's own art;
    - a 64×64 line-drawn `emblem`.
 3. Optional flags:
-   - `isNew: true` adds the gold "New" badge;
    - `beta: true` adds a "Beta" chip;
-   - `comingSoon: true` with a `note` (and no href or shots) adds a teaser;
-   - `players: '2 players · online'` (any short line) adds a ruby
+   - `comingSoon: true` with a `note` (and no href or shots) puts it on New
+     Arrivals as "On order";
+   - `players: '2 players · online'` (any short line) adds a green
      multiplayer chip under the card's platforms and in the preview.
+   There is no New flag any more: the three newest games by `made` get the
+   gold "New" tag and the New Arrivals shelf by themselves (Dec 10 2026).
 4. Take the two screenshots (gameplay, then the title screen) and save them
    as JPEGs in `previews/`.
 5. Playtest the game (see below). Update the README shelf table, then commit

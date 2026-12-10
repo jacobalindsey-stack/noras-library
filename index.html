@@ -5,111 +5,271 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nora's Library</title>
 <meta name="description" content="Games made by Nora: witches, cats, moonlit cities, sea voyages and a bakery at dusk.">
-<meta name="theme-color" content="#2a0712">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%235a1229'/%3E%3Cpath d='M16 5l2.6 8.4L27 16l-8.4 2.6L16 27l-2.6-8.4L5 16l8.4-2.6z' fill='%23e0b86a'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#120d0f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231f4a33'/%3E%3Cpath d='M16 5l2.6 8.4L27 16l-8.4 2.6L16 27l-2.6-8.4L5 16l8.4-2.6z' fill='%23e0b86a'/%3E%3C/svg%3E">
+<link rel="preload" href="art/reading-room.svg" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=DM+Serif+Display:ital@0;1&family=Jost:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --velvet-deep: #2a0712;
-    --velvet: #6e1730;
+    --night: #120d0f;      /* the reading room after dark */
+    --oak: #3d2616;
+    --oak-hi: #7a5230;
+    --oak-deep: #1d120b;
     --gold: #e0b86a;
-    --gold-deep: #b9852f;
-    --paper: #fffaf3;
-    --paper-rule: #ecdcbf;
-    --ink: #3b0f1f;
-    --kind: #8e4a5a;
-    --cream: #f6e2cf;
+    --gold-deep: #a8742a;
+    --lamp: #1f6a45;       /* the green glass of a reading lamp */
+    --lamp-hi: #2c8a5c;
+    --paper: #fbf5e8;
+    --paper-rule: #e8d7b5;
+    --ink: #2c1d12;
+    --ink-soft: #6b4e33;
+    --stamp: #574893;      /* library date-stamp violet */
+    --cream: #f3e6cc;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body {
-    background: var(--velvet-deep);
+    background: var(--night);
     color: var(--ink);
     font-family: "DM Serif Display", Georgia, serif;
     overflow-x: hidden;
   }
 
-  /* ---------- the curtain ---------- */
-  header {
+  /* ---------- the reading room ----------
+     art/reading-room.svg is drawn by tools/reading-room.py on a 1440 x 560 box and
+     pinned to the bottom of the header. --s is the size it is drawn at, so the title
+     can sit over the same spot in the room on every screen (the room's y 128). */
+  .hall {
+    --hh: clamp(min(400px, 64vh), 38.9vw, 640px);
+    --s: max(100vw / 1440, var(--hh) / 560);
     position: relative;
-    padding: 0 16px clamp(76px, 9vh, 124px);
-    background:
-      radial-gradient(ellipse 60% 70% at 50% 42%, rgba(255,206,140,.30), rgba(255,206,140,0) 70%),
-      repeating-linear-gradient(90deg, #4a0c20 0px, #6e1730 26px, #8a2240 34px, #6e1730 44px, #4a0c20 72px);
+    height: var(--hh);
+    overflow: hidden;
+    background: var(--night);
+    isolation: isolate;
   }
-  .valance, .sparkles, .fringe { position: absolute; left: 0; pointer-events: none; }
-  .valance { top: 0; width: 100%; height: 96px; }
-  .sparkles { inset: 0; width: 100%; height: 100%; }
-  .fringe { bottom: 0; width: 100%; height: 34px; }
-  .marquee { position: relative; max-width: 1000px; margin: 0 auto; padding-top: clamp(64px, 9vh, 130px); text-align: center; }
+  .hall-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 100%;
+    z-index: -2;
+  }
+  /* the lamps come up as the page opens */
+  .hall::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--night);
+    opacity: 0;
+    animation: lampsUp 1.8s ease-out both;
+    pointer-events: none;
+  }
+  @keyframes lampsUp { from { opacity: .92; } }
+
+  .marquee {
+    position: absolute;
+    left: 50%;
+    bottom: calc(432 * var(--s));
+    transform: translate(-50%, 50%);
+    width: min(1000px, 94vw);
+    text-align: center;
+  }
+  /* a pool of darkness behind the title so it reads over the coffered vault */
+  .marquee::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 120%;
+    height: 210%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, rgba(14,8,8,.72), rgba(14,8,8,.4) 55%, rgba(14,8,8,0));
+    z-index: -1;
+  }
   h1 {
     margin: 0;
     font-weight: 400;
     font-style: italic;
-    font-size: clamp(38px, min(8.5vw, 11vh), 120px);
-    line-height: .95;
+    font-size: clamp(44px, min(8.2vw, 12vh), 116px);
+    line-height: .98;
     background: linear-gradient(180deg, #fff6df 0%, #f2d08a 48%, #c48a35 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 0 28px rgba(255,200,120,.35)) drop-shadow(0 3px 0 rgba(58,8,24,.6));
+    filter: drop-shadow(0 0 26px rgba(255,200,120,.4)) drop-shadow(0 3px 0 rgba(20,10,6,.8));
   }
-  .flourish { display: block; margin: 12px auto 0; width: 280px; max-width: 70%; height: auto; }
+  .flourish { display: block; margin: 6px auto 0; width: 280px; max-width: 64%; height: auto; }
 
-  /* ---------- the programme card ---------- */
-  main { position: relative; margin-top: -72px; padding: 0 12px 72px; }
-  .card {
+  /* ---------- a little magic: motes rising in the lamplight, books that float ---------- */
+  .magic { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
+  .mote {
+    position: absolute;
+    bottom: 22%;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #ffe7a8;
+    box-shadow: 0 0 6px 2px rgba(255,214,120,.55);
+    opacity: 0;
+    animation: rise var(--t, 12s) linear var(--d, 0s) infinite;
+  }
+  @keyframes rise {
+    0% { opacity: 0; transform: translate(0, 0); }
+    12% { opacity: .9; }
+    55% { transform: translate(var(--x, 10px), -32vh); }
+    85% { opacity: .55; }
+    100% { opacity: 0; transform: translate(calc(var(--x, 10px) * -.4), -52vh); }
+  }
+  .flying-book {
+    position: absolute;
+    width: calc(64 * var(--s));
+    min-width: 30px;
+    animation: bob 7s ease-in-out infinite;
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)) drop-shadow(0 0 14px rgba(255,214,140,.35));
+  }
+  .flying-book svg { display: block; width: 100%; height: auto; }
+  .flying-book .page-l, .flying-book .page-r { transform-box: fill-box; animation: flutter 3.2s ease-in-out infinite; }
+  .flying-book .page-l { transform-origin: 100% 100%; }
+  .flying-book .page-r { transform-origin: 0 100%; animation-delay: -1.6s; }
+  .fb1 { left: 15%; top: 30%; transform: rotate(-12deg); }
+  .fb2 { right: 13%; top: 46%; width: calc(48 * var(--s)); animation-duration: 8.5s; animation-delay: -3s; }
+  .fb3 { left: 21%; top: 7%; width: calc(30 * var(--s)); animation-duration: 9.5s; animation-delay: -5s; opacity: .8; }
+  @keyframes bob {
+    0%, 100% { translate: 0 0; rotate: -3deg; }
+    50% { translate: 0 -12px; rotate: 3deg; }
+  }
+  @keyframes flutter { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.82); } }
+  @media (max-width: 760px) { .fb3 { display: none; } .fb1 { left: 3%; top: 46%; } .fb2 { right: 3%; top: 40%; } }
+  @media (prefers-reduced-motion: reduce) {
+    .hall::after { animation: none; }
+    .mote { display: none; }
+    .flying-book, .flying-book .page-l, .flying-book .page-r { animation: none; }
+  }
+
+  /* ---------- the stacks: one arched case of shelves ---------- */
+  main { position: relative; margin-top: clamp(-64px, -5vw, -36px); padding: 0 12px clamp(56px, 8vh, 90px); }
+  .stacks {
+    --arch: clamp(54px, 9vw, 130px);
+    --pad: clamp(14px, 3vw, 44px);
     position: relative;
     max-width: 1180px;
     margin: 0 auto;
     background: var(--paper);
-    border-radius: 4px;
-    box-shadow: 0 40px 90px rgba(10,0,4,.6), 0 0 0 1px #e6cfae;
-    padding: clamp(22px, 3.2vh, 44px) clamp(12px, 3vw, 44px);
+    border-radius: 50% 50% 6px 6px / var(--arch) var(--arch) 6px 6px;
+    box-shadow:
+      0 0 0 clamp(5px, .8vw, 10px) var(--oak),
+      0 0 0 calc(clamp(5px, .8vw, 10px) + 1.5px) var(--gold-deep),
+      0 40px 90px rgba(5,2,0,.65);
+    padding: calc(var(--arch) * .55 + 10px) var(--pad) clamp(26px, 4vh, 44px);
   }
-  .card::before {
+  .stacks::before {
     content: "";
     position: absolute;
-    inset: 14px;
+    inset: 12px;
     border: 1px solid #d9b877;
-    outline: 1px solid var(--paper-rule);
-    outline-offset: -6px;
-    border-radius: 2px;
+    border-radius: 50% 50% 3px 3px / calc(var(--arch) - 10px) calc(var(--arch) - 10px) 3px 3px;
     pointer-events: none;
   }
-  /* the acts: a wrapping grid of tiles, every row centred.
-     ~4 across on a wide desktop, 3 on a laptop, 2 on a phone. */
-  .programme {
-    position: relative;
-    list-style: none;
+  .shelf { position: relative; margin-bottom: clamp(30px, 4.5vh, 46px); }
+  .shelf:last-child { margin-bottom: 0; }
+
+  /* the brass plate on each shelf */
+  .shelf h2 {
     margin: 0;
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 2vw, 22px);
+    font-weight: 400;
+  }
+  .shelf h2::before, .shelf h2::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #d9b877 30%, #d9b877);
+  }
+  .shelf h2::after { background: linear-gradient(270deg, transparent, #d9b877 30%, #d9b877); }
+  .plate {
+    position: relative;
+    padding: 8px 26px 7px;
+    border-radius: 3px;
+    font-family: "Cinzel", "DM Serif Display", Georgia, serif;
+    font-weight: 600;
+    font-size: clamp(13px, 1.25vw, 16px);
+    letter-spacing: .14em;
+    line-height: 1.2;
+    color: #3a2410;
+    white-space: nowrap;
+    background: linear-gradient(180deg, #f6dc9c 0%, #d7a650 52%, #b88536 100%);
+    box-shadow: inset 0 1px 0 rgba(255,250,225,.75), inset 0 -1px 0 rgba(90,50,10,.35), 0 2px 5px rgba(70,40,10,.3);
+    text-shadow: 0 1px 0 rgba(255,240,200,.55);
+  }
+  .plate::before, .plate::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin-top: -2.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff1c4, #8a5a1e 70%);
+  }
+  .plate::before { left: 9px; }
+  .plate::after { right: 9px; }
+  .shelf-note {
+    margin: 8px 0 clamp(12px, 2vh, 20px);
+    text-align: center;
+    font-style: italic;
+    font-size: clamp(15px, 1.4vw, 18px);
+    color: var(--ink-soft);
+  }
+
+  /* the games on a shelf: a wrapping row, every row centred.
+     ~5 across on a wide desktop, 3-4 on an iPad, 2 on a phone. */
+  .row {
+    list-style: none;
+    margin: 0 auto;
     padding: 0;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: clamp(8px, 1.6vh, 22px) clamp(8px, 1.6vw, 22px);
-    --tile: clamp(124px, 18vw, 230px);
+    gap: clamp(6px, 1.4vh, 18px) clamp(6px, 1.4vw, 18px);
+    --tile: clamp(140px, 17vw, 210px);
   }
-  .programme li { width: var(--tile); }
+  .row li { width: var(--tile); min-width: 0; }
+  .shelf.arrivals .row { --tile: clamp(140px, 20vw, 240px); }
+
+  /* the oak shelf board under each shelf's games */
+  .plank {
+    height: 13px;
+    margin: clamp(8px, 1.4vh, 14px) calc(14px - var(--pad)) 0;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #a77a48 0, #7a5230 2px, #5a3a20 45%, #3a2412 100%);
+    box-shadow: 0 10px 12px -8px rgba(40,20,5,.55);
+  }
 
   .act {
     height: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: clamp(6px, 1.1vh, 12px);
-    padding: clamp(8px, 1.4vh, 16px) 6px clamp(10px, 1.6vh, 18px);
+    gap: clamp(8px, 1.2vh, 12px);
+    padding: clamp(14px, 1.8vh, 20px) 4px clamp(10px, 1.6vh, 16px);
     text-align: center;
     color: inherit;
     text-decoration: none;
     border-radius: 12px;
     transition: background-color .25s ease;
   }
-  .numeral { font-size: clamp(22px, min(2.2vw, 3.4vh), 30px); line-height: 1; color: var(--gold-deep); }
+  .act > div { max-width: 100%; }
   .cameo {
-    /* sized by screen height as well as width, so two rows fit a laptop screen */
+    position: relative;
+    /* sized by screen height as well as width, so a shelf fits a laptop screen */
     width: clamp(84px, min(9vw, 10.5vh), 120px);
     aspect-ratio: 156 / 200;
     border-radius: 50%;
@@ -122,80 +282,77 @@
       inset 0 0 0 7px color-mix(in srgb, var(--foil) 60%, transparent),
       0 0 0 4px var(--paper),
       0 0 0 5px #d9b877,
-      0 18px 30px -12px rgba(42,7,18,.55),
+      0 18px 30px -12px rgba(42,20,7,.55),
       0 0 44px -6px color-mix(in srgb, var(--foil) 55%, transparent);
     transition: transform .25s ease, box-shadow .25s ease;
   }
+  .arrivals .cameo { width: clamp(92px, min(10.5vw, 12vh), 136px); }
   .cameo svg {
     width: 52%;
     height: auto;
     color: var(--foil);
     filter: drop-shadow(0 0 6px color-mix(in srgb, var(--foil) 40%, transparent));
   }
-  .title { font-size: clamp(17px, 1.9vw, 27px); line-height: 1.1; color: var(--ink); }
+  .title { font-size: clamp(18px, 1.8vw, 25px); line-height: 1.1; color: var(--ink); }
   .kind {
-    margin-top: 6px;
+    margin-top: 5px;
     font-family: "Jost", system-ui, sans-serif;
-    font-weight: 500;
-    font-size: clamp(10px, .85vw, 12px);
-    line-height: 1.4;
-    letter-spacing: 1.8px;
-    text-transform: uppercase;
-    color: var(--kind);
+    font-weight: 400;
+    font-size: clamp(13px, 1vw, 14.5px);
+    line-height: 1.35;
+    color: var(--ink-soft);
   }
   .platforms {
     margin-top: 8px;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 4px 10px;
+    gap: 4px 9px;
     font-family: "Jost", system-ui, sans-serif;
     font-weight: 500;
-    font-size: clamp(11px, .9vw, 12.5px);
+    font-size: clamp(11.5px, .9vw, 12.5px);
     line-height: 1;
-    color: #9a7a46;
+    color: #957446;
   }
-  .platforms span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .platforms span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
   .platforms svg { width: 13px; height: 13px; flex: none; }
-  .platforms .best { color: var(--gold-deep); }
-  a.act:hover, a.act:focus-visible { background-color: rgba(201,150,63,.09); }
-  a.act:hover .cameo, a.act:focus-visible .cameo { transform: translateY(-4px) scale(1.03); }
-  a.act:hover .title { color: #7d1a38; }
-  a.act:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+  .platforms .best { color: #7a5226; }
+  a.act:hover, a.act:focus-visible, button.act:hover, button.act:focus-visible { background-color: rgba(201,150,63,.1); }
+  a.act:hover .cameo, a.act:focus-visible .cameo, button.act:hover .cameo, button.act:focus-visible .cameo { transform: translateY(-4px) scale(1.03); }
+  a.act:hover .title { color: #14502f; }
+  a.act:focus-visible, button.act:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
 
-  /* a game that isn't out yet: same tile, a gold "Coming soon" tag, no link */
+  /* a game that isn't out yet: same tile, an "On order" tag, no link */
   button.act { width: 100%; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-  button.act:hover, button.act:focus-visible { background-color: rgba(201,150,63,.09); }
-  button.act:hover .cameo, button.act:focus-visible .cameo { transform: translateY(-4px) scale(1.03); }
-  button.act:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
   .pv [hidden] { display: none !important; }
   .soon-tag {
     margin-top: 9px;
     display: inline-block;
     padding: 4px 11px 3px;
-    border: 1px solid var(--gold-deep);
+    border: 1px dashed var(--gold-deep);
     border-radius: 999px;
     font-family: "Jost", system-ui, sans-serif;
     font-weight: 500;
-    font-size: clamp(10px, .85vw, 11.5px);
-    letter-spacing: 1.8px;
+    font-size: 11.5px;
+    letter-spacing: 1.4px;
     text-transform: uppercase;
-    color: var(--gold-deep);
+    color: #7a5226;
     background: rgba(201,150,63,.08);
   }
-  /* a game that just arrived: a sparkly gold "New" badge on its cameo */
-  .cameo { position: relative; }
+
+  /* the newest games: a sparkly gold "New" tag pinned to the top of the cameo,
+     always inside the card's own width so it can't touch its neighbour */
   .new-badge {
     position: absolute;
-    top: 2%;
-    right: -32%;
+    top: -13px;
+    left: 50%;
     z-index: 2;
-    transform: rotate(9deg);
+    transform: translateX(-50%) rotate(-5deg);
     padding: 4px 10px 3px;
     border-radius: 999px;
     font-family: "Jost", system-ui, sans-serif;
     font-weight: 500;
-    font-size: clamp(10px, .85vw, 12px);
+    font-size: 11px;
     letter-spacing: 2px;
     text-transform: uppercase;
     color: #3a1408;
@@ -232,58 +389,87 @@
   .beta-chip {
     display: inline-block;
     margin-left: 6px;
-    padding: 1px 6px 0;
+    padding: 1px 5px 0;
     border: 1px solid currentColor;
     border-radius: 4px;
-    font-size: .88em;
-    letter-spacing: 1.6px;
-    color: #7d1a38;
-    vertical-align: 1px;
-  }
-  /* a game you can play with a friend: a small ruby chip (games.js "players") */
-  .players-row { margin-top: 8px; }
-  .players-chip {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 3px 9px 2px;
-    border-radius: 999px;
-    background: #7d1a38;
-    color: #fff3dc;
     font-family: "Jost", system-ui, sans-serif;
     font-weight: 500;
-    font-size: clamp(10px, .85vw, 11.5px);
-    line-height: 1.3;
+    font-size: 10px;
     letter-spacing: 1.4px;
     text-transform: uppercase;
+    color: var(--lamp);
+    vertical-align: 1px;
     white-space: nowrap;
   }
+  /* a game you can play with friends: a small green-lamp chip (games.js "players") */
+  .players-row { margin-top: 8px; }
+  .players-chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    max-width: 100%;
+    padding: 3px 9px 2px;
+    border-radius: 10px;
+    background: var(--lamp);
+    color: #f3fbe9;
+    font-family: "Jost", system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 12px;
+    line-height: 1.3;
+    text-align: center;
+  }
   .players-chip svg { width: 12px; height: 12px; flex: none; }
-  @media (max-width: 480px) { .players-chip { letter-spacing: .7px; padding: 3px 7px 2px; gap: 4px; } }
-  .pv-flags { display: inline-flex; gap: 10px; align-items: center; margin-left: 12px; vertical-align: middle; }
-  .pv-flags .new-badge { position: relative; top: auto; right: auto; transform: rotate(-4deg); font-size: 11px; }
-  .pv-flags .players-chip { font-size: 10.5px; }
-  .pv-flags .beta-chip { margin: 0; font-family: "Jost", system-ui, sans-serif; font-weight: 500; font-size: 10.5px; letter-spacing: 1.8px; text-transform: uppercase; padding: 3px 7px 2px; }
-  .pv-num { display: flex; align-items: center; }
+  /* the day it was made, stamped like a library card */
+  .stamp {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 3px 7px 2px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    font-family: "Jost", system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 10.5px;
+    line-height: 1.2;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--stamp);
+    opacity: .92;
+    transform: rotate(var(--tilt, -3deg));
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='30'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.8 1.8'/%3E%3C/filter%3E%3Crect width='90' height='30' filter='url(%23n)'/%3E%3C/svg%3E");
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='30'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.8 1.8'/%3E%3C/filter%3E%3Crect width='90' height='30' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .pv-flags { display: inline-flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .pv-flags .new-badge { position: relative; top: auto; left: auto; transform: rotate(-4deg); }
+  .pv-flags .players-chip { font-size: 12px; border-radius: 999px; }
+  .pv-flags .beta-chip { margin: 0; font-size: 10.5px; letter-spacing: 1.8px; padding: 3px 7px 2px; }
+  .pv-flags .stamp { margin: 0; }
   @media (prefers-reduced-motion: reduce) {
     .new-badge { animation: none; }
     .new-badge .spark { animation: none; opacity: 1; transform: none; }
   }
-  .act.next .numeral { color: #d8c6a8; }
-  .act.next .cameo { background: none; box-shadow: none; border: 2px dashed #d9c3a0; }
-  .act.next .cameo svg { width: 24%; color: #e2cfaa; filter: none; }
 
-  /* ---------- footlights ---------- */
-  main { padding-bottom: clamp(56px, 8vh, 90px); }
+  /* ---------- the foot of the room: a dentil cornice, then oak ---------- */
   footer {
     position: relative;
-    padding: 46px 16px 40px;
-    background: #1c040c;
+    padding: 50px 16px 40px;
+    background: linear-gradient(180deg, #24160d, var(--oak-deep) 40%);
     text-align: center;
     font-family: "Jost", system-ui, sans-serif;
     font-size: 15px;
     letter-spacing: 1px;
-    color: #b98f86;
+    color: #b8996e;
   }
-  .footlights { position: absolute; left: 0; top: -12px; width: 100%; height: 24px; }
+  footer::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 12px;
+    background:
+      linear-gradient(180deg, #c9963f 0 2px, transparent 2px),
+      repeating-linear-gradient(90deg, #5a3a20 0 12px, #2a190d 12px 18px);
+    box-shadow: 0 3px 0 #1a0f08, 0 4px 0 rgba(201,150,63,.5);
+  }
 
   /* ---------- report a bug: a fold-down note card in the footer ---------- */
   .bug { max-width: 440px; margin: 0 auto 26px; text-align: left; }
@@ -306,7 +492,7 @@
     animation: bugIn .2s ease-out;
   }
   @keyframes bugIn { from { opacity: 0; transform: translateY(-6px); } }
-  .bug label { display: block; margin: 0 0 6px; font-weight: 500; font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--kind); }
+  .bug label { display: block; margin: 0 0 6px; font-weight: 500; font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-soft); }
   .bug select, .bug textarea {
     width: 100%; margin: 0 0 14px; padding: 10px 12px;
     font: 16px "Jost", system-ui, sans-serif; color: var(--ink);
@@ -317,10 +503,10 @@
   .bug .send {
     display: block; width: 100%; padding: 11px 16px; border: 0; border-radius: 4px; cursor: pointer;
     font: 500 15px "Jost", system-ui, sans-serif; letter-spacing: 1.4px; text-transform: uppercase;
-    color: #fff6e6; background: var(--velvet);
+    color: #f3fbe9; background: var(--lamp);
   }
-  .bug .send:hover, .bug .send:focus-visible { background: #85203d; outline: none; }
-  .bug .note { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: var(--kind); text-align: center; }
+  .bug .send:hover, .bug .send:focus-visible { background: var(--lamp-hi); outline: none; }
+  .bug .note { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-soft); text-align: center; }
   .bug .note.err { color: #a8243f; }
 
   /* ---------- the preview: what you're getting into ---------- */
@@ -335,7 +521,7 @@
     overflow: visible;
     color: var(--ink);
   }
-  dialog.preview::backdrop { background: rgba(20,2,8,.74); backdrop-filter: blur(3px); }
+  dialog.preview::backdrop { background: rgba(10,6,4,.76); backdrop-filter: blur(3px); }
   .pv {
     position: relative;
     display: grid;
@@ -344,12 +530,12 @@
     overflow: auto;
     background: var(--paper);
     border-radius: 6px;
-    box-shadow: 0 40px 100px rgba(10,0,4,.7), 0 0 0 1px #d9b877;
+    box-shadow: 0 40px 100px rgba(5,2,0,.7), 0 0 0 1px #d9b877;
     animation: pvIn .22s ease-out;
   }
   @keyframes pvIn { from { opacity: 0; transform: translateY(14px) scale(.985); } }
   .pv-media {
-    background: #160309;
+    background: var(--night);
     padding: 18px;
     display: flex;
     flex-direction: column;
@@ -390,7 +576,7 @@
     font-size: 15px;
     letter-spacing: 1.5px;
     text-transform: uppercase;
-    color: var(--gold-deep);
+    color: #7a5226;
     background: rgba(201,150,63,.08);
   }
   .pv-thumbs { display: flex; gap: 10px; }
@@ -419,14 +605,22 @@
   }
   .pv-info {
     position: relative;
-    padding: 32px 30px 26px;
+    padding: 30px 30px 26px;
     display: flex;
     flex-direction: column;
     gap: 10px;
     text-align: left;
   }
-  .pv-num { font-size: 26px; line-height: 1; color: var(--gold-deep); }
+  .pv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding-right: 40px; }
+  .pv-shelf {
+    font-family: "Cinzel", "DM Serif Display", Georgia, serif;
+    font-weight: 600;
+    font-size: 12.5px;
+    letter-spacing: .14em;
+    color: #8a5f22;
+  }
   .pv-info h2 { margin: 0; font-weight: 400; font-size: clamp(28px, 3vw, 38px); line-height: 1.05; padding-right: 36px; }
+  .pv-info .kind { margin-top: 0; }
   .pv-info .platforms { justify-content: flex-start; margin-top: 2px; }
   .pv-blurb {
     margin: 6px 0 0;
@@ -434,7 +628,7 @@
     font-weight: 400;
     font-size: 16px;
     line-height: 1.6;
-    color: #4a2a33;
+    color: #4a3324;
   }
   .pv-howto {
     margin: 2px 0 0;
@@ -443,9 +637,9 @@
     font-family: "Jost", system-ui, sans-serif;
     font-size: 14px;
     line-height: 1.55;
-    color: #6a4a52;
+    color: #654a36;
   }
-  .pv-howto b { display: block; margin-bottom: 2px; font-weight: 500; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--kind); }
+  .pv-howto b { display: block; margin-bottom: 2px; font-weight: 500; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink-soft); }
   .pv-actions { margin-top: auto; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
   .pv-open, .pv-close {
     display: inline-flex;
@@ -465,12 +659,12 @@
   }
   .pv-open {
     flex: 1 1 auto;
-    color: #fff3ea;
-    background: radial-gradient(circle at 40% 30%, #a8284e, #6e1430);
+    color: #f3fbe9;
+    background: radial-gradient(circle at 40% 30%, #34a06c, #17573a);
     border: 1px solid #d9b877;
-    box-shadow: 0 10px 22px -10px rgba(110,20,48,.8);
+    box-shadow: 0 10px 22px -10px rgba(20,80,50,.8);
   }
-  .pv-open:hover { color: #fff; background: radial-gradient(circle at 40% 30%, #b8325a, #7d1a38); }
+  .pv-open:hover { color: #fff; background: radial-gradient(circle at 40% 30%, #3db47a, #1c6a46); }
   .pv-open svg { width: 16px; height: 16px; }
   .pv-close { color: var(--ink); background: transparent; border: 1px solid #c9ad80; }
   .pv-close:hover { background: rgba(201,150,63,.1); }
@@ -483,7 +677,7 @@
     border-radius: 50%;
     border: 1px solid transparent;
     background: transparent;
-    color: #8a6a72;
+    color: #8a6a52;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -492,10 +686,20 @@
   .pv-x:hover { color: var(--ink); border-color: #e3cfae; }
   .pv-open:focus-visible, .pv-close:focus-visible, .pv-x:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 3px; }
 
-  /* phones: the title sits clear of the valance swags (96px tall) */
+  /* phones */
   @media (max-width: 760px) {
-    .marquee { padding-top: 108px; }
-    header { padding-bottom: 92px; }
+    .shelf h2 { gap: 8px; }
+    .plate { padding: 7px 20px 6px; letter-spacing: .1em; }
+    .plate::before { left: 7px; } .plate::after { right: 7px; }
+    .row { gap: 4px 4px; --tile: calc(50% - 2px); }
+    .shelf.arrivals .row { --tile: calc(50% - 2px); }
+    .title { font-size: 19px; }
+  }
+  /* very narrow phones: the cameo and text step down a little */
+  @media (max-width: 360px) {
+    .platforms { gap: 3px 7px; font-size: 11px; }
+    .players-chip { font-size: 11px; padding: 3px 7px 2px; }
+    .title { font-size: 17px; }
   }
 
   /* phones and narrow windows: the preview slides up from the bottom as one column */
@@ -529,7 +733,7 @@
       padding: 16px 18px 0;
       gap: 8px;
     }
-    .pv-num { font-size: 22px; }
+    .pv-top { padding-right: 0; }
     .pv-info h2 { font-size: 28px; padding-right: 0; }
     .pv-blurb { margin-top: 2px; font-size: 15px; line-height: 1.5; }
     .pv-howto { font-size: 13px; padding-top: 10px; }
@@ -539,7 +743,7 @@
       margin: 4px -18px 0;
       padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
       background: var(--paper);
-      box-shadow: 0 -10px 16px -12px rgba(59,15,31,.35);
+      box-shadow: 0 -10px 16px -12px rgba(44,29,18,.35);
     }
     .pv-actions { flex-wrap: nowrap; }
     .pv-open, .pv-close { min-height: 48px; padding: 0 16px; font-size: 14px; letter-spacing: 1px; white-space: nowrap; }
@@ -549,7 +753,7 @@
       top: 18px;
       right: 18px;
       color: #fff3ea;
-      background: rgba(20,3,9,.62);
+      background: rgba(18,13,15,.62);
       border-color: rgba(217,184,119,.5);
     }
     .pv-x:hover { color: #fff; border-color: var(--gold); }
@@ -565,22 +769,13 @@
 </head>
 <body>
 
-<header>
-  <svg class="valance" viewBox="0 0 1440 96" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-    <path d="M0 0h1440v40c-40 52-140 52-180 0c-40 52-140 52-180 0c-40 52-140 52-180 0c-40 52-140 52-180 0c-40 52-140 52-180 0c-40 52-140 52-180 0c-40 52-140 52-180 0c-40 52-140 52-180 0z" fill="#3a0818"/>
-    <path d="M0 40c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0" fill="none" stroke="#e0b86a" stroke-width="3"/>
-    <path d="M0 46c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0c40 52 140 52 180 0" fill="none" stroke="#e0b86a" stroke-width="1" opacity=".5"/>
-    <g fill="#e0b86a"><circle cx="180" cy="44" r="5"/><circle cx="360" cy="44" r="5"/><circle cx="540" cy="44" r="5"/><circle cx="720" cy="44" r="5"/><circle cx="900" cy="44" r="5"/><circle cx="1080" cy="44" r="5"/><circle cx="1260" cy="44" r="5"/></g>
-  </svg>
-  <svg class="sparkles" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g fill="#ffe2a8">
-      <path d="M420 190l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" opacity=".85"/>
-      <path d="M1030 160l2.4 7 7 2.4-7 2.4-2.4 7-2.4-7-7-2.4 7-2.4z" opacity=".7"/>
-      <path d="M1110 330l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" opacity=".8"/>
-      <path d="M330 380l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" opacity=".6"/>
-      <circle cx="520" cy="130" r="1.6" opacity=".7"/><circle cx="940" cy="120" r="1.4" opacity=".6"/><circle cx="1200" cy="250" r="1.6" opacity=".6"/><circle cx="250" cy="280" r="1.4" opacity=".5"/>
-    </g>
-  </svg>
+<header class="hall">
+  <img class="hall-art" src="art/reading-room.svg" alt="" width="1440" height="560" fetchpriority="high">
+  <div class="magic" aria-hidden="true" id="magic">
+    <span class="flying-book fb1"><svg viewBox="0 0 60 34"><path d="M30 31C22 26 10 26 2 29V7c8-3 20-3 28 2z" fill="#6e1f2a"/><path d="M30 31c8-5 20-5 28-2V7c-8-3-20-3-28 2z" fill="#6e1f2a"/><path class="page-l" d="M30 28C23 24 12 24 5 26V6c7-2 18-2 25 3z" fill="#fbf1dc"/><path class="page-r" d="M30 28c7-4 18-4 25-2V6c-7-2-18-2-25 3z" fill="#f3e4c4"/><path d="M9 11c5-1 11-1 16 1M9 15c5-1 11-1 16 1M9 19c5-1 11-1 16 1M35 12c5-2 11-2 16-1M35 16c5-2 11-2 16-1M35 20c5-2 11-2 16-1" stroke="#b89a6e" stroke-width=".9" fill="none"/></svg></span>
+    <span class="flying-book fb2"><svg viewBox="0 0 60 34"><path d="M30 31C22 26 10 26 2 29V7c8-3 20-3 28 2z" fill="#1f4a6e"/><path d="M30 31c8-5 20-5 28-2V7c-8-3-20-3-28 2z" fill="#1f4a6e"/><path class="page-l" d="M30 28C23 24 12 24 5 26V6c7-2 18-2 25 3z" fill="#fbf1dc"/><path class="page-r" d="M30 28c7-4 18-4 25-2V6c-7-2-18-2-25 3z" fill="#f3e4c4"/><path d="M9 11c5-1 11-1 16 1M9 15c5-1 11-1 16 1M35 12c5-2 11-2 16-1M35 16c5-2 11-2 16-1" stroke="#b89a6e" stroke-width=".9" fill="none"/></svg></span>
+    <span class="flying-book fb3"><svg viewBox="0 0 60 34"><path d="M30 31C22 26 10 26 2 29V7c8-3 20-3 28 2z" fill="#2b5a3a"/><path d="M30 31c8-5 20-5 28-2V7c-8-3-20-3-28 2z" fill="#2b5a3a"/><path class="page-l" d="M30 28C23 24 12 24 5 26V6c7-2 18-2 25 3z" fill="#fbf1dc"/><path class="page-r" d="M30 28c7-4 18-4 25-2V6c-7-2-18-2-25 3z" fill="#f3e4c4"/></svg></span>
+  </div>
 
   <div class="marquee">
     <h1>Nora's Library</h1>
@@ -591,17 +786,12 @@
       <circle cx="10" cy="22" r="3" fill="#e0b86a"/><circle cx="330" cy="22" r="3" fill="#e0b86a"/>
     </svg>
   </div>
-
-  <svg class="fringe" viewBox="0 0 1440 34" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <defs><pattern id="fringe" width="12" height="34" patternUnits="userSpaceOnUse"><rect width="12" height="6" fill="#c9963f"/><path d="M6 6v20" stroke="#e0b86a" stroke-width="2"/><circle cx="6" cy="28" r="3.2" fill="#e0b86a"/></pattern></defs>
-    <rect width="1440" height="34" fill="url(#fringe)"/>
-  </svg>
 </header>
 
 <main>
-  <div class="card">
-    <ol class="programme" id="programme" aria-label="Games">
-      <noscript>
+  <div class="stacks" id="stacks">
+    <noscript>
+      <ul class="row">
         <li><a class="act" href="blackthorn.html">Blackthorn Manor</a></li>
         <li><a class="act" href="blackthorn2.html">Blackthorn Manor II</a></li>
         <li><a class="act" href="catbakery/">The Cat Bakery</a></li>
@@ -610,19 +800,19 @@
         <li><a class="act" href="adriatica2/">Adriatica II</a></li>
         <li><a class="act" href="apprenticeship/">The Long Apprenticeship</a></li>
         <li><a class="act" href="pumpkinslash.html">Pumpkin Slash</a></li>
-      </noscript>
-    </ol>
+        <li><a class="act" href="holycity.html">Holy City Hustle</a></li>
+        <li><a class="act" href="georgiabuns.html">Georgia Buns</a></li>
+        <li><a class="act" href="lifewithcats/">Life with Cats</a></li>
+        <li><a class="act" href="nubbins/">NUBBINS</a></li>
+        <li><a class="act" href="slaphappy/">Slap Happy</a></li>
+        <li><a class="act" href="charades/">Charades</a></li>
+        <li><a class="act" href="christmasdash/">Christmas Dash</a></li>
+      </ul>
+    </noscript>
   </div>
 </main>
 
 <footer>
-  <svg class="footlights" viewBox="0 0 1440 24" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <radialGradient id="footlight"><stop offset="0" stop-color="#fff1c8"/><stop offset=".35" stop-color="#f2c46a"/><stop offset="1" stop-color="#f2c46a" stop-opacity="0"/></radialGradient>
-      <pattern id="lights" width="80" height="24" patternUnits="userSpaceOnUse"><circle cx="40" cy="12" r="12" fill="url(#footlight)"/></pattern>
-    </defs>
-    <rect width="1440" height="24" fill="url(#lights)"/>
-  </svg>
   <details class="bug" id="bug">
     <summary>Report a bug
       <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -652,7 +842,7 @@
       <button type="button" class="pv-x" id="pv-x" aria-label="Close preview">
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
-      <div class="pv-num"><span id="pv-num"></span><span class="pv-flags" id="pv-flags"></span></div>
+      <div class="pv-top"><span class="pv-shelf" id="pv-shelf"></span><span class="pv-flags" id="pv-flags"></span></div>
       <h2 id="pv-title"></h2>
       <div class="kind" id="pv-kind"></div>
       <div class="platforms" id="pv-plat"></div>
@@ -660,7 +850,7 @@
       <p class="pv-howto" id="pv-howto-row"><b id="pv-howto-label">How to play</b><span id="pv-howto"></span></p>
       <p class="pv-howto" id="pv-note-row" hidden><b>From the workshop</b><span id="pv-note"></span></p>
       <div class="pv-actions">
-        <span class="pv-soon" id="pv-soon" hidden>Coming soon</span>
+        <span class="pv-soon" id="pv-soon" hidden>On order</span>
         <a class="pv-open" id="pv-open" target="_blank" rel="noopener">Open the game
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L4 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
@@ -696,24 +886,72 @@
   })();
 </script>
 <script>
-  // Builds the playbill from games.js. Add a game there; nothing here needs to change.
+  // Motes of gold drifting up through the lamplight. Positions are fixed (not random)
+  // so the room looks the same every visit.
+  (function () {
+    var box = document.getElementById('magic');
+    if (!box) return;
+    var spots = [[8, 11, 0], [17, 14, -4], [26, 10, -9], [34, 13, -2], [41, 16, -7], [47, 12, -11], [53, 15, -5],
+                 [59, 11, -1], [65, 14, -8], [72, 12, -3], [79, 16, -10], [87, 13, -6], [93, 11, -12], [38, 18, -13],
+                 [62, 17, -14], [22, 15, -15]];
+    spots.forEach(function (p, i) {
+      var m = document.createElement('span');
+      m.className = 'mote';
+      m.style.left = p[0] + '%';
+      m.style.setProperty('--t', p[1] + 's');
+      m.style.setProperty('--d', p[2] + 's');
+      m.style.setProperty('--x', (i % 2 ? -1 : 1) * (8 + (i * 7) % 22) + 'px');
+      box.appendChild(m);
+    });
+  })();
+</script>
+<script>
+  // Builds the shelves from games.js. Add a game there; nothing here needs to change.
   (function () {
     var games = window.NORA_GAMES || [];
-    var list = document.getElementById('programme');
-    if (!games.length || !list) return;
+    var shelves = window.NORA_SHELVES || [];
+    var stacks = document.getElementById('stacks');
+    if (!games.length || !stacks) return;
+    var NEW_COUNT = 3;   // how many of the newest games count as New Arrivals
 
-    function roman(n) {
-      var map = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
-      var out = '';
-      map.forEach(function (p) { while (n >= p[0]) { out += p[1]; n -= p[0]; } });
-      return out;
-    }
     function el(tag, cls, text) {
       var e = document.createElement(tag);
       if (cls) e.className = cls;
       if (text != null) e.textContent = text;
       return e;
     }
+
+    // ---------- dates: games.js "made" is 'YYYY-MM-DD' or 'YYYY-MM' ----------
+    var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    function parts(g) {
+      var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(g.made || '');
+      return m ? { y: +m[1], m: +m[2] - 1, d: m[3] ? +m[3] : 0 } : null;
+    }
+    function when(g) { var p = parts(g); return p ? Date.UTC(p.y, p.m, p.d || 1) : 0; }
+    function shortDate(g) { var p = parts(g); if (!p) return ''; var mon = MONTHS[p.m].slice(0, 3); return (p.d ? p.d + ' ' : '') + mon + ' ' + p.y; }
+    function longDate(g) { var p = parts(g); if (!p) return ''; return (p.d ? p.d + ' ' : '') + MONTHS[p.m] + ' ' + p.y; }
+    function stamp(g, prefix) {
+      var s = el('span', 'stamp', (prefix || '') + shortDate(g));
+      // each card's stamp sits at its own slight angle, like a hand-stamped card
+      var h = 0;
+      for (var k = 0; k < g.key.length; k++) h = (h * 31 + g.key.charCodeAt(k)) % 997;
+      s.style.setProperty('--tilt', (-5 + (h % 8)) + 'deg');
+      return s;
+    }
+
+    // ---------- the newest games: the New Arrivals ----------
+    var released = games.filter(function (g) { return !g.comingSoon; });
+    var byNewest = released.map(function (g, i) { return { g: g, i: i }; }).sort(function (a, b) {
+      return (when(b.g) - when(a.g)) || (b.i - a.i);   // same day: later in games.js counts as newer
+    }).map(function (x) { return x.g; });
+    var newest = byNewest.slice(0, NEW_COUNT);
+    function isNew(g) { return newest.indexOf(g) >= 0; }
+
+    function shelfName(g) {
+      for (var k = 0; k < shelves.length; k++) if (shelves[k].key === g.shelf) return shelves[k].name;
+      return 'More games';
+    }
+
     var DEVICE_ICONS = {
       PC: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1"/><path d="M5.5 14h5M8 11v3"/></svg>',
       iPad: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="1.5" width="11" height="13" rx="1.6"/><path d="M7.3 12.3h1.4"/></svg>',
@@ -729,7 +967,7 @@
       });
       return b;
     }
-    // a small two-person chip for games you can play with a friend (games.js "players")
+    // a small two-person chip for games you can play with friends (games.js "players")
     var PLAYERS_ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.6" cy="4.8" r="2.6"/><circle cx="11.2" cy="5.4" r="2.2"/><path d="M.8 14.2c0-3.1 2.1-4.9 4.8-4.9s4.8 1.8 4.8 4.9z"/><path d="M11.3 9.6c2.3 0 3.9 1.5 3.9 4.6h-3.6c0-1.9-.1-3.4-.3-4.6z"/></svg>';
     function playersChip(text) {
       var c = el('span', 'players-chip');
@@ -756,8 +994,8 @@
       $('pv-thumbs').lastChild.textContent = k === 0 ? 'In play' : 'Title screen';
     }
 
-    function openPreview(g, i) {
-      $('pv-num').textContent = roman(i + 1);
+    function openPreview(g) {
+      $('pv-shelf').textContent = shelfName(g);
       $('pv-title').textContent = g.title;
       $('pv-kind').textContent = g.kind;
       $('pv-blurb').textContent = g.blurb || '';
@@ -771,9 +1009,14 @@
       $('pv-note-row').hidden = !extra;
       var flags = $('pv-flags');
       flags.textContent = '';
-      if (g.isNew) flags.appendChild(newBadge());
+      if (isNew(g)) flags.appendChild(newBadge());
       if (g.beta) flags.appendChild(el('span', 'beta-chip', 'Beta'));
       if (g.players) flags.appendChild(playersChip(g.players));
+      if (parts(g)) {
+        var st = stamp(g, 'Made ');
+        st.setAttribute('aria-label', 'Made ' + longDate(g));
+        flags.appendChild(st);
+      }
       var soon = !!g.comingSoon;
       $('pv-soon').hidden = !soon;
       $('pv-open').hidden = soon;
@@ -810,7 +1053,7 @@
       thumbs.hidden = shots.length < 2;
       if (shots.length) showShot(g, 0);
 
-      // no screenshots yet (a coming-soon game): show its emblem large instead
+      // no screenshots yet (a game on order): show its emblem large instead
       var poster = $('pv-poster');
       poster.hidden = !!shots.length;
       if (!shots.length) {
@@ -833,27 +1076,28 @@
       $('pv-open').addEventListener('click', function () { setTimeout(closePreview, 0); });
     }
 
-    list.textContent = '';
-    games.forEach(function (g, i) {
+    // ---------- one game on a shelf ----------
+    function tile(g) {
       var li = el('li');
       var soon = !!g.comingSoon;
-      // a coming-soon game is a button that opens its preview (no game to link to yet)
+      // a game on order is a button that opens its preview (no game to link to yet)
       var a = el(soon ? (canPreview ? 'button' : 'div') : 'a', soon ? 'act soon' : 'act');
+      var date = parts(g) ? ', made ' + longDate(g) : '';
       if (soon) {
         if (canPreview) {
           a.type = 'button';
           a.setAttribute('aria-haspopup', 'dialog');
-          a.setAttribute('aria-label', g.title + ', ' + g.kind + ', coming soon, opens a preview');
-          a.addEventListener('click', function () { openPreview(g, i); });
+          a.setAttribute('aria-label', g.title + ', ' + g.kind + ', on order, opens a preview');
+          a.addEventListener('click', function () { openPreview(g); });
         }
       } else {
-      a.href = g.href;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.setAttribute('aria-label', g.title + ', ' + g.kind +
-        (g.platforms && g.platforms.length ? ', best on ' + g.platforms.join(', ') : '') +
-        (g.isNew ? ', new' : '') + (g.beta ? ', beta' : '') + (g.players ? ', ' + g.players : '') +
-        (canPreview ? ', opens a preview' : ' (opens in a new tab)'));
+        a.href = g.href;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.setAttribute('aria-label', g.title + ', ' + g.kind +
+          (g.platforms && g.platforms.length ? ', best on ' + g.platforms.join(', ') : '') +
+          (isNew(g) ? ', new' : '') + (g.beta ? ', beta' : '') + (g.players ? ', ' + g.players : '') + date +
+          (canPreview ? ', opens a preview' : ' (opens in a new tab)'));
       }
       if (canPreview && !soon) {
         a.setAttribute('aria-haspopup', 'dialog');
@@ -861,7 +1105,7 @@
           // ctrl/cmd/shift/middle-click still go straight to the game
           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
-          openPreview(g, i);
+          openPreview(g);
         });
       }
 
@@ -869,7 +1113,7 @@
       cameo.style.setProperty('--ground', g.ground);
       cameo.style.setProperty('--foil', g.foil);
       cameo.innerHTML = emblem(g.emblem);
-      if (g.isNew) cameo.appendChild(newBadge());
+      if (isNew(g)) cameo.appendChild(newBadge());
 
       var text = el('div');
       text.appendChild(el('div', 'title', g.title));
@@ -877,15 +1121,13 @@
       if (g.beta) kind.appendChild(el('span', 'beta-chip', 'Beta'));
       text.appendChild(kind);
       if (soon) {
-        text.appendChild(el('div', 'soon-tag', 'Coming soon'));
+        text.appendChild(el('div', 'soon-tag', 'On order'));
       } else if (g.platforms && g.platforms.length) {
         var plats = el('div', 'platforms');
-        plats.setAttribute('aria-label', 'Plays best on ' + g.platforms[0] +
-          (g.platforms.length > 1 ? '; also ' + g.platforms.slice(1).join(', ') : ''));
+        plats.setAttribute('aria-hidden', 'true');
         g.platforms.forEach(function (name, k) {
           var s = el('span', k === 0 ? 'best' : '');
-          s.setAttribute('aria-hidden', 'true');
-          s.innerHTML = (DEVICE_ICONS[name] || '') ;
+          s.innerHTML = DEVICE_ICONS[name] || '';
           s.appendChild(document.createTextNode(name));
           plats.appendChild(s);
         });
@@ -897,27 +1139,69 @@
         pr.appendChild(playersChip(g.players));
         text.appendChild(pr);
       }
+      if (parts(g) && !soon) {
+        var sr = el('div');
+        sr.setAttribute('aria-hidden', 'true');
+        sr.appendChild(stamp(g));
+        text.appendChild(sr);
+      }
 
-      a.appendChild(el('div', 'numeral', roman(i + 1)));
       a.appendChild(cameo);
       a.appendChild(text);
       li.appendChild(a);
-      list.appendChild(li);
-    });
+      return li;
+    }
 
-    // the empty act at the end: room for the next game. Only when it fills out an
-    // odd count (so it never sits alone on a row of its own) and nothing is coming soon.
-    if (games.length % 2 === 0 || games.some(function (g) { return g.comingSoon; })) return;
-    var next = el('li');
-    var row = el('div', 'act next');
-    row.setAttribute('aria-hidden', 'true');
-    row.appendChild(el('div', 'numeral', roman(games.length + 1)));
-    var empty = el('div', 'cameo');
-    empty.innerHTML = '<svg viewBox="0 0 26 26"><path d="M13 0l3.2 9.8 9.8 3.2-9.8 3.2-3.2 9.8-3.2-9.8-9.8-3.2 9.8-3.2z" fill="currentColor"/></svg>';
-    row.appendChild(empty);
-    row.appendChild(el('div'));
-    next.appendChild(row);
-    list.appendChild(next);
+    // ---------- one shelf: brass plate, a note, its games, an oak board ----------
+    function shelf(key, name, note, list, cls) {
+      if (!list.length) return;
+      var sec = el('section', 'shelf' + (cls ? ' ' + cls : ''));
+      var h = el('h2');
+      h.id = 'shelf-' + key;
+      h.appendChild(el('span', 'plate', name));
+      sec.setAttribute('aria-labelledby', h.id);
+      sec.appendChild(h);
+      if (note) sec.appendChild(el('p', 'shelf-note', note));
+      var ul = el('ul', 'row');
+      list.forEach(function (g) { ul.appendChild(tile(g)); });
+      sec.appendChild(ul);
+      var plank = el('div', 'plank');
+      plank.setAttribute('aria-hidden', 'true');
+      sec.appendChild(plank);
+      stacks.appendChild(sec);
+    }
+
+    stacks.textContent = '';
+    var onOrder = games.filter(function (g) { return g.comingSoon; });
+    shelf('new', 'New Arrivals', 'Just in from Nora’s notebook', onOrder.concat(newest), 'arrivals');
+    var known = {};
+    shelves.forEach(function (s) {
+      known[s.key] = true;
+      shelf(s.key, s.name, s.note, released.filter(function (g) { return g.shelf === s.key; }));
+    });
+    shelf('more', 'More games', '', released.filter(function (g) { return !known[g.shelf]; }));
+
+    // Even out each shelf's rows: six games on a shelf that fits five go 3 + 3, not 5 + 1.
+    function balance() {
+      [].forEach.call(stacks.querySelectorAll('.row'), function (ul) {
+        ul.style.maxWidth = '';
+        var items = ul.children, n = items.length;
+        if (!n) return;
+        var tw = items[0].getBoundingClientRect().width;
+        var gap = parseFloat(getComputedStyle(ul).columnGap) || 0;
+        var room = ul.getBoundingClientRect().width;
+        var fit = Math.max(1, Math.floor((room + gap + 0.5) / (tw + gap)));
+        var cols = Math.ceil(n / Math.ceil(n / fit));
+        if (n > fit && cols < fit) ul.style.maxWidth = Math.ceil(cols * tw + (cols - 1) * gap + 1) + 'px';
+      });
+    }
+    balance();
+    var pending = 0;
+    window.addEventListener('resize', function () {
+      if (pending) return;
+      pending = requestAnimationFrame(function () { pending = 0; balance(); });
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(balance);
   })();
 </script>
 </body>
