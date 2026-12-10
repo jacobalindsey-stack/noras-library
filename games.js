@@ -41,8 +41,8 @@
    listed here goes on a "More games" shelf at the bottom. */
 window.NORA_SHELVES = [
   { key: 'adventures', name: 'Adventures',   note: 'Haunted manors, mirror cities and long roads' },
-  { key: 'action',     name: 'Action',       note: 'Slice, race and fly' },
-  { key: 'cozy',       name: 'Cozy games',   note: 'Cats, buns and a bakery' },
+  { key: 'action',     name: 'Action',       note: 'Slice, race, run and fly' },
+  { key: 'cozy',       name: 'Cozy games',   note: 'Cats and a bakery' },
   { key: 'together',   name: 'Play together', note: 'Party games for the whole family' }
 ];
 
@@ -188,7 +188,7 @@ window.NORA_GAMES = [
     key: 'georgiabuns',
     title: 'Georgia Buns',
     kind: 'Family saga with side-scrolling runs',
-    shelf: 'cozy',
+    shelf: 'action',
     made: '2026-11-18',
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
