@@ -48,6 +48,8 @@ nothing here depends on it any more.
 rosettes, arched windows full of stars, oak bookcases, rows of green reading
 lamps, a moonlit window at the far end under a carved FREE TO ALL), with a few
 books floating overhead and motes of gold drifting up through the lamplight.
+The title is gold-leaf Cinzel Decorative: Roman capitals with a storybook swash
+on the N and the L (on phones, a small NORA'S above a big LIBRARY).
 Below it, one arched oak case holds the shelves. Every game opens in a new tab.
 
 - **New Arrivals** is always the top shelf: the three newest games by their

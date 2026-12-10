@@ -10,7 +10,7 @@
 <link rel="preload" href="art/reading-room.svg" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=DM+Serif+Display:ital@0;1&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Cinzel+Decorative:wght@700&family=DM+Serif+Display:ital@0;1&family=Jost:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --night: #120d0f;      /* the reading room after dark */
@@ -92,17 +92,31 @@
     background: radial-gradient(closest-side, rgba(14,8,8,.72), rgba(14,8,8,.4) 55%, rgba(14,8,8,0));
     z-index: -1;
   }
+  /* the title: Roman capitals like the names carved on a great library, with a
+     storybook swash on the N and the L, in gold leaf */
   h1 {
     margin: 0;
-    font-weight: 400;
-    font-style: italic;
-    font-size: clamp(44px, min(8.2vw, 12vh), 116px);
-    line-height: .98;
-    background: linear-gradient(180deg, #fff6df 0%, #f2d08a 48%, #c48a35 100%);
+    font-family: "Cinzel Decorative", "Cinzel", Georgia, serif;
+    font-weight: 700;
+    font-style: normal;
+    font-size: clamp(36px, min(7vw, 11vh), 100px);
+    line-height: 1.05;
+    letter-spacing: .02em;
+    filter: drop-shadow(0 2px 0 rgba(20,10,6,.85)) drop-shadow(0 0 26px rgba(255,200,120,.45));
+  }
+  h1 span {
+    display: inline-block;
+    background: linear-gradient(180deg, #fff6df 0%, #f6dc9a 38%, #e0b05a 62%, #a8742a 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 0 26px rgba(255,200,120,.4)) drop-shadow(0 3px 0 rgba(20,10,6,.8));
+  }
+  h1 .w1 { margin-right: .12em; }
+  /* phones: NORA'S small and wide above a big LIBRARY */
+  @media (max-width: 760px) {
+    h1 { font-size: clamp(40px, 12.5vw, 66px); }
+    h1 span { display: block; }
+    h1 .w1 { margin: 0 0 .08em; padding-left: .3em; font-size: .5em; letter-spacing: .3em; }
   }
   .flourish { display: block; margin: 6px auto 0; width: 280px; max-width: 64%; height: auto; }
 
@@ -778,7 +792,7 @@
   </div>
 
   <div class="marquee">
-    <h1>Nora's Library</h1>
+    <h1><span class="w1">Nora’s</span> <span class="w2">Library</span></h1>
     <svg class="flourish" width="340" height="44" viewBox="0 0 340 44" aria-hidden="true">
       <path d="M14 22h118M208 22h118" stroke="#e0b86a" stroke-width="1.4"/>
       <path d="M170 6c-16 0-26 16-8 16s8 16 8 16s-10-16 8-16s8-16-8-16z" fill="none" stroke="#e0b86a" stroke-width="1.6"/>
