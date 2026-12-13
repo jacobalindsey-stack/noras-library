@@ -14,7 +14,7 @@ let MISSION = null;
 const HAUL = {
   grill: { name: 'THE GRILL', ic: ['grill', '#2a2430', '#ff6a2a'] }, shingles: { name: 'THE SHINGLES', ic: ['shingles', '#9a4a32'] },
   basket: { name: 'THE CARROT BASKET', ic: ['basket', '#a07448'] }, speaker: { name: 'THE SPEAKER', ic: ['speaker', '#1a1420', '#ff4fa0'] },
-  melon: { name: 'THE WATERMELON', ic: ['wmelon', '#3fb04a'] }, cooler: { name: 'THE COOLER', ic: ['cooler', '#3a7ad8'] },
+  melon: { name: 'THE SWEET POTATOES', ic: ['sack', '#b8946a', '#c8603a'] }, cooler: { name: 'THE COOLER', ic: ['cooler', '#3a7ad8'] },
   cobbler: { name: 'THE COBBLER', ic: ['cobbler', '#d8a050'] }, obox: { name: 'THE ORANGE BOX', ic: ['box', '#ff8a1c', '#5a2a0a'] }
 };
 const HUNT = {

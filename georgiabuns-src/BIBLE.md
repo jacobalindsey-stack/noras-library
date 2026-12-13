@@ -164,7 +164,7 @@ The six days were bones. The game now wraps them in a family saga: the side-scro
 
 Side Wants (no names, but friends for the big cookout): Sunny's birthday (the Roof Bun's; a golden acorn), the Escalade looks delicious (the Nibbin' Bun's; 70 carrots or he nibs the bumper), Seven wants to be looked at (Dexter's call; Miss Elli and Seven come to cookouts). Guests: Dexter, Pontoon, Les Escargots Disco, the bobcat (on the Escalade), Sunny (from her tree), the Boulder bunnies, Miss Elli and Seven.
 
-Small daily Wants fill the list each morning (haul a watermelon, 60 carrots "don't ask what for," find a dropped pebble phone, cruise Peachtree), so there's always something to do after the story.
+Small daily Wants fill the list each morning (haul a sack of sweet potatoes, 60 carrots "don't ask what for," find a dropped pebble phone, cruise Peachtree), so there's always something to do after the story.
 
 **Look** *(game)*. Mania-grade pixel art, now with five lit tones on every bun and Sonic-style 3D states: front, three-quarter and back views for every cousin, a corkscrew flip on springs, a turnaround frame, a ledge wobble, a landing squash, and an idle where he looks at you and taps a foot. What you buy shows up in the burrow.
 

@@ -140,12 +140,11 @@ const FOOD = {
   peach: { name: 'PEACHES', ic: ['peach', '#ffb347'], vibes: 2, price: 10, shop: 'stand' },
   cobbler: { name: 'PEACH COBBLER', ic: ['cobbler', '#d8a050'], vibes: 6, price: 40, shop: 'stand' },
   corn: { name: 'CORNBREAD', ic: ['corn', '#f0c040'], vibes: 2, price: 15, shop: 'stand' },
-  melon: { name: 'WATERMELON', ic: ['melon', '#e03a4a'], vibes: 3, price: 20, shop: 'stand' },
   eggs: { name: 'DEVILED EGGS', ic: ['eggs', '#fff0c0'], vibes: 3, price: 12, shop: 'stand' },
   nuts: { name: 'BOILED PEANUTS', ic: ['nuts', '#c8a070'], vibes: 2, price: 12, shop: 'shack' },
   croiss: { name: 'CROISSANTS', ic: ['croiss', '#e0a050'], vibes: 3, price: 15, shop: 'maison' },
   mix: { name: 'TRAIL MIX', ic: ['mix', '#a07448'], vibes: 1, price: 15, shop: 'gear' },
-  potato: { name: 'SWEET POTATOES', ic: ['potato', '#c8603a'], vibes: 2 },
+  potato: { name: 'SWEET POTATOES', ic: ['potato', '#c8603a'], vibes: 3, price: 15, shop: 'stand' },
   lettuce: { name: 'LETTUCE', ic: ['lettuce', '#7ad050'], vibes: 1 },
   stew: { name: 'CARROT STEW', ic: ['stew', '#ff8a1c'], vibes: 8 },
   ice: { name: 'A BAG OF ICE', ic: ['icebag', '#bfe8ff'], vibes: 1 }
@@ -176,7 +175,7 @@ const ERRANDS = {
   ribs: { name: 'GET RIBS', ask: 'RIBS', place: 'atl', ok: { food: { ribs: 2 }, say: 'TWO RACKS OF RIBS.' }, fancy: { food: { ribs: 3 }, cost: 50, say: 'THE GOOD RIBS. THE GUY KNOWS HIM BY NAME. HE DOESN\'T HAVE A NAME.' }, lit: { carrots: 5, say: 'RIBBONS. A WHOLE SPOOL. "YOU SAID RIBS." NOBODY SAID RIBBONS.' } },
   juice: { name: 'MAKE CARROT JUICE', ask: 'CARROT JUICE', place: 'forest', ok: { food: { juice: 3 }, say: 'THREE JUGS OF CARROT JUICE.' }, fancy: { food: { juice: 4 }, cost: 25, say: 'COLD-PRESSED. HE PRESSED IT WITH A COLD FACE.' }, lit: { food: { juice: 1 }, carrots: 10, say: 'ONE CARROT, AND SEPARATELY, SOME JUICE. "IT\'S CARROT JUICE IF YOU BELIEVE."' } },
   peaches: { name: 'GET PEACHES', ask: 'PEACHES', place: 'farm', ok: { food: { peach: 3 }, say: 'THREE PEACHES FROM THE STAND.' }, fancy: { food: { cobbler: 1 }, cost: 40, say: 'SKIPPED THE PEACHES. WENT STRAIGHT TO MISS ELLI\'S COBBLER.' }, lit: { carrots: 5, say: 'A DRAWING OF A PEACH. HE DID IT HIMSELF. IT\'S NOT BAD.' } },
-  melon: { name: 'GET A WATERMELON', ask: 'A WATERMELON', place: 'farm', ok: { food: { melon: 1 }, say: 'ONE WATERMELON. THE BIGGEST THEY HAD.' }, fancy: { food: { melon: 2 }, cost: 30, say: 'TWO SEEDLESS. "SEEDS ARE FOR PEASANTS."' }, lit: { food: { ice: 1 }, say: 'WATER. AND A MELON. IN SEPARATE BAGS. THE WATER IS ICE NOW.' } },
+  melon: { name: 'GET SWEET POTATOES', ask: 'SWEET POTATOES', place: 'farm', ok: { food: { potato: 2 }, say: 'TWO SACKS OF SWEET POTATOES. DIRT STILL ON THEM.' }, fancy: { food: { potato: 3 }, cost: 30, say: 'THE BIG ONES. HE CALLS THEM YAMS. THEY ARE NOT YAMS.' }, lit: { food: { potato: 1 }, carrots: 5, say: 'SOMETHING SWEET, AND SEPARATELY, A POTATO. HE ATE THE SWEET.' } },
   eggs: { name: 'GET EGGS FROM THE CHICKENS', ask: 'EGGS', place: 'farm', ok: { food: { eggs: 2 }, say: 'DEVILED EGGS. THE CHICKENS WERE COOL ABOUT IT.' }, fancy: { food: { eggs: 3 }, cost: 25, say: 'DEVILED EGGS WITH PAPRIKA IN A LITTLE PATTERN.' }, lit: { carrots: 5, say: 'A CHICKEN. THE CHICKEN IS NOW AT THE COOKOUT. THE CHICKEN SEEMS FINE.' } },
   nuts: { name: 'GET BOILED PEANUTS', ask: 'BOILED PEANUTS', place: 'marsh', ok: { food: { nuts: 2 }, say: 'A SACK OF BOILED PEANUTS FROM A STAND BY THE BRIDGE.' }, fancy: { food: { nuts: 3 }, cost: 25, say: 'CAJUN BOILED. HIS EARS ARE STILL HOT.' }, lit: { food: { greens: 1 }, say: 'PEAS. AND SEPARATELY, NUTS. HE MADE A SALAD OUT OF IT. IT\'S FINE.' } },
   croiss: { name: 'GET CROISSANTS', ask: 'CROISSANTS', place: 'paris', ok: { food: { croiss: 2 }, say: 'A BAG OF CROISSANTS, STILL WARM, SOMEHOW.' }, fancy: { stash: 'beret', cost: 60, say: 'CROISSANTS AND A BERET. HE SAYS THEY COME TOGETHER.' }, lit: { carrots: 10, say: 'A ROCK SHAPED LIKE THE MOON. "CRESCENT." HE IS VERY PROUD.' } },
@@ -189,7 +188,7 @@ const ERRANDS = {
 const SOUVENIRS = [
   ['PARIS', { food: { croiss: 2 } }, 'A BAG OF CROISSANTS'], ['SULLIVAN\'S ISLAND', { food: { nuts: 2 } }, 'BOILED PEANUTS'], ['WASHINGTON, GA', { food: { peach: 2 } }, 'TWO PEACHES'],
   ['BOULDER', { food: { mix: 2 } }, 'TRAIL MIX'], ['THE AIRPORT', { carrots: 25 }, 'TWENTY-FIVE CARROTS FROM UNDER THE SEATS'], ['A DINER IN MACON', { food: { corn: 1 } }, 'SOMETHING HE CALLS CORNBREAD'],
-  ['STONE MOUNTAIN', { carrots: 15 }, 'FIFTEEN CARROTS AND A SUNBURN'], ['A BOAT', { food: { melon: 1 } }, 'A WATERMELON. FROM THE BOAT.']
+  ['STONE MOUNTAIN', { carrots: 15 }, 'FIFTEEN CARROTS AND A SUNBURN'], ['A BOAT', { food: { potato: 2 } }, 'SWEET POTATOES. FROM THE BOAT.']
 ];
 
 /* ---------- the Want List ---------- */
@@ -285,7 +284,7 @@ const STORY_ORDER = ['creek', 'ice', 'grill', 'peach', 'roundup', 'collards', 's
 
 /* ---------- daily wants: small ones, every morning ---------- */
 const DAILY = [
-  { mode: 'haul', obj: 'melon', text: 'HAUL A WATERMELON TO THE COOKOUT.', lv: ['creek', 'farm', 'garden', 'marsh'], food: { melon: 1 } },
+  { mode: 'haul', obj: 'melon', text: 'HAUL A SACK OF SWEET POTATOES TO THE COOKOUT.', lv: ['creek', 'farm', 'garden', 'marsh'], food: { potato: 2 } },
   { mode: 'haul', obj: 'cooler', text: 'THE CARROT JUICE COOLER HAS TO GET THERE COLD.', lv: ['creek', 'farm', 'garden', 'marsh', 'boulder'], food: { juice: 3 } },
   { mode: 'haul', obj: 'cobbler', text: 'MISS ELLI SENT A COBBLER. DON\'T. DROP. IT.', lv: ['farm'], food: { cobbler: 1 } },
   { mode: 'haul', obj: 'obox', text: 'CARRY THE ORANGE BOX. CAREFULLY. IT\'S MOSTLY BOX.', lv: ['paris'], food: { croiss: 1 } },
@@ -340,6 +339,8 @@ function fixSaga() {
   for (let i = 0; i < FAM.length; i++) if (!s.fam[i]) s.fam[i] = { role: null, qk: false, away: null };
   for (const k in d.log) if (s.log[k] == null) s.log[k] = d.log[k];
   s.open = s.open.filter(id => WANTS[id] || s.daily[id]);
+  if (s.pantry.melon) { s.pantry.potato = (s.pantry.potato || 0) + s.pantry.melon; delete s.pantry.melon; }
+  for (const id in s.daily) { const f = s.daily[id].reward && s.daily[id].reward.food; if (f && f.melon) { f.potato = (f.potato || 0) + f.melon * 2; delete f.melon; } if (s.daily[id].text === 'HAUL A WATERMELON TO THE COOKOUT.') s.daily[id].text = 'HAUL A SACK OF SWEET POTATOES TO THE COOKOUT.'; }
 }
 function bankAdd(n) { const s = SAVE.saga; s.bank = Math.max(0, s.bank + Math.round(n)); }
 function has(k) { return !!(SAVE.saga && SAVE.saga.stash[k]); }
