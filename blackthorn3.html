@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '0.1.0';       // M1: the Toy House
+const GAME_VERSION = '0.1.1';       // M1: the Toy House
 const SCHEMA_VERSION = 1;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -788,13 +788,17 @@ const Gfx = {
   },
 
   /* (re)build the targets whenever the layout or P changes */
-  resize(P) {
+  /* vw: a rectangle in pt to render into instead of the play view (the title fills the screen) */
+  resize(P, vw) {
     if (!this.ok) return;
-    const dv = Scr.devView; P = P || Scr.P;
+    const d = Scr.dpr;
+    const dv = vw ? { x: Math.round(vw.x * d), y: Math.round(vw.y * d), w: Math.max(16, Math.round(vw.w * d)), h: Math.max(16, Math.round(vw.h * d)) } : Scr.devView;
+    const view = vw ? { x: dv.x / d, y: dv.y / d, w: dv.w / d, h: dv.h / d } : Scr.view;
+    this.vw = vw || null; P = P || Scr.P;
     this.P = P; this.lowW = Math.ceil(dv.w / P); this.lowH = Math.ceil(dv.h / P);
     const c = this.canvas;
-    c.style.left = Scr.view.x + 'px'; c.style.top = Scr.view.y + 'px';
-    c.style.width = Scr.view.w + 'px'; c.style.height = Scr.view.h + 'px';
+    c.style.left = view.x + 'px'; c.style.top = view.y + 'px';
+    c.style.width = view.w + 'px'; c.style.height = view.h + 'px';
     this.renderer.setSize(dv.w, dv.h, false);
     for (const k in this.rt) this.rt[k].dispose();
     const hf = THREE.HalfFloatType;
@@ -822,7 +826,7 @@ const Gfx = {
     // after a lost context: three re-uploads everything it still holds (every texture keeps the
     // small canvas it was painted on); the targets are simply made again
     this.scene.traverse(o => { const m = o.material; if (!m) return; for (const mm of (Array.isArray(m) ? m : [m])) { for (const k of ['map', 'emissiveMap', 'alphaMap']) if (mm[k]) mm[k].needsUpdate = true; mm.needsUpdate = true; } });
-    this.resize(this.P);
+    this.resize(this.P, this.vw);
   },
 
   /* count texture memory as textures are made (shown in the Screen check) */
@@ -3014,37 +3018,9 @@ const Ui = {
   },
 
   /* ---- title, files ---- */
-  drawTitle() {
-    const W = Scr.w, H = Scr.h, c = this.x, t = this.t;
-    for (let i = 0; i < 12; i++) this.fill(['#0a0814', '#0d0a1a', '#100c20', '#130e26', '#16102a', '#19122e', '#1c1432', '#1f1636', '#22183a', '#251a3e', '#281c42', '#2b1e46'][i], 0, H * i / 12, W, H / 12 + 1);
-    const r = RNG(77); for (let i = 0; i < 80; i++) { const sx = r() * W, sy = r() * H * 0.6, tw = (Math.sin(t * 2 + i) + 1) / 2; this.fill('#e8ecff', sx, sy, 1.5, 1.5, 0.3 + tw * 0.6); }
-    // the manor in silhouette with lit windows
-    const base = H * 0.78, mw = Math.min(W * 0.8, 720), mx = (W - mw) / 2;
-    this.fill('#07050c', mx, base - mw * 0.22, mw, mw * 0.22 + 2); this.fill('#07050c', mx + mw * 0.35, base - mw * 0.36, mw * 0.3, mw * 0.36);
-    this.fill('#07050c', mx + mw * 0.45, base - mw * 0.46, mw * 0.1, mw * 0.12); this.fill('#07050c', 0, base, W, H - base);
-    const wr = RNG(9); for (let i = 0; i < 14; i++) { const wx = mx + 12 + (i % 7) * (mw - 24) / 7, wy = base - mw * (i < 7 ? 0.17 : 0.09); if (wr() < 0.6) this.fill(['#ffd27a', '#c7a8ff', '#9fd8ff'][i % 3], wx, wy, mw * 0.04, mw * 0.05, 0.6 + 0.3 * Math.sin(t * 1.5 + i)); }
-    // the clock face with thirteen marks
-    const cx = W / 2, cy = base - mw * 0.39, cr = mw * 0.045, d = Scr.dpr;
-    c.fillStyle = '#f4ecd8'; c.beginPath(); c.arc(cx * d, cy * d, cr * d, 0, TAU); c.fill();
-    for (let i = 0; i < 13; i++) { const a = i / 13 * TAU; this.fill(i === 12 ? UIC.red : UIC.ink, cx + Math.sin(a) * cr * 0.78 - 1, cy - Math.cos(a) * cr * 0.78 - 1, 2, 2); }
-    const ha = t * 0.4; c.strokeStyle = UIC.ink; c.lineWidth = 1.5 * d; c.beginPath(); c.moveTo(cx * d, cy * d); c.lineTo((cx + Math.sin(ha) * cr * 0.6) * d, (cy - Math.cos(ha) * cr * 0.6) * d); c.stroke();
-    // the title
-    const ty = Math.max(Scr.safe.t + 24, H * 0.12);
-    this.text('BLACKTHORN MANOR III', W / 2, ty, 'title', UIC.gold, { align: 'c' });
-    this.text('The Thirteenth Hour', W / 2, ty + this.F('title') * 7 / Scr.dpr + 14, 'hud', UIC.text, { align: 'c' });
-    // one big animated button
-    const bw = Math.min(W - 48, 300), bh = 64, bx = (W - bw) / 2, by = Math.min(H - Scr.safe.b - bh - 40, base + 10);
-    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
-    this.fill(UIC.gold, bx - 3 - pulse * 3, by - 3 - pulse * 3, bw + 6 + pulse * 6, bh + 6 + pulse * 6, 0.35);
-    this.button('play', bx, by, bw, bh, Save.slots.some(s => s) ? 'Play' : 'Begin', () => Game.toFiles(), { role: 'hud', edge: UIC.gold });
-    this.text('v' + GAME_VERSION + ' - Milestone 1: the toy house', W / 2, H - Scr.safe.b - 18, 'small', UIC.dim, { align: 'c' });
-    // full screen in the corner (or the Add to Home Screen card on iPhone)
-    if (!Scr.standalone) this.button('full', W - Scr.safe.r - 60, Scr.safe.t + 12, 48, 48, '', () => this.toggleFull(), { icon: 'full' });
-    if (Continuity.juniperName && t < 8) this.text('Welcome back. ' + Continuity.juniperName + ' remembers you.', W / 2, by - 30, 'small', UIC.dim, { align: 'c' });
-  },
   drawFiles() {
     const W = Scr.w, H = Scr.h;
-    this.fill('#100c1c', 0, 0, W, H);
+    this.fill('#100c1c', 0, 0, W, H, Gfx.ok ? 0.84 : 1);   // the house keeps playing behind
     const top = Scr.safe.t + 12, left = Scr.safe.l + 12;
     this.button('back', left, top, 48, 48, '', () => Game.toTitle(), { icon: 'back' });
     this.text('Choose a file', left + 64, top + 24 - this.F('hud') * 3.5 / Scr.dpr, 'hud', UIC.gold);
@@ -3308,15 +3284,18 @@ function migrate(d, slot) {
 }
 
 const Save = {
-  idb: null, last: 0, dirty: false, soonT: 0, slots: [null, null, null],
+  idb: null, last: 0, dirty: false, soonT: 0, slots: [null, null, null], pending: true,
   init() {
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (e) { }
+    // pending: the IndexedDB copy is still being read (Game.openFile waits for it, a moment at most)
+    const done = () => { this.pending = false; Ui.dirty = true; };
+    setTimeout(done, 3000);
     try {
       const rq = indexedDB.open('blackthorn3', 1);
       rq.onupgradeneeded = () => { try { rq.result.createObjectStore('saves'); } catch (e) { } };
-      rq.onsuccess = () => { this.idb = rq.result; this.restoreFromMirror(); };
-      rq.onerror = () => { };
-    } catch (e) { }
+      rq.onsuccess = () => { this.idb = rq.result; this.restoreFromMirror(done); };
+      rq.onerror = () => done();
+    } catch (e) { done(); }
     for (let n = 0; n < 3; n++) this.slots[n] = this.peek(n);
   },
   keyOf(n) { return n === 'dev' ? KEY.dev : KEY.slot(n); },
@@ -3350,17 +3329,22 @@ const Save = {
     if (this.idb) try { const tx = this.idb.transaction('saves', 'readwrite'); tx.objectStore('saves').delete(KEY.slot(n)); } catch (e) { }
     this.slots[n] = null;
   },
-  mirror(k, s) { if (!this.idb) return; try { const tx = this.idb.transaction('saves', 'readwrite'); tx.objectStore('saves').put(s, k); } catch (e) { } },
+  /* the copy is committed at once, not when the page next goes idle, so a busy frame or a sudden close can't lose it */
+  mirror(k, s) { if (!this.idb) return; try { const tx = this.idb.transaction('saves', 'readwrite'); tx.objectStore('saves').put(s, k); if (tx.commit) tx.commit(); } catch (e) { } },
   /* if a slot vanished from localStorage (Safari clears it sometimes), bring it back from the mirror */
-  restoreFromMirror() {
+  restoreFromMirror(cb) {
+    let left = 1; const one = () => { if (--left === 0 && cb) cb(); };
     for (let n = 0; n < 3; n++) {
       const k = KEY.slot(n); let have = null; try { have = localStorage.getItem(k); } catch (e) { }
       if (have && this.unpack(have)) continue;
       try {
         const tx = this.idb.transaction('saves', 'readonly'), rq = tx.objectStore('saves').get(k);
-        rq.onsuccess = () => { const s = rq.result; if (s && this.unpack(s)) { try { localStorage.setItem(k, s); } catch (e) { } this.slots[n] = this.peek(n); Ui.dirty = true; } };
+        left++;
+        rq.onsuccess = () => { const s = rq.result; if (s && this.unpack(s)) { try { localStorage.setItem(k, s); } catch (e) { } this.slots[n] = this.peek(n); Ui.dirty = true; } one(); };
+        rq.onerror = one;
       } catch (e) { }
     }
+    one();
   },
   /* Soot's Backup: the whole save as a code to copy somewhere safe */
   exportCode(d) {
@@ -3405,6 +3389,200 @@ const Continuity = {
     } catch (e) { }
   }
 };
+
+/* ---- 17_title.js ---- */
+/* ===== TITLE: the toy house as a live diorama under a pixel logo =====
+   The Grand Foyer itself plays behind the title (Game.renderTitle in 99_main.js): one heroine and
+   Soot in front of the grand stair, and every few seconds the era sweep carries the whole house on
+   to its next time (1893, now, 2193), the music changing arrangement on the same beat. That is the
+   game in one picture: the same house, three times, three girls, one cat.
+
+   The logo is painted once into small canvases at one canvas px per art px: every font pixel of the
+   5 x 7 font is K art px square, with a lit top edge, a shaded bottom edge, a dropped edge below and a
+   dark outline round the lot. It is drawn at a whole-number scale A, so its pixels stay square. The
+   three I's of "III" are the three times, each in its own colour; the one on show glows. */
+const TITLE_ERA = {
+  '1893': { col: '#ffd36b', when: '1893' },
+  now: { col: '#d9a8ff', when: 'now' },
+  future: { col: '#9ff0ff', when: '2193' }
+};
+const LOGO_INK = {
+  brass: { ramp: ['#ffe9a6', '#ffd36b', '#f6b94a', '#e89a34', '#d27b28', '#b35f1f', '#8e461a'], hi: '#fff8dc', lo: '#7a3a16', ex: '#4a1f12', line: '#140a0e' },
+  silver: { ramp: ['#f4f6ff', '#dde3f7', '#c3cbe8', '#a7b1d6', '#8c95c0', '#737ba8', '#5f6694'], hi: '#ffffff', lo: '#4e5482', ex: '#262447', line: '#0d0a14' },
+  violet: { ramp: ['#f6e6ff', '#e6c4ff', '#d4a2ff', '#bd82f2', '#a466de', '#8a4fc4', '#7040a6'], hi: '#fff6ff', lo: '#5a3088', ex: '#2c1846', line: '#0d0a14' },
+  cyan: { ramp: ['#eafdff', '#c4f6ff', '#9ff0ff', '#78dcf2', '#55c2e0', '#3ea2c6', '#2f82a8'], hi: '#ffffff', lo: '#256a8e', ex: '#123448', line: '#0d0a14' }
+};
+const NUMERAL_INK = { '1893': 'brass', now: 'violet', future: 'cyan' };
+
+const Logo = {
+  cache: {},
+  /* one word, painted at K art px per font px with a drop of ex art px */
+  word(text, K, inkName, ex) {
+    const key = text + '|' + K + '|' + inkName + '|' + ex;
+    if (this.cache[key]) return this.cache[key];
+    Font.init();
+    const ink = LOGO_INK[inkName], s = Font.norm(text), pad = 1;
+    const gw = Font.w(s) * K, gh = 7 * K, W = gw + pad * 2, H = gh + pad * 2 + ex;
+    const face = new Uint8Array(W * H), body = new Uint8Array(W * H);
+    for (let i = 0; i < s.length; i++) {
+      const rows = Font.glyphs[s[i]]; if (!rows) continue;
+      for (let y = 0; y < 7; y++) for (let b = 0; b < 5; b++) if (rows[y] & (16 >> b))
+        for (let yy = 0; yy < K; yy++) for (let xx = 0; xx < K; xx++) face[(pad + y * K + yy) * W + pad + (i * 6 + b) * K + xx] = 1;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (face[y * W + x]) for (let dd = 0; dd <= ex && y + dd < H; dd++) body[(y + dd) * W + x] = 1;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), img = g.createImageData(W, H), px = img.data;
+    const put = (i, hex) => { const v = parseInt(hex.slice(1), 16); px[i * 4] = v >> 16; px[i * 4 + 1] = (v >> 8) & 255; px[i * 4 + 2] = v & 255; px[i * 4 + 3] = 255; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (face[i]) {
+        const up = y > 0 && face[i - W], dn = y < H - 1 && face[i + W];
+        let col = ink.ramp[Math.min(ink.ramp.length - 1, Math.floor((y - pad) / gh * ink.ramp.length))];
+        if (!up) col = ink.hi; else if (!dn) col = ink.lo;
+        put(i, col);
+      } else if (body[i]) put(i, ink.ex);
+      else {
+        let near = false;
+        for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const yy = y + dy, xx = x + dx;
+          if (yy >= 0 && yy < H && xx >= 0 && xx < W && body[yy * W + xx]) { near = true; break; }
+        }
+        if (near) put(i, ink.line);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return this.cache[key] = c;
+  },
+  big() { return this.word('BLACKTHORN', 3, 'brass', 2); },
+  manor() { return this.word('MANOR', 2, 'silver', 1); },
+  numeral(era) { return this.word('I', 2, NUMERAL_INK[era], 1); },
+  /* where the pieces sit, in art px from the logo's top left */
+  plan() {
+    if (this._plan) return this._plan;
+    const B = this.big(), M = this.manor(), I = this.numeral('1893');
+    const step = 8, iw = step * 2 + I.width - 4;          // the I canvas has 2 blank columns each side of its outline
+    const lineW = M.width + 6 + iw, y2 = B.height + 3;
+    const manX = Math.round((B.width - lineW) / 2), iX = manX + M.width + 6 - 2;
+    return this._plan = { w: B.width, h: y2 + M.height, y2, manX, iX, step, lineEnd: manX + lineW, mid: y2 + Math.floor(M.height / 2) - 1 };
+  }
+};
+
+Object.assign(Ui, {
+  /* where everything on the title goes, in pt. Game frames the house in the band between the
+     subtitle and the caption above the button. */
+  titleLayout() {
+    const W = Scr.w, H = Scr.h, s = Scr.safe, d = Scr.dpr, land = W > H, P = Logo.plan();
+    const maxW = Math.min(W - s.l - s.r - 32, 760), maxH = H * (land ? 0.27 : 0.2);
+    const A = Math.max(1, Math.floor(Math.min(maxW * d / P.w, maxH * d / P.h)));
+    const k = A / d, lw = P.w * k, lh = P.h * k, lx = Math.round((W - lw) / 2 * d) / d;
+    let ly = s.t + Math.max(12, Math.min(40, H * 0.04));
+    // never under the full-screen corner button
+    if (!Scr.standalone && lx + lw > W - s.r - 64) ly = Math.max(ly, s.t + 12 + 48 + 10);
+    // the subtitle never outshouts the logo: on narrow screens it steps down a size
+    const subRole = this.textW('THE THIRTEENTH HOUR', 'title') > lw * 0.8 ? 'hud' : 'title';
+    const subY = ly + lh + Math.max(8, 5 * k), subH = Scr.capPt(subRole);
+    const verH = Scr.capPt('small'), verY = H - s.b - 10 - verH;
+    const bh = Scr.kind === 'phone' && land ? 52 : 60, bw = Math.min(W - s.l - s.r - 48, 320);
+    const by = verY - 12 - bh, bx = (W - bw) / 2;
+    const capY = by - 14 - Scr.capPt('hud');
+    return { A, k, lx, ly, lw, lh, subY, subH, subRole, bx, by, bw, bh, capY, verY, bandTop: subY + subH + 8, bandBot: capY - 8 };
+  },
+
+  drawTitle() {
+    const W = Scr.w, H = Scr.h, c = this.x, d = Scr.dpr, L = this.titleLayout(), T = Game.title, t = this.t;
+    if (!Gfx.ok) this.fill('#0b0814', 0, 0, W, H);
+    // shade behind the words, so they read over the house
+    this.shade(0, L.bandTop + 28, [[0, 0.9], [(L.subY + L.subH) / (L.bandTop + 28), 0.7], [1, 0]]);
+    this.shade(L.capY - 56, H, [[0, 0], [56 / (H - L.capY + 56), 0.72], [1, 0.92]]);
+    // the logo; a glint rides across it with the era sweep
+    const sw = Gfx.sweep;
+    this.drawLogo(L, sw ? sw.k : null, T);
+    this.text('THE THIRTEENTH HOUR', W / 2, L.subY, L.subRole, UIC.text, { align: 'c' });
+    // whose time is showing
+    const capFor = e => heroineName(ERA_HEROINE[e]) + ', ' + TITLE_ERA[e].when;
+    if (sw) {
+      const k = clamp(sw.k, 0, 1), e = k < 0.5 ? T.era : sw.to;
+      c.globalAlpha = Math.abs(1 - 2 * k);
+      this.text(capFor(e), W / 2, L.capY, 'hud', TITLE_ERA[e].col, { align: 'c' });
+      c.globalAlpha = 1;
+    } else this.text(capFor(T.era), W / 2, L.capY, 'hud', TITLE_ERA[T.era].col, { align: 'c' });
+    this.plaque('play', L.bx, L.by, L.bw, L.bh, Save.slots.some(s => s) ? 'Play' : 'Begin', () => Game.toFiles());
+    this.text('v' + GAME_VERSION + ' - test build', W / 2, L.verY, 'small', UIC.dim, { align: 'c' });
+    // full screen in the corner (or the Add to Home Screen card on iPhone)
+    if (!Scr.standalone) this.button('full', W - Scr.safe.r - 60, Scr.safe.t + 12, 48, 48, '', () => this.toggleFull(), { icon: 'full' });
+    if (Continuity.juniperName && t < 8) this.text('Welcome back. ' + Continuity.juniperName + ' remembers you.', W / 2, L.capY - this.lineH('small') - 6, 'small', UIC.dim, { align: 'c' });
+  },
+
+  /* a vertical wash of night from y0 to y1 (pt); stops are [where 0..1, alpha] */
+  shade(y0, y1, stops) {
+    const c = this.x, d = Scr.dpr, g = c.createLinearGradient(0, y0 * d, 0, y1 * d);
+    for (const [at, a] of stops) g.addColorStop(clamp(at, 0, 1), 'rgba(7,5,12,' + a + ')');
+    c.fillStyle = g; c.fillRect(0, Math.round(y0 * d), this.cv.width, Math.round((y1 - y0) * d));
+  },
+
+  drawLogo(L, gk, T) {
+    const c = this.x, d = Scr.dpr, A = L.A, P = Logo.plan(), x0 = Math.round(L.lx * d), y0 = Math.round(L.ly * d);
+    const glint = gk !== null && gk > -0.06 && gk < 1.06;
+    const piece = (cv, ax, ay, glow) => {
+      const X = x0 + ax * A, Y = Math.round(y0 + ay * A);
+      const src = glint ? this.glinted(cv, X / d, Y / d, A / d, gk) : cv;
+      if (glow) { c.save(); c.shadowColor = glow; c.shadowBlur = A * 4; }
+      c.drawImage(src, X, Y, cv.width * A, cv.height * A);
+      if (glow) c.restore();
+    };
+    const art = (ax, ay, aw, ah, col) => { c.fillStyle = col; c.fillRect(x0 + ax * A, y0 + ay * A, aw * A, ah * A); };
+    piece(Logo.big(), 0, 0);
+    // the rules either side of MANOR III, each ending in a gem
+    const m = P.mid, ends = [[3, P.manX - 3], [P.lineEnd + 1, P.w - 3]];
+    for (const [a, b] of ends) { art(a, m - 1, b - a, 3, '#140a0e'); art(a, m, b - a, 1, '#d9a23c'); }
+    for (const gx of [2, P.w - 3]) {
+      for (let dy = -3; dy <= 3; dy++) { const h = 3 - Math.abs(dy); art(gx - h, m + dy, h * 2 + 1, 1, '#140a0e'); }
+      for (let dy = -2; dy <= 2; dy++) { const h = 2 - Math.abs(dy); art(gx - h, m + dy, h * 2 + 1, 1, dy < 0 ? '#ffd36b' : '#d27b28'); }
+      art(gx, m, 1, 1, '#fff8dc');
+    }
+    piece(Logo.manor(), P.manX, P.y2);
+    // the three times; the one on show glows and gives a little hop as it arrives
+    const hop = T ? Math.max(0, Math.sin(clamp((T.t - T.arrive) / 0.35, 0, 1) * Math.PI)) * 2 : 0;
+    ERAS.forEach((e, i) => { const cur = T && e === T.era && !Gfx.sweep; piece(Logo.numeral(e), P.iX + i * P.step, P.y2 - (cur ? hop : 0), cur ? TITLE_ERA[e].col : null); });
+  },
+  /* a copy of a logo piece with a bright band where the sweep's edge crosses it (same slant as the
+     sweep in the picture), whole art px wide so it stays crisp */
+  glinted(cv, xPt, yPt, kPt, gk) {
+    const g = this._glint || (this._glint = document.createElement('canvas'));
+    g.width = cv.width; g.height = cv.height;
+    const x = g.getContext('2d'); x.drawImage(cv, 0, 0);
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,248,220,0.92)';
+    const span = Scr.w + 0.45 * Scr.h, cc = (gk * span - xPt - 0.45 * yPt) / kPt, bw = Math.max(1, 0.012 * span / kPt);
+    for (let ay = 0; ay < cv.height; ay++) { const a = Math.round(cc - 0.45 * ay - bw); x.fillRect(a, ay, Math.round(bw * 2), 1); }
+    x.globalCompositeOperation = 'source-over';
+    return g;
+  },
+
+  /* the title's one big button: a brass plaque that breathes */
+  plaque(id, bx, by, bw, bh, label, fn) {
+    const c = this.x, d = Scr.dpr, u = Math.max(1, Math.round(2 * d)) / d;
+    const down = this.press && this.press.id === id, foc = this.focusId === id, pulse = 0.5 + 0.5 * Math.sin(this.t * 2.6);
+    c.save(); c.shadowColor = 'rgba(255,196,90,' + (0.3 + 0.35 * pulse).toFixed(3) + ')'; c.shadowBlur = (14 + 10 * pulse) * d;
+    this.fill('#0d0a14', bx - u, by - u, bw + 2 * u, bh + 2 * u); c.restore();
+    if (foc) this.fill(UIC.gold, bx - 3 * u, by - 3 * u, bw + 6 * u, bh + 6 * u, 0.9);
+    this.fill('#0d0a14', bx - u, by - u, bw + 2 * u, bh + 2 * u);
+    this.fill('#c8922e', bx, by, bw, bh);
+    this.fill('#ffd977', bx, by, bw, u); this.fill('#7a4a1a', bx, by + bh - u, bw, u);
+    this.fill('#140a0e', bx + 2 * u, by + 2 * u, bw - 4 * u, bh - 4 * u);
+    this.fill(down ? '#3d2a5c' : '#24162e', bx + 3 * u, by + 3 * u, bw - 6 * u, bh - 6 * u);
+    this.fill('#3a2547', bx + 3 * u, by + 3 * u, bw - 6 * u, u);
+    for (const [rx, ry] of [[bx + u * 0.5, by + u * 0.5], [bx + bw - u * 1.5, by + u * 0.5], [bx + u * 0.5, by + bh - u * 1.5], [bx + bw - u * 1.5, by + bh - u * 1.5]]) this.fill('#fff1c1', rx, ry, u, u);
+    const cap = Scr.capPt('hud'), ty = by + (bh - cap) / 2 + (down ? u : 0), lw = this.textW(label, 'hud');
+    this.text(label, bx + bw / 2, ty, 'hud', '#ffe9a6', { align: 'c' });
+    // a gem either side of the word
+    for (const s of [-1, 1]) {
+      const gx = bx + bw / 2 + s * (lw / 2 + 14 + 2 * u), gy = ty + cap / 2;
+      this.fill('#e89a34', gx - u, gy - u * 0.5, u * 2, u); this.fill('#e89a34', gx - u * 0.5, gy - u, u, u * 2);
+      this.fill('#fff8dc', gx - u * 0.5, gy - u * 0.5, u, u);
+    }
+    return this.hit(id, bx, by, bw, bh, fn);
+  }
+});
 
 /* ---- 19_foyer_art.js ---- */
 /* ===== FOYER ART: the Grand Foyer's paint and furniture, dressed three ways =====
@@ -4162,6 +4340,9 @@ const Game = {
   state: 'boot', slot: 0, era: '1893', hero: null, soot: null, t: 0, paused: false, itemPose: 0,
   actTarget: null, cardQ: [], hitStopN: 0, shakeT: 0, shakeA: 0, cam: { x: 13, z: 10, y: 0.6, init: false }, sweepPlan: null, catSeq: null,
   reveal: 0, fade: 0, autoT: 0, pendingAct: null, wasPlaying: false, built: false,
+  // the title's diorama: which time is showing, when the next sweep comes, where the focus sits on screen
+  title: { era: '1893', t: 0, nextT: 5, plan: null, band: null, D: 50, arrive: -9 },
+  TITLE_MARK: { x: 10.6, z: 5.7 },
 
   init() {
     this.hero = new Hero(); this.soot = new Soot();
@@ -4173,9 +4354,109 @@ const Game = {
   shake(px) { if (!Opts.shake) return; this.shakeT = 0.15; this.shakeA = px; },
 
   /* ---- screens ---- */
-  toTitle() { this.state = 'title'; Gfx.canvas.style.display = 'none'; Snd.stopMusic(); Ui.page = null; Ui.card = null; this.cardQ.length = 0; Talk.clear(); },
-  toFiles() { this.state = 'files'; Snd.unlock(); },
-  openFile(n) {
+  toTitle() {
+    const back = this.state === 'files';           // back from the files: the house just keeps playing
+    this.state = 'title'; Ui.page = null; Ui.card = null; this.cardQ.length = 0; Talk.clear();
+    if (back) return;
+    this.sweepPlan = null; this.catSeq = null; Gfx.sweep = null; Ui.catEyes = 0; this.itemPose = 0; this.pendingAct = null; In.walkTo = null;
+    Magic.reset(); Fx.clear();
+    const T = this.title; T.era = '1893'; T.t = 0; T.nextT = 5; T.plan = null; T.arrive = -9;
+    if (Gfx.ok) {
+      this.ensureWorld(); Gfx.canvas.style.display = 'block';
+      const H = this.hero, so = this.soot, M = this.TITLE_MARK;
+      H.place(M.x, M.z); H.dir = 0; H.state = 'walk'; H.anim = 0; H.castT = 0; H.knockT = 0; H.inv = 0; H.hop = 0; H.fallT = 0; H.dashT = 0; H.slideT = 0;
+      so.place(M.x + 1.15, M.z + 0.35); so.state = 'sit'; so.dir = 0; so.anim = 0; so.carry = null; so.emote = null; so.petT = 0;
+      this.titleResize();
+    }
+    Snd.stopMusic(); if (Snd.ok && Snd.ctx.state === 'running') Snd.startMusic(T.era);
+  },
+  toFiles() { this.state = 'files'; Snd.unlock(); if (Snd.ok && !Snd.playing) Snd.startMusic(this.title.era); },
+  ensureWorld() { if (World.room) return; World.build('foyer'); this.hero.attach(); this.soot.attach(); },
+  /* the house fills the screen behind the title, at about the game's own pixel size */
+  titleResize() {
+    if (!Gfx.ok) return;
+    const tiles = Scr.w > Scr.h ? 30 : Scr.kind === 'phone' ? 15 : 21;
+    const P = Math.max(2, Math.round(Scr.w * Scr.dpr / (tiles * TILE)));
+    Gfx.resize(P, { x: 0, y: 0, w: Scr.w, h: Scr.h });
+    const L = Ui.titleLayout();
+    this.title.band = [L.bandTop, L.bandBot];
+  },
+  /* a save that only the title reads: the house dressed for show (candles lit, the carving made), never written anywhere */
+  titleSave() {
+    if (this._ts) return this._ts;
+    const ts = newSave(-1);
+    for (let i = 0; i < 6; i++) ts.flags['era:now:cdl' + i] = 1;
+    ts.flags['era:now:jack0'] = 1; ts.flags['era:now:jack1'] = 1; ts.flags['era:now:web'] = 1;
+    ts.hist['era:1893:carving'] = 1;
+    return this._ts = ts;
+  },
+  updateTitle(dt) {
+    const T = this.title; T.t += dt;
+    if (!World.room) return;
+    const keep = S; S = this.titleSave();
+    try {
+      World.update(T.era, dt, T.t);
+      this.soot.state = (T.t % 11) > 8.6 ? 'groom' : 'sit';
+      // every few seconds the house moves on to its next time, on the music's beat
+      if (!T.plan && !Gfx.sweep && T.t >= T.nextT) { const to = NEXT_ERA[T.era]; T.plan = { to, start: T.t + Snd.setEra(to) }; }
+      if (T.plan && T.t >= T.plan.start) { Gfx.sweep = { to: T.plan.to, k: 0, t0: T.t, dur: 1.6 }; T.plan = null; }
+      const s = Gfx.sweep;
+      if (s) { s.k = smooth(clamp((T.t - s.t0) / s.dur, 0, 1)) * 1.08 - 0.04; if (T.t - s.t0 >= s.dur) { T.era = s.to; Gfx.sweep = null; T.nextT = T.t + 5.5; T.arrive = T.t; } }
+    } finally { S = keep; }
+  },
+  updateTitleCam() {
+    const T = this.title, R = World.room, lowW = Gfx.lowW, lowH = Gfx.lowH, cam = Gfx.camera, M = this.TITLE_MARK;
+    const visW = lowW / TILE;
+    let cx = R.w / 2;
+    if (visW < R.w + 2) {
+      // narrow screens drift slowly across the room, never far from the heroine
+      const lo = visW / 2 - 1, hi = R.w + 1 - visW / 2, amp = Math.min((hi - lo) / 2, visW * 0.2);
+      cx = clamp(M.x + 1.2 + Math.sin(T.t * 0.05) * amp, lo, hi);
+    }
+    const cz = M.z - 0.4;
+    const D = T.D = (lowH / TILE) / (2 * Math.tan(CAM.fov * Math.PI / 360));
+    const qx = Math.round(cx * TILE) / TILE, kz = TILE * CAM.sin, qz = Math.round(cz * kz) / kz;
+    cam.position.set(qx, D * CAM.sin, qz + D * CAM.cos); cam.lookAt(qx, 0, qz);
+    // frame the house in the band between the words: the whole room if it fits, else from the top of
+    // the north wall down; the heroine always stays above the button
+    cam.clearViewOffset(); cam.updateMatrixWorld();
+    const v = this._tv || (this._tv = new THREE.Vector3());
+    const sy = (x, y, z) => (1 - v.set(x, y, z).project(cam).y) / 2 * lowH;
+    const k = Scr.dpr / Gfx.P, bt = (T.band ? T.band[0] : Scr.h * 0.3) * k, bb = (T.band ? T.band[1] : Scr.h * 0.8) * k;
+    const yt = sy(qx, FOY.wallH + 1.7, 0), yb = sy(qx, 0, R.d + 0.6), yh = sy(M.x, 0, M.z);
+    let shift = yb - yt <= bb - bt ? (bt + bb) / 2 - (yt + yb) / 2 : bt - yt;
+    shift = Math.min(shift, bb - 6 - yh);
+    cam.setViewOffset(lowW, lowH, 0, -Math.round(shift), lowW, lowH);
+    const u = Gfx.mats.comp.uniforms; u.uFocusFar.value = D + R.d * CAM.cos + 4; u.uFocusNear.value = D - 4; u.uDof.value = 1;
+  },
+  renderTitle(el) {
+    if (!Gfx.ok || !World.room || Gfx.lost || (window.BM3 && BM3.noRender && (Loop.frames % 30))) { Ui.draw(el); return; }
+    const T = this.title, keep = S; S = this.titleSave();
+    try {
+      this.updateTitleCam();
+      const H = this.hero, so = this.soot, M = this.TITLE_MARK, t = T.t;
+      const renderEra = (e, target) => {
+        World.show(e);
+        LightRig.apply(e, M.x + 1, M.z, t);
+        const f = Gfx.scene.fog; f.near = T.D - 12; f.far = T.D + 38;
+        // Wren keeps her flashlight on in the museum at night
+        H.dir = 0;
+        if (e === 'future') LightRig.flashlight(true, H.x + 0.2, H.y + 1.1, H.z + 0.2, 0.42, 0.91, 22); else LightRig.flashlight(false);
+        World.anim(e, t); H.draw(e, t); so.draw(e, t);
+        Gfx.renderer.setRenderTarget(target); Gfx.renderer.render(Gfx.scene, Gfx.camera);
+      };
+      Gfx.frame(renderEra, T.era, t);
+    } finally { S = keep; }
+    Ui.draw(el);
+  },
+  openFile(n, waited) {
+    // the IndexedDB copy may still be bringing back a lost save: wait for it (a moment at most)
+    if (Save.pending && !waited) {
+      if (this.openWait) return;
+      const t0 = performance.now(); this.openWait = true;
+      const go = () => { if (Save.pending && performance.now() - t0 < 2500) { setTimeout(go, 40); return; } this.openWait = false; if (this.state === 'files') this.openFile(n, true); };
+      setTimeout(go, 40); return;
+    }
     let d = Save.load(n); const fresh = !d;
     if (!d) d = newSave(n);
     S = d; this.slot = n; this.startPlay(fresh);
@@ -4191,7 +4472,8 @@ const Game = {
   },
   startPlay(fresh) {
     if (!World.room || World.room.id !== S.room) { World.build(S.room); this.hero.attach(); this.soot.attach(); }
-    this.state = 'play'; Gfx.canvas.style.display = 'block';
+    this.state = 'play'; Gfx.canvas.style.display = 'block'; Gfx.sweep = null; LightRig.flashlight(false);
+    if (Gfx.ok) { Gfx.camera.clearViewOffset(); Gfx.resize(); }
     this.era = World.era = S.era; this.hero.setEra(this.era); S.flags['visited:' + this.era] = 1;
     this.hero.place(S.x, S.z); this.soot.place(S.x - 1, S.z + 0.6); this.hero.inv = 0; this.hero.state = 'walk';
     Magic.reset(); Fx.clear(); Talk.clear(); Ui.card = null; this.sweepPlan = null; this.catSeq = null; Gfx.sweep = null; Ui.catEyes = 0;
@@ -4341,11 +4623,16 @@ const Game = {
   /* a found thing's card waits its turn: never over a line someone is still saying, never over another card */
   itemGet(card) { if (Talk.active() || Ui.card) { this.cardQ.push(card); return; } this.showCard(card); },
   showCard(card) { Ui.card = card; this.itemPose = 1; Snd.sfx('item'); Fx.glitter(this.hero.x, this.hero.y + 1.2, this.hero.z); S.last = 'You found ' + card.title + ' in the Grand Foyer.'; },
-  onLayout() { if (Gfx.ok) Gfx.resize(); Ui.resize(); this.cam.init = false; },
+  onLayout() {
+    Ui.resize();
+    if (Gfx.ok) { if (this.state === 'title' || this.state === 'files') this.titleResize(); else Gfx.resize(); }
+    this.cam.init = false;
+  },
 
   /* ---- the 60 Hz step ---- */
   update(dt) {
     In.poll();
+    if (this.state === 'title' || this.state === 'files') { this.updateTitle(dt); In.clearPresses(); return; }
     if (this.state !== 'play') { In.clearPresses(); return; }
     if (this.paused) { In.clearPresses(); return; }
     this.t += dt;
@@ -4415,6 +4702,7 @@ const Game = {
 
   render(alpha, el) {
     Snd.tick();
+    if (this.state === 'title' || this.state === 'files') { this.renderTitle(el); return; }
     if (this.state !== 'play' || !Gfx.ok) { Ui.draw(el); return; }
     if (window.BM3 && BM3.noRender && (Loop.frames % 30)) return;
     const t = this.t;

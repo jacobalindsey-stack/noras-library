@@ -269,11 +269,15 @@ don't reinstall them.
   between two devices on noralindsey.com, and any renames in `js/names.js`.
 - **New games:** Jacob is asking Nora for new game ideas. That is the next
   big piece of work.
-- **Blackthorn Manor III (Dec 12 2026):** Milestone 1 (the Grand Foyer in
+- **Blackthorn Manor III (Dec 13 2026):** Milestone 1 (the Grand Foyer in
   three eras) is up at the hidden link noralindsey.com/blackthorn3.html.
-  Waiting on Jacob's and Nora's first play on the iPad, and on Screen check
-  screenshots from the iPad and iPhone (Settings → Screen check). Milestone 2
-  (the prologue, starting in the Parlor) waits for Jacob's go.
+  Jacob played it (likes the movement and the pixelated 3D) and asked for a
+  much better title, now done (the live Foyer behind a pixel logo, v0.1.1).
+  His bigger worry: it feels like Blackthorn Manor I in 3D. Proposed answer:
+  braid the three times together from the first chapter instead of one book
+  per era with the cross-era puzzles saved for the finale. Waiting on his
+  yes or no to that before Milestone 2 (the prologue, starting in the
+  Parlor), and on Screen check screenshots from the iPad and iPhone.
 - **Blackthorn Manor II, on hold until Jacob says go:** pause and settings
   pages, and secrets.
 - **Blackthorn Manor II freeze report:** waiting on a photo of the screen
