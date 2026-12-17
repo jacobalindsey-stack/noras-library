@@ -245,7 +245,7 @@ export class UI {
     this.card({
       title: 'Full screen',
       html: IPHONE
-        ? '<p>iPhone Safari can\'t make a web page fill the screen. To play with no browser bars: tap the Share button, then <b>Add to Home Screen</b>, and start Christmas Dash from its new icon.</p><p class="small">The icon keeps its own sleighs and Hall of Fame, separate from Safari\'s.</p>'
+        ? '<p>iPhone Safari can\'t make a web page fill the screen. To play with no browser bars: tap the Share button, then <b>Add to Home Screen</b>, and start Christmas Dash from its new icon.</p><p class="small">The icon keeps its own saved games and Hall of Fame, separate from Safari\'s.</p>'
         : '<p>This browser won\'t let the game go full screen. Try opening it in a tab of its own.</p>',
       buttons: [{ label: 'OK', cls: 'green' }],
     });
@@ -258,7 +258,7 @@ export class UI {
       <button class="btn gold play quick">⚡ QUICK DASH</button>
       <div class="qtown"><button class="arw" data-a="prevTown" aria-label="Other town">◀</button><span><b>${o.town}</b><small>${o.best}</small></span><button class="arw" data-a="nextTown" aria-label="Other town">▶</button></div>
       <div class="row main"><button class="btn green tb" data-a="story"><b>📖 Story</b><small>${o.storyLine}</small></button><button class="btn ghost tb" data-a="games"><b>🎮 Games</b><small>Races &amp; more</small></button><button class="btn ghost tb" data-a="together"><b>🤝 Together</b><small>With Mrs. Claus</small></button></div>
-      <div class="row"><button class="btn small ghost" data-a="fame">🏆 Hall of Fame</button><button class="btn small ghost" data-a="book">📖 Book</button>${o.any ? '<button class="btn small ghost" data-a="sleighs">Sleighs</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div>
+      <div class="row"><button class="btn small ghost" data-a="fame">🏆 Hall of Fame</button><button class="btn small ghost" data-a="book">📖 Book</button>${o.any ? '<button class="btn small ghost" data-a="sleighs">💾 Saved games</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div>
       <div class="kbd">Click or press Enter · works with a game controller too</div></div>`, 'title');
     $('.play', s).addEventListener('click', e => { e.stopPropagation(); S.click(); o.quick(); });
     const fc = $('.fscorner', s); if (fc) fc.addEventListener('click', e => { e.stopPropagation(); S.click(); this.toggleFull(); });
@@ -311,11 +311,11 @@ export class UI {
     const p = el('div', 'pop ' + cls, text); p.style.left = x + 'px'; p.style.top = y + 'px'; this.hud.appendChild(p);
     setTimeout(() => p.remove(), 1100);
   }
-  // the three sleighs (save slots)
+  // the three saved games (save slots)
   slots(o) {
     const w = this.card({
-      title: 'Sleighs',
-      html: `<div class="slots">${o.slots.map((sl, i) => `<div class="slot ${i === o.current ? 'cur' : ''}"><div class="sl-n">${i + 1}</div><div class="sl-i">${sl ? `<b>${sl.head.replace(/^Sleigh \d · /, '')}</b><span>${sl.sub}</span>` : '<b>Empty sleigh</b><span>Start a new Christmas Eve</span>'}</div><div class="sl-b"><button class="btn small green" data-p="${i}">${sl ? 'Play' : 'New'}</button>${sl ? `<button class="btn small ghost" data-e="${i}">Erase</button>` : ''}</div></div>`).join('')}</div>`,
+      title: 'Saved games',
+      html: `<div class="slots">${o.slots.map((sl, i) => `<div class="slot ${i === o.current ? 'cur' : ''}"><div class="sl-n">${i + 1}</div><div class="sl-i">${sl ? `<b>${sl.head.replace(/^Game \d · /, '')}</b><span>${sl.sub}</span>` : '<b>Empty</b><span>Start a new Christmas Eve</span>'}</div><div class="sl-b"><button class="btn small green" data-p="${i}">${sl ? 'Play' : 'New'}</button>${sl ? `<button class="btn small ghost" data-e="${i}">Erase</button>` : ''}</div></div>`).join('')}</div>`,
       buttons: [{ label: 'Back', cls: 'ghost', fn: o.back }],
     });
     w.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); w.remove(); o.pick(+b.dataset.p); }));
@@ -325,7 +325,7 @@ export class UI {
   levelPick(o) {
     const w = this.card({
       title: 'A new night',
-      html: `<p>How tricky should Christmas Eve be?</p><div class="levels">${Object.entries(LEVELS).map(([k, l]) => `<button class="lvl ${k}" data-l="${k}"><b>${l.name}</b><span>${l.what}</span></button>`).join('')}</div><p class="small">This sleigh keeps the same setting all night.</p>`,
+      html: `<p>How tricky should Christmas Eve be?</p><div class="levels">${Object.entries(LEVELS).map(([k, l]) => `<button class="lvl ${k}" data-l="${k}"><b>${l.name}</b><span>${l.what}</span></button>`).join('')}</div><p class="small">This game keeps the same setting all night.</p>`,
       buttons: [{ label: 'Back', cls: 'ghost', fn: o.back }],
     });
     w.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); w.remove(); o.pick(b.dataset.l); }));
@@ -436,9 +436,9 @@ export class UI {
         <div class="setrow"><div><span class="lbl">Read the story aloud</span><span class="note">The device reads every story page out loud.</span></div>${seg('read', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Sound</span></div>${seg('sound', [[true, 'On'], [false, 'Off']])}</div>
         <div class="setrow"><div><span class="lbl">Music</span></div>${seg('music', [[true, 'On'], [false, 'Off']])}</div>
-        <div class="setrow"><div><span class="lbl">Save game</span><span class="note">This sleigh's deliveries, stars, reindeer, snow globes and candy canes. The game also saves by itself after every house, every find and every half minute. A house counts once Santa is back up the chimney.</span><span class="note" data-k="saved">${savedLine(this.G.save.savedAt)}</span></div><div class="seg"><button data-a="save">Save now</button></div></div>
+        <div class="setrow"><div><span class="lbl">Save game</span><span class="note">This game's deliveries, stars, reindeer, snow globes and candy canes. The game also saves by itself after every house, every find and every half minute. A house counts once Santa is back in the sleigh.</span><span class="note" data-k="saved">${savedLine(this.G.save.savedAt)}</span></div><div class="seg"><button data-a="save">Save now</button></div></div>
         <div class="setrow"><div><span class="lbl">Controls</span><span class="note">${isTouch() ? 'Put a thumb down anywhere on the sky and slide it to steer: the spot where it lands is the middle. In houses, put a thumb down and slide it to walk: a little to tiptoe, all the way to run. Tap something to walk over and use it.' : 'Fly: arrows or W A S D, Space boost, Z slow, F or Enter drop a present, X roll, C dash, M map, Q easy, Esc pause. Houses: arrows to walk, Shift tiptoe, Space use, 1-4 elves, R rush. Toy Wrap: 1-4 or A S D F.'} Game controller: left stick steers, hold A (or the right trigger) to boost and tap A to drop a present, B slow, X roll, Y dash, Back map, Start pause. In houses: push the stick gently to tiptoe, A use, B tiptoe, Y elf rush, bumpers and triggers for the elves. Toy Wrap: A green, B red, X blue, Y gold.</span></div></div>
-        <div class="setrow"><div><span class="lbl">Erase this sleigh</span><span class="note">Starts this sleigh over. The other two sleighs are kept.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
+        <div class="setrow"><div><span class="lbl">Erase this game</span><span class="note">Starts this game over. The other two saved games are kept.</span></div><div class="seg"><button data-a="erase">Erase</button></div></div>
       </div>`,
       buttons: [{ label: 'Done', cls: 'green', fn: onClose }],
     });
@@ -457,7 +457,7 @@ export class UI {
     });
     c.querySelector('[data-a="erase"]').addEventListener('click', e => {
       e.stopPropagation(); S.click(); w.remove();
-      this.card({ title: 'Erase this sleigh?', html: '<p>Every delivery, star, reindeer and snow globe on this sleigh will be gone.</p>', buttons: [{ label: 'Keep it', cls: 'green', fn: onClose }, { label: 'Erase', fn: () => this.G.eraseSlot() }] });
+      this.card({ title: 'Erase this game?', html: '<p>Every delivery, star, reindeer and snow globe in this game will be gone.</p>', buttons: [{ label: 'Keep it', cls: 'green', fn: onClose }, { label: 'Erase', fn: () => this.G.eraseSlot() }] });
     });
     return w;
   }

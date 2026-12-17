@@ -139,7 +139,7 @@ class Game {
   hideTitle() { if (this.titleEl) this.titleEl.style.display = 'none'; return () => { if (this.titleEl) this.titleEl.style.display = ''; }; }
   slotLine(sv, i) {
     const h = Math.floor((sv.play || 0) / 3600), m = Math.floor((sv.play || 0) / 60) % 60;
-    return { head: `Sleigh ${i + 1} · ${this.chapterName(sv)}`, sub: `⭐ ${totalStars(sv)} · 🦌 ${sv.team || 4}/8 · ❄️ ${sv.globes.reduce((a, g) => a + g.length, 0)}/15 · ${(LEVELS[sv.level] || LEVELS.merry).name} · ${h ? h + ' h ' : ''}${m} min` };
+    return { head: `Game ${i + 1} · ${this.chapterName(sv)}`, sub: `⭐ ${totalStars(sv)} · 🦌 ${sv.team || 4}/8 · ❄️ ${sv.globes.reduce((a, g) => a + g.length, 0)}/15 · ${(LEVELS[sv.level] || LEVELS.merry).name} · ${h ? h + ' h ' : ''}${m} min` };
   }
   slotPicker() {
     if (this.titleEl) this.titleEl.style.display = 'none';
@@ -148,7 +148,7 @@ class Game {
     this.ui.slots({
       slots, current: this.slot,
       pick: i => { if (SV.peek(i)) this.switchSlot(i); else this.newGame(i, () => this.slotPicker()); },
-      erase: i => this.ui.card({ title: `Erase Sleigh ${i + 1}?`, html: '<p>Every delivery, star, reindeer and snow globe on this sleigh will be gone.</p>', buttons: [{ label: 'Keep it', cls: 'green', fn: () => this.slotPicker() }, { label: 'Erase', fn: () => { SV.wipe(i); if (i === this.slot) { this.save = SV.fresh(); this.save.settings = this.settings; } this.slotPicker(); } }] }),
+      erase: i => this.ui.card({ title: `Erase Game ${i + 1}?`, html: '<p>Every delivery, star, reindeer and snow globe in this game will be gone.</p>', buttons: [{ label: 'Keep it', cls: 'green', fn: () => this.slotPicker() }, { label: 'Erase', fn: () => { SV.wipe(i); if (i === this.slot) { this.save = SV.fresh(); this.save.settings = this.settings; } this.slotPicker(); } }] }),
       back,
     });
   }
@@ -196,7 +196,7 @@ class Game {
       title: 'Christmas Dash has grown!',
       html: `<p>There's a story now. A storm blew out ${NAMES.star} and scattered four reindeer across the sky. Every present Santa delivers puts a little light back into the Star.</p>` +
         (found.length ? `<p>You've already found <b>${found.join(', ')}</b>${sv.ended ? '. Christmas is saved: fly anywhere you like!' : '. Keep going: there\'s more to find.'}</p>` : '') +
-        '<p>New: snow globes to find, an elf workshop for candy canes, maps, and three sleighs to save in.</p>',
+        '<p>New: snow globes to find, an elf workshop for candy canes, maps, and three games to save in.</p>',
       buttons: [{ label: 'Let\'s fly!', cls: 'green', fn: () => this.startPlay() }],
     });
   }

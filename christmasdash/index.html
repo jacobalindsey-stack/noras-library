@@ -399,6 +399,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 /* ---------- phones held upright: the HUD panels shrink into their corners with the screen (--u), the
    round buttons and the gaps between them with --bs (both set by applySize() in ui.js) */
 @media (orientation:portrait) and (max-width:600px){
+  /* saved games: the name gets the whole width, Play and Erase go on a row under it */
+  .slot{flex-wrap:wrap;row-gap:6px}.sl-i{flex:1 1 calc(100% - 64px)}.sl-b{flex:1 1 100%;justify-content:flex-end}
   #easyBtn,#pauseBtn{height:44px}
   #pauseBtn{width:44px;transform:scale(var(--u));transform-origin:100% 0}#pauseBtn::before,#pauseBtn::after{top:11px;height:22px}#pauseBtn::before{left:12px}#pauseBtn::after{right:12px}
   #easyBtn{padding:0 12px 0 7px;font-size:15px;gap:6px;transform:scale(var(--u));transform-origin:0 0}

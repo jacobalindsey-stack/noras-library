@@ -338,8 +338,13 @@ export function makeKid(o = {}) {
   }, 73));
   const arms = [-1, 1].map(s => { const p = pivot(s * 0.19, 0.82, 0, part(g => { g.cyl(0.05, 0.045, 0.3, 5, pj, T(0, -0.15, 0)); g.ball(0.05, 0, skin, T(0, -0.32, 0)); }, 74 + s)); p.rotation.z = s * 0.15; body.add(p); return p; });
   // flashlight in the right hand, teddy in the left
-  const flash = part(g => { g.cyl(0.035, 0.03, 0.18, 6, '#e8c020', T(0, 0, 0, Math.PI / 2)); g.cyl(0.05, 0.035, 0.05, 6, '#c8c8d0', T(0, 0, 0.11, Math.PI / 2)); }, 76);
-  flash.position.set(0, -0.33, 0.06); arms[1].add(flash);
+  // it lies along the arm, lens past the fist, so it points wherever the arm points
+  // and the beam starts at the lens (lens, a spot the house reads; lensGlow, lit when it's on)
+  const flash = part(g => { g.cyl(0.03, 0.035, 0.18, 6, '#e8c020', T(0, 0, 0)); g.cyl(0.035, 0.05, 0.05, 6, '#c8c8d0', T(0, -0.11, 0)); }, 76);
+  flash.position.set(0, -0.33, 0.03); arms[1].add(flash);
+  const lensGlow = new THREE.Mesh(new THREE.CircleGeometry(0.044, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2, 1.5), toneMapped: false }));
+  lensGlow.rotation.x = Math.PI / 2; lensGlow.position.y = -0.137; lensGlow.visible = false; flash.add(lensGlow);
+  const lens = new THREE.Object3D(); lens.position.y = -0.14; flash.add(lens);
   const teddy = part(g => { g.ball(0.07, 1, '#a8703a', T(0, 0, 0)); g.ball(0.05, 1, '#a8703a', T(0, 0.09, 0)); g.ball(0.02, 0, '#a8703a', T(-0.04, 0.13, 0)); g.ball(0.02, 0, '#a8703a', T(0.04, 0.13, 0)); g.ball(0.015, 0, '#2a1a10', T(0, 0.09, 0.05)); }, 77);
   teddy.position.set(0.02, -0.36, 0.06); arms[0].add(teddy);
   const head = new THREE.Group(); head.position.y = 1.02; body.add(head);
@@ -354,7 +359,7 @@ export function makeKid(o = {}) {
   // the open mouth when they gasp
   const mouth = part(g => g.ball(0.03, 0, '#5a1a1a', T(0, 0, 0, 0, 0, 0, 1, 1.3, 0.5)), 79);
   mouth.position.set(0, -0.07, 0.15); mouth.visible = false; head.add(mouth);
-  root.userData = { body, legs, arms, head, flash, mouth, phase: 0, t: 0 };
+  root.userData = { body, legs, arms, head, flash, lens, lensGlow, mouth, phase: 0, t: 0 };
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
   return root;
 }
@@ -364,7 +369,7 @@ export function animKid(k, dt, pose = 'idle') {
   const s = Math.sin(u.phase);
   u.legs[0].rotation.x = pose === 'walk' ? s * 0.5 : 0; u.legs[1].rotation.x = pose === 'walk' ? -s * 0.5 : 0;
   u.arms[0].rotation.x = pose === 'walk' ? -s * 0.3 : -0.3;
-  u.arms[1].rotation.x = pose === 'gasp' ? -2.6 : pose === 'search' || pose === 'walk' ? -1.25 : -0.2;
+  u.arms[1].rotation.x = pose === 'gasp' ? (u.lensGlow.visible ? -1.36 : -2.6) : pose === 'search' ? -1.36 : pose === 'walk' ? -1.25 : -0.2; // a lit flashlight stays on Santa
   u.arms[0].rotation.x = pose === 'gasp' ? -2.6 : u.arms[0].rotation.x;
   u.mouth.visible = pose === 'gasp' || pose === 'yawn';
   u.head.rotation.x = pose === 'yawn' ? -0.3 : 0;

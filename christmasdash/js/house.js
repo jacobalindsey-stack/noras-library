@@ -821,13 +821,18 @@ export class House {
       K.sweepT -= dt;
       // the flashlight sweeps the room
       const base = K.look, sw = Math.sin((5 - K.sweepT) * 1.25) * 0.85;
-      const yaw = base + sw;
       const eye = K.eye;
+      // once they've seen Santa the flashlight stays on him
+      if (this.caught) K.yaw = (K.yaw ?? base + sw) + angDiff(K.yaw ?? base + sw, Math.atan2(this.santa.pos.x - eye.x, this.santa.pos.z - eye.z)) * Math.min(1, dt * 5); else K.yaw = null;
+      const yaw = this.caught ? K.yaw : base + sw;
       const dir = new THREE.Vector3(Math.sin(yaw), -0.22, Math.cos(yaw)).normalize();
-      this.flash.position.copy(eye); this.flash.target.position.copy(eye).addScaledVector(dir, 6); this.flash.intensity = damp(this.flash.intensity, 26, 6, dt);
-      this.beam.visible = true; this.beam.position.copy(eye); this.beam.lookAt(eye.clone().add(dir)); 
       if (K.kind === 'door' || K.kind === 'sofa') { K.obj.rotation.y = yaw; animKid(K.obj, dt, 'search'); }
       if (K.kind === 'bun') { K.obj.rotation.y = yaw; }
+      // the light starts at the flashlight's lens (the pebble phone for a bun), not the face
+      const src = this.beamFrom(K);
+      this.flash.position.copy(src); this.flash.target.position.copy(src).addScaledVector(dir, 6); this.flash.intensity = damp(this.flash.intensity, 26, 6, dt);
+      this.beam.visible = true; this.beam.position.copy(src); this.beam.lookAt(src.clone().add(dir));
+      if (K.obj && K.obj.userData.lensGlow) K.obj.userData.lensGlow.visible = true;
       // is Santa in the beam?
       const s = this.santa, to = new THREE.Vector3(s.pos.x - eye.x, 0, s.pos.z - eye.z), dist = to.length();
       to.normalize();
@@ -837,6 +842,7 @@ export class House {
     } else if (K.state === 'back') {
       K.t += 0; K.backT -= dt;
       this.flash.intensity = damp(this.flash.intensity, 0, 8, dt); this.beam.visible = false;
+      if (K.obj && K.obj.userData.lensGlow) K.obj.userData.lensGlow.visible = false;
       if (K.kind === 'door') { K.obj.position.lerp(K.home, Math.min(1, dt * 3)); animKid(K.obj, dt, 'walk'); K.obj.rotation.y = Math.PI; }
       if (K.backT <= 0) {
         if (K.kind === 'door') { K.obj.visible = false; K.door.rotation.y = 0; S.door(K.home, false); }
@@ -861,6 +867,12 @@ export class House {
     else if (K.kind === 'sofa') { K.obj.rotation.set(0, K.look, 0); K.obj.position.copy(K.out); K.eye = K.out.clone().setY(1.1); }
     else if (K.kind === 'bun') { K.pebble.visible = true; K.eye = K.out.clone().setY(0.9); }
     this.flash.intensity = 0;
+  }
+  // where the flashlight beam starts: the lens in the child's hand, or the bun's pebble phone
+  beamFrom(K) {
+    const src = K.kind === 'bun' ? K.pebble : K.obj && K.obj.userData.lens, v = this._bsrc || (this._bsrc = new THREE.Vector3());
+    if (!src) return v.copy(K.eye);
+    K.obj.updateMatrixWorld(true); return src.getWorldPosition(v);
   }
   kidBack() {
     const K = this.kid; K.state = 'back'; K.backT = 1.0;
