@@ -29,13 +29,20 @@ Blackthorn Manor III (`blackthorn3.html`) is a hidden test page, not on the
 shelves: it is not in `games.js`, so only its address reaches it. **Dec 12
 2026:** Milestone 1, "The Toy House": the Grand Foyer in 1893, now and 2193,
 built `blackthorn3/index.html` from the `claude/blackthorn3-thirteenth-hour`
-branch of reimagined-chainsaw (now 867ddc5, v0.1.1). Saves under `bm3.` keys
+branch of reimagined-chainsaw (now 5d70c3f, v0.2.0). Saves under `bm3.` keys
 (three files, two backups each, and an IndexedDB copy). Played start to
 finish by a bot through the real controls; every screen checked at 12 sizes.
 **Dec 13 2026:** a new title: the real Foyer plays behind a pixel logo and
 sweeps through 1893, now and 2193 with each heroine and Soot (the three I's of
 III are the three times); the IndexedDB save copy now commits each write at
-once. Saves unchanged.
+once. Saves unchanged. **Dec 17 2026 (v0.2.0):** Chapter One, the Gaiety Theatre. At
+midnight Old Tock strikes thirteen and his hours fly through the west door into
+a lost theatre with two times (Hallowe'en 1893 and the Lost time). Juniper
+meets young Hester, learns Card Throw, and Soot (playable on gold paw prints)
+climbs to the flies for Hour I; the Encore, a giant marionette of props, is the
+first boss; Hour II and two new cats (Footlights, Ticket) come home. Played end
+to end by a bot on normal and Easy; screens, touch, saves and speed checked.
+Old v0.1 saves start the new prologue and keep everything they had.
 
 Adriatica II also lives at the old subdomain adriatica2.noralindsey.com until
 that is retired. Its folder build loads React and three.js from unpkg and its
