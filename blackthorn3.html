@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '0.5.0';       // Chapter Three: The Clockmaker's Shop
+const GAME_VERSION = '0.5.1';       // Chapter Three: The Clockmaker's Shop
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -407,19 +407,25 @@ const In = {
   },
 
   /* ---- keyboard ---- */
+  /* PC keys: WASD or arrows walk; Space, K or Enter act (and confirm in menus); J magic; L or Shift dash;
+     Q/E change spell; T flips time; I calls Soot; Esc opens the book (and backs out of menus) */
   KEYMAP: {
     ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D', KeyA: 'L', KeyD: 'R', KeyW: 'U', KeyS: 'D',
-    KeyJ: 'cast', KeyZ: 'cast', KeyK: 'act', KeyX: 'act', Space: 'act', KeyL: 'dash', KeyC: 'dash', KeyI: 'cat', KeyV: 'cat',
-    KeyQ: 'prev', KeyE: 'next', Enter: 'menu', Escape: 'menu', Tab: 'guide', KeyG: 'guide', KeyH: 'hint',
+    KeyJ: 'cast', KeyZ: 'cast', KeyK: 'act', KeyX: 'act', Space: 'act', Enter: 'act', NumpadEnter: 'act',
+    KeyL: 'dash', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyI: 'cat', KeyV: 'cat',
+    KeyQ: 'prev', KeyE: 'next', KeyT: 'cycle', Escape: 'menu', Backspace: 'menu', Tab: 'guide', KeyG: 'guide', KeyH: 'hint',
     Digit1: 'h1', Digit2: 'h2', Digit3: 'h3', KeyM: 'mute', KeyF: 'full'
   },
   kDown(e) {
     if (this.typing) return;                    // never while a name is being typed
+    if (e.ctrlKey || e.metaKey || e.altKey) return;   // leave browser shortcuts alone
     const k = this.KEYMAP[e.code]; if (!k) return;
-    if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    e.preventDefault();
     this.lastDevice = 'key'; if (Scr.touch) Scr.controlsHidden = true;
     Snd.unlock();
-    if (this.keys[e.code]) return; this.keys[e.code] = true;
+    // a held arrow keeps moving through a menu; every other key counts once per press
+    if (this.keys[e.code]) { if (e.repeat && k.length === 1 && Game.modal()) Ui.key(k); return; }
+    this.keys[e.code] = true;
     if (k.length > 1) {
       this.held[k] = true;
       if (k === 'full') { Ui.toggleFull(); return; }
@@ -1339,7 +1345,7 @@ const NPCS = {
   elias: { w: 24, h: 36, skin: C.skin0, hair: '#d9d4cc', coat: '#5c4632', coatD: '#3d2e20', shirt: '#efe6d2', legs: '#3a3030', shoe: '#1d1614', apron: '#8a6a44', specs: true, beard: '#e8e2d8' },
   maid: { w: 24, h: 34, skin: C.skin0, hair: '#4a2c1c', coat: '#25202c', coatD: '#16121c', shirt: '#25202c', legs: '#25202c', shoe: '#120e14', apron: '#f4ecd8', cap: true, tray: true, skirt: true },
   gent: { w: 24, h: 36, skin: '#e8b890', hair: '#3a2a20', coat: '#1d2233', coatD: '#11141f', shirt: '#f4ecd8', legs: '#1d2233', shoe: '#0e0e12', tie: '#c2455a', tash: true },
-  lady: { w: 26, h: 36, skin: C.skin0, hair: '#2e1f2a', coat: '#2f6a62', coatD: '#1d4842', shirt: '#2f6a62', legs: '#2f6a62', shoe: '#2f6a62', skirt: true, bustle: true, fan: '#f0c8d8' },
+  lady: { w: 26, h: 36, skin: '#6b4226', hair: '#2e1f2a', coat: '#2f6a62', coatD: '#1d4842', shirt: '#2f6a62', legs: '#2f6a62', shoe: '#2f6a62', skirt: true, bustle: true, fan: '#f0c8d8' },
   bust: { w: 22, h: 30, marble: true }
 };
 function paintNpc(x, id, dir, f) {
@@ -1625,7 +1631,7 @@ const FIG_BUILD = {
   /* the three heroines: chibi, a big head, Nora's orange hair */
   hero(F, who) {
     const P = HEROES[who], R = F.root, J = F.J;
-    F.stride = 0.75;
+    F.stride = 0.95;
     const body = J.body = fj(R, [0, 0, 0]);
     const wren = who === 'wren';
     // legs and shoes
@@ -1754,7 +1760,7 @@ const FIG_BUILD = {
   /* cats: Soot, Footlights, Ticket */
   cat(F, P) {
     const R = F.root, J = F.J, s = P.size || 1;
-    F.stride = 0.55 * s;
+    F.stride = 0.72 * s;
     R.scale.setScalar(s);
     const body = J.body = fj(R, [0, 0, -3.0]);            // the pivot at the hips, so a cat can sit
     const leg = P.leg || P.fur;
@@ -1851,12 +1857,19 @@ const FIG_BUILD = {
 Figure.prototype.face = function (H, P, o) {
   const J = this.J, sm = o.small ? 0.8 : 1;
   J.eyes = [];
+  // on deeper skin tones a soft white round each eye keeps the face readable
+  const sk = new THREE.Color(P.skin || '#f2c9a0'), deep = sk.r * 0.3 + sk.g * 0.59 + sk.b * 0.11 < 0.45;
   for (const s of [-1, 1]) {
-    const e = fp(H, 'sph', o.eye, [0.9 * sm, 1.25 * sm, 0.6], [s * 2.2 * sm, o.y, o.z], { shadow: false, glow: 0.05 });
+    if (deep) fp(H, 'sph', '#f4ecdc', [1.25 * sm, 1.55 * sm, 0.5], [s * 2.2 * sm, o.y, o.z - 0.12], { shadow: false, glow: 0.25 });
+    const e = fp(H, 'sph', o.eye, [1.0 * sm, 1.35 * sm, 0.6], [s * 2.2 * sm, o.y, o.z], { shadow: false, glow: 0.05 });
     fp(e, 'sph', '#ffffff', [0.35, 0.3, 0.5], [0.3, 0.4, 0.5], { shadow: false, glow: 0.9 });
     e.userData.sy = sm; J.eyes.push(e);
   }
   if (!o.small) for (const s of [-1, 1]) fp(H, 'sph', '#f0a0a0', [1.0, 0.5, 0.3], [s * 3.6, o.y - 1.6, o.z - 0.6], { shadow: false, glow: 0.3, rot: [0, s * 0.5, 0] });
+  // soft brows and a nose bead give the face a little more character
+  const brow = new THREE.Color(P.hair || '#3a2a22').multiplyScalar(0.7).getStyle(), nose = sk.clone().multiplyScalar(0.86).getStyle();
+  for (const s of [-1, 1]) fp(H, 'sph', brow, [1.05 * sm, 0.28, 0.3], [s * 2.3 * sm, o.y + 1.75 * sm, o.z - 0.25], { shadow: false, rot: [0, 0, -s * 0.12] });
+  fp(H, 'sph', nose, [0.55 * sm, 0.45 * sm, 0.4], [0, o.y - 1.05 * sm, o.z + 0.15], { shadow: false });
   J.mouth = fp(H, 'sph', '#8e2a3c', [0.8 * sm, 0.35, 0.4], [0, o.y - 2.4 * sm, o.z + 0.1], { shadow: false, glow: 0.1 });
 };
 
@@ -3692,6 +3705,8 @@ const Ui = {
     const list = this.hits.filter(h => h.focusable && h.fn);
     if (!list.length) return;
     let i = list.findIndex(h => h.id === this.focusId);
+    // nothing picked yet: start on the first real choice, never on Back
+    if (i < 0) { const j = this.confirm ? list.findIndex(h => h.id === 'no') : list.findIndex(h => h.id !== 'back' && h.id !== 'no' && h.id !== 'full'); i = j < 0 ? -1 : j; if (i >= 0 && 'UDLR'.includes(k)) { this.focusId = list[i].id; return; } }
     if (k === 'menu') { const b = list.find(h => h.id === 'back' || h.id === 'no'); if (b) { b.fn(); Snd.sfx('ui'); } else if (Game.state === 'play' && this.page) this.closeMenu(); return; }
     if (k === 'act' || k === 'cast') { if (i < 0) i = 0; const h = list[i]; if (h) { Snd.sfx('ui'); h.fn(); } return; }
     if (k === 'prev' && this.page === 'menu') { this.tabStep(-1); return; } if (k === 'next' && this.page === 'menu') { this.tabStep(1); return; }
@@ -3911,7 +3926,7 @@ const Ui = {
   },
   drawKeys() {
     const p = Scr.R.panelBtn; if (!p) return;
-    const src = Game.ctl === 'soot' ? ['Arrows/WASD: prowl', 'J or Z: meow', 'K, X or Space: swat', 'L or C: pounce', 'I or V: back to Juniper', 'T: flip time', 'Esc: book'] : ['Arrows/WASD: move', 'J or Z: magic', 'Q and E: change spell', 'K, X or Space: act', 'L or C: dash', 'I or V: ' + NAMES.soot, 'T: flip time', 'Esc: book', 'F: full screen'];
+    const src = Game.ctl === 'soot' ? ['WASD or arrows: prowl', 'Space or K: swat', 'J: meow', 'L or Shift: pounce', 'I: back to Juniper', 'T: flip time', 'Esc: book'] : ['WASD or arrows: move', 'Space or K: act', 'J: magic', 'Q and E: change spell', 'L or Shift: dash', 'I: ' + NAMES.soot, 'T: flip time', 'Esc: book', 'F: full screen'];
     const lines = []; for (const l of src) for (const w of this.wrap(l, p.w - 24, 'small')) lines.push(w);
     let y = p.y + p.h - 12 - lines.length * this.lineH('small');
     for (const l of lines) { this.text(l, p.x + 12, y, 'small', UIC.dim); y += this.lineH('small'); }
@@ -4017,7 +4032,7 @@ const Ui = {
     const v = Scr.view, w = Math.min(Scr.w - 24, 520), x = (Scr.w - w) / 2;
     const lines = Scr.touch && !Scr.controlsHidden
       ? ['Put a thumb down anywhere on the left and slide to walk.', 'CAST uses magic (the arrows by it change spells). DASH is a cartwheel. ACT looks, talks and opens.', 'The ' + NAMES.soot + ' button sends him sniffing for secrets. On gold paw prints it lets you BE ' + NAMES.soot + ': meow, pounce, swat, and fit where people can\'t.', 'The two time buttons at the top flip the place between Then and Lost. ' + NAMES.soot + ' has to be close by.']
-      : ['Arrows or WASD to walk. J magic, Q/E change spell, K act, L dash, I Soot.', 'ACT looks, talks, opens and pets.', 'Soot sniffs for secrets. On gold paw prints, I lets you play as Soot: meow, pounce, swat.', 'T flips the place between Then and Lost (Soot has to be close). Esc opens the book.'];
+      : ['WASD or arrows to walk. Space (or K) acts: looks, talks, opens and pets. Enter does too, and picks things in menus.', 'J casts magic, Q and E change spell, L or Shift dashes, I calls Soot.', 'Soot sniffs for secrets. On gold paw prints, I lets you play as Soot: meow, pounce, swat.', 'T flips the place between Then and Lost (Soot has to be close). Esc opens the book.'];
     const all = []; for (const l of lines) for (const s of this.wrap(l, w - 32, 'dlg')) all.push(s);
     const h = 60 + all.length * this.lineH('dlg') + 56;
     const y = Math.max(Scr.safe.t + 8, (Scr.h - h) / 2);
@@ -4817,7 +4832,7 @@ Object.assign(NPCS, {
       r('#6a4a2a', cx - 5, Hd, 10, 2);
       if (dir !== 1) { r('#5fa36a', cx - 6, Hd + 2, 12, 2); r('#8fd39a', cx - 6, Hd + 2, 12, 1); }     // the green visor
       r('#c2455a', cx - 8, T + 3, 2, 1); r('#c2455a', cx + 6, T + 3, 2, 1); } },                         // sleeve garters
-  stagehand: { w: 24, h: 35, skin: '#e8b890', hair: '#3a2a20', coat: '#c9bfa8', coatD: '#9a8f78', shirt: '#c9bfa8', legs: '#4a3a2a', shoe: '#1d1614', tash: true,
+  stagehand: { w: 24, h: 35, skin: '#a8724a', hair: '#3a2a20', coat: '#c9bfa8', coatD: '#9a8f78', shirt: '#c9bfa8', legs: '#4a3a2a', shoe: '#1d1614', tash: true,
     extra(x, dir, o) { const { r, cx, Hd, T } = o;
       r('#4a3a2a', cx - 6, Hd - 1, 12, 3); r('#5c4a36', cx - 6, Hd - 1, 12, 1); if (dir !== 1) r('#4a3a2a', cx - 2, Hd + 2, 8, 1);   // the flat cap
       if (dir !== 1) { r('#5c3524', cx - 4, T, 1, 12); r('#5c3524', cx + 3, T, 1, 12); }               // braces
@@ -4840,11 +4855,11 @@ Object.assign(NPCS, {
     extra(x, dir, o) { const { r, cx, Hd, T } = o;
       r('#1a2448', cx - 6, Hd - 1, 12, 3); r('#e0ac3c', cx - 2, Hd, 4, 1); if (dir !== 1) r('#0d1020', cx - 6, Hd + 2, 12, 1);   // the peaked cap
       if (dir !== 1) for (let i = 0; i < 3; i++) r('#e0ac3c', cx - 1, T + 2 + i * 3, 2, 1); } },
-  chippy: { w: 24, h: 35, skin: '#f0c4a0', hair: '#c9c2b0', coat: '#f4ecd8', coatD: '#d8ccb0', shirt: '#f4ecd8', legs: '#3a3030', shoe: '#1d1614', apron: '#f4ecd8', tash: true,
+  chippy: { w: 24, h: 35, skin: '#c89068', hair: '#c9c2b0', coat: '#f4ecd8', coatD: '#d8ccb0', shirt: '#f4ecd8', legs: '#3a3030', shoe: '#1d1614', apron: '#f4ecd8', tash: true,
     extra(x, dir, o) { const { r, cx, Hd } = o; r('#f4ecd8', cx - 5, Hd - 3, 10, 4); r('#d8ccb0', cx - 5, Hd, 10, 1); } },
   bather: { w: 24, h: 34, skin: '#f0c4a0', hair: '#3a2a20', coat: '#2a3a6a', coatD: '#1a2448', shirt: '#f4ecd8', legs: '#f0c4a0', shoe: '#f0c4a0', tash: true,
     extra(x, dir, o) { const { r, cx, T } = o; for (let i = 0; i < 4; i++) r('#f4ecd8', cx - 6, T + 1 + i * 3, 12, 1); } },
-  bandsman: { w: 24, h: 36, skin: C.skin0, hair: '#3a2a20', coat: '#8e1f33', coatD: '#5a1424', shirt: '#e0ac3c', legs: '#1d2233', shoe: '#0e0e12', tash: true,
+  bandsman: { w: 24, h: 36, skin: '#8a5a3c', hair: '#3a2a20', coat: '#8e1f33', coatD: '#5a1424', shirt: '#e0ac3c', legs: '#1d2233', shoe: '#0e0e12', tash: true,
     extra(x, dir, o) { const { r, cx, Hd, T } = o; r('#1d2233', cx - 5, Hd - 2, 10, 3); r('#e0ac3c', cx - 5, Hd, 10, 1); if (dir !== 1) { r('#e0ac3c', cx - 6, T + 1, 12, 1); } } },
   flapper: { w: 24, h: 35, skin: '#efd2b4', hair: '#1d1614', coat: '#7fb8c8', coatD: '#5a8a9a', shirt: '#7fb8c8', legs: '#efd2b4', shoe: '#f4ecd8', skirt: true,
     extra(x, dir, o) { const { r, cx, Hd } = o; r('#f4ecd8', cx - 6, Hd - 1, 12, 2); r('#f4ecd8', cx - 4, Hd - 3, 8, 2); r('#c2455a', cx - 4, Hd, 8, 1); } },
@@ -4854,11 +4869,11 @@ Object.assign(NPCS, {
   /* ---- Chapter Three: Tinker's Row, December 1892 ---- */
   lamplighter: { w: 24, h: 36, skin: '#e8b890', hair: '#5c3524', coat: '#2e4a3a', coatD: '#1e3226', shirt: '#efe6d2', legs: '#2a2630', shoe: '#120e14', tash: true,
     extra(x, dir, o) { const { r, cx, Hd, T } = o; r('#1d1a22', cx - 6, Hd - 1, 12, 2); r('#1d1a22', cx - 4, Hd - 4, 8, 3); if (dir !== 1) r('#e0ac3c', cx + 7, T - 14, 2, 26); } },
-  caroler: { w: 24, h: 35, skin: '#f0d0b0', hair: '#7a3e1a', coat: '#8e1f33', coatD: '#5a1424', shirt: '#efe6d2', legs: '#8e1f33', shoe: '#1d1614', skirt: true,
+  caroler: { w: 24, h: 35, skin: '#8a5a3c', hair: '#7a3e1a', coat: '#8e1f33', coatD: '#5a1424', shirt: '#efe6d2', legs: '#8e1f33', shoe: '#1d1614', skirt: true,
     extra(x, dir, o) { const { r, cx, Hd, T } = o; r('#efe6d2', cx - 7, Hd - 2, 14, 3); r('#2e4a3a', cx - 6, Hd, 12, 1); if (dir !== 1) r('#f4ecd8', cx - 3, T + 4, 6, 4); } },
   caroler2: { w: 22, h: 30, skin: '#f0d0b0', hair: '#e0c070', coat: '#2a3a6a', coatD: '#1a2448', shirt: '#efe6d2', legs: '#3a3030', shoe: '#1d1614',
     extra(x, dir, o) { const { r, cx, T } = o; r('#c2455a', cx - 6, T - 1, 12, 2); r('#f4ecd8', cx - 6, T - 1, 2, 2); r('#c2455a', cx + 3, T + 1, 2, 5); } },
-  chestnut: { w: 24, h: 35, skin: '#e8b890', hair: '#3a2a20', coat: '#5c4632', coatD: '#3d2e20', shirt: '#efe6d2', legs: '#3a3030', shoe: '#1d1614', apron: '#c9b896', tash: true,
+  chestnut: { w: 24, h: 35, skin: '#6b4226', hair: '#3a2a20', coat: '#5c4632', coatD: '#3d2e20', shirt: '#efe6d2', legs: '#3a3030', shoe: '#1d1614', apron: '#c9b896', tash: true,
     extra(x, dir, o) { const { r, cx, Hd } = o; r('#4a3a2e', cx - 6, Hd - 1, 12, 3); r('#4a3a2e', cx - 7, Hd + 1, 9, 1); } },
   mainspring: { w: 24, h: 17, custom(x, dir, f, o) { paintCat(o, dir, f, { big: true, fur: '#8a5a34', dark: '#4e301a', light: '#b98252', belly: '#e8d0a8', eye: '#9fd36b' }); } },
   pip: { w: 14, h: 11, custom(x, dir, f, o) { paintCat(o, dir, f, { fur: '#e08a3a', dark: '#a85a1a', light: '#f2b45a', chest: '#f4ecd8', paws: '#f4ecd8', eye: '#7fd0ff' }); } },
