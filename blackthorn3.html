@@ -780,7 +780,7 @@ const Gfx = {
           float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, g.sat);
           c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), g.con);
           l = dot(c, vec3(0.299, 0.587, 0.114));
-          c += g.split * (vec3(-0.01, 0.002, 0.02) * (1.0 - smoothstep(0.0, 0.35, l)) + vec3(0.035, 0.015, -0.02) * smoothstep(0.45, 1.0, l));
+          c += g.split * (vec3(-0.004, 0.0, 0.01) * (1.0 - smoothstep(0.0, 0.35, l)) + vec3(0.035, 0.015, -0.02) * smoothstep(0.45, 1.0, l));
           vec2 q = uv - 0.5; c *= 1.0 - g.vig * smoothstep(0.25, 0.85, dot(q, q) * 2.2);
           return c; }
         float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -2073,7 +2073,7 @@ const APPLY = {
 
 /* the cats' looks */
 const CAT_LOOKS = {
-  soot: { fur: '#1a1520', dark: '#0d0a14', muzzle: '#231c2c', eye: C.eye, eyeGlow: 1.3, size: 1.0 },
+  soot: { fur: '#1e1a1a', dark: '#0f0c0c', muzzle: '#2a2424', eye: C.eye, eyeGlow: 1.3, size: 1.0 },
   footlights: { fur: '#d9822b', dark: '#a85a1a', belly: '#f4dcb0', muzzle: '#f4dcb0', tip: '#f2b45a', eye: '#7fd36b', bow: '#c2455a', stripes: true, size: 1.28 },
   barnacle: { fur: '#8d909a', dark: '#5e616b', belly: '#d7d2c8', muzzle: '#d7d2c8', eye: '#ffc75a', fold: true, size: 1.34 },
   pebble: { fur: '#9a9ca6', dark: '#5e616b', chest: '#f4ecd8', paws: '#f4ecd8', muzzle: '#f4ecd8', eye: '#7fd36b', size: 0.62 },
@@ -2094,8 +2094,9 @@ function makeFigure(id, o) {
   if (HEROES[id]) return new Figure('hero', id, { glow: 0.16, blobW: o.blobW || 14 });
   if (CAT_LOOKS[id]) {
     const L = CAT_LOOKS[id];
-    // Soot: black fur with a violet sheen, so he never vanishes into the dark
-    const before = id === 'soot' ? F => F.root.traverse(m => { if (m.isMesh && m.material.color && m.material.color.getHex() === 0x1a1520) m.material = figMat('#1a1520', 0, { emissive: '#4a3470', ei: 0.35 }); }) : null;
+    // Soot: black fur with a soft warm-grey sheen, so he never vanishes into the dark (a violet
+    // sheen read as navy blue under the cool night grades: Jacob, Dec 18)
+    const before = id === 'soot' ? F => F.root.traverse(m => { if (m.isMesh && m.material.color && m.material.color.getHex() === 0x1e1a1a) m.material = figMat('#1e1a1a', 0, { emissive: '#3e3434', ei: 0.32 }); }) : null;
     return new Figure('cat', L, { glow: id === 'soot' ? 0.0 : 0.12, blobW: (o.blobW || 12) * L.size, before });
   }
   if (id === 'bun' || id === 'minute' || id === 'bust') return new Figure(id, id, { glow: o.glow !== undefined ? o.glow : 0.15, blobW: o.blobW || 10, blob: id !== 'bust' });
@@ -11669,7 +11670,7 @@ const Galloper = {
     ['#ffb0d0', '#ffd36a', '#9fd0ff'].forEach((c, i) => { const m = FProp.balloon(c, true); m.position.set(-0.4 + i * 0.4, 3.0 + (i % 2) * 0.3, 0); m.scale.setScalar(1.6); E.balloons.add(m); });
     // a little Soot, for when he leaps on and rides (the real one waits where he was)
     E.rider = new THREE.Group(); E.rider.position.set(0, 0.42, -0.02); E.inner.add(E.rider); E.rider.visible = false;
-    { const fur = colMat('#1a1520', { rough: 0.6, emissive: new THREE.Color('#4a3470'), ei: 0.35 }), eye = glowMat('#ffe14d', 1.6);
+    { const fur = colMat('#1e1a1a', { rough: 0.6, emissive: new THREE.Color('#3e3434'), ei: 0.35 }), eye = glowMat('#ffe14d', 1.6);
       const bd = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), fur); bd.scale.set(0.8, 0.8, 1.3); E.rider.add(bd);
       const hd = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), fur); hd.position.set(0, 0.1, 0.1); E.rider.add(hd);
       for (const s of [-1, 1]) { const ea = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 4), fur); ea.position.set(s * 0.045, 0.18, 0.1); E.rider.add(ea); const ey = new THREE.Mesh(new THREE.SphereGeometry(0.016, 5, 4), eye); ey.position.set(s * 0.03, 0.11, 0.17); E.rider.add(ey); }
@@ -12868,7 +12869,7 @@ const Glim = {
       E.bigBell = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.4, 14, 1, true), colMat('#e08ad0', { side: THREE.DoubleSide, emissive: new THREE.Color('#5a1a4a'), ei: 0.6 })); E.bigBell.position.y = 1.6; E.bigBell.rotation.x = Math.PI; E.flower.add(E.bigBell); }
     // a little Soot, crouched over him with both front paws (the real one waits where he was)
     E.paws = new THREE.Group(); E.root.add(E.paws); E.paws.visible = false;
-    { const fur = colMat('#1a1520', { rough: 0.6, emissive: new THREE.Color('#4a3470'), ei: 0.35 }), eye = glowMat('#ffe14d', 1.6);
+    { const fur = colMat('#1e1a1a', { rough: 0.6, emissive: new THREE.Color('#3e3434'), ei: 0.35 }), eye = glowMat('#ffe14d', 1.6);
       const bd = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), fur); bd.scale.set(0.9, 0.75, 1.3); bd.position.set(0, 0.32, -0.3); E.paws.add(bd);
       const hd = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), fur); hd.position.set(0, 0.5, 0.1); E.paws.add(hd);
       for (const s of [-1, 1]) { const ea = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.15, 4), fur); ea.position.set(s * 0.11, 0.7, 0.08); E.paws.add(ea); const ey = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), eye); ey.position.set(s * 0.08, 0.53, 0.27); E.paws.add(ey); const pw = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), fur); pw.position.set(s * 0.14, 0.12, 0.42); E.paws.add(pw); }
@@ -14906,7 +14907,7 @@ const Hour13 = {
     E.small = new THREE.Group(); E.root.add(E.small); E.small.visible = false;
     { const h = new THREE.Mesh(boxGeo(0.08, 0.06, 0.8), glowMat('#ffe08a', 1.6)); h.position.y = 0.2; E.small.add(h); const tp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), glowMat('#ffe08a', 1.6)); tp.rotation.x = Math.PI / 2; tp.position.set(0, 0.2, 0.5); E.small.add(tp); }
     E.cat = new THREE.Group(); E.root.add(E.cat); E.cat.visible = false;
-    { const fur = colMat('#1a1520', { rough: 0.6, emissive: new THREE.Color('#4a3470'), ei: 0.4 }), eye = glowMat('#ffe14d', 1.8);
+    { const fur = colMat('#1e1a1a', { rough: 0.6, emissive: new THREE.Color('#3e3434'), ei: 0.4 }), eye = glowMat('#ffe14d', 1.8);
       const bd = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), fur); bd.scale.set(1.2, 0.6, 1.0); bd.position.y = 0.25; E.cat.add(bd);
       const hd = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), fur); hd.position.set(0.25, 0.35, 0.15); E.cat.add(hd);
       for (const s of [-1, 1]) { const ea = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 4), fur); ea.position.set(0.25 + s * 0.09, 0.52, 0.12); E.cat.add(ea); const ey = new THREE.Mesh(new THREE.SphereGeometry(0.03, 5, 4), eye); ey.position.set(0.25 + s * 0.07, 0.38, 0.31); E.cat.add(ey); } }
