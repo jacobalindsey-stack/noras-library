@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '0.6.0';       // Chapter Four: Merriweather's Fair
+const GAME_VERSION = '0.7.0';       // Chapter Five: Sloe's Cottage
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -228,7 +228,11 @@ const NAMES = {
   fair: "Merriweather's Fair",   // Chapter Four's lost place: a travelling fair on its last night, October 1951
   candyfloss: 'Candyfloss',     // the fair's big fluffy cream cat
   tuppence: 'Tuppence',         // the tortoiseshell kitten hiding round the fair
-  galloper: 'The Galloper'      // the fair's boss: the carousel's golden lead horse, seventy years on the run
+  galloper: 'The Galloper',     // the fair's boss: the carousel's golden lead horse, seventy years on the run
+  sloe: "Sloe's Cottage",      // Chapter Five's lost place: Sloe Blackthorn's cottage on the moor, All Hallows' Eve 1693
+  bramble: 'Bramble',           // the moor's big grey cat with tufted ears, who lives in the standing stones
+  thimble: 'Thimble',           // the little white kitten hiding round the moor
+  glim: 'Old Glim'              // Chapter Five's boss: the bog light, who leads travellers round in circles
 };
 function heroineName(h) { return h === 'juniper' ? NAMES.juniper : h === 'wren' ? NAMES.wren : NAMES.hester; }
 
@@ -2048,6 +2052,14 @@ const APPLY = {
     for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; fp(body, 'cyl', '#e0ac3c', [0.8, 0.2, 0.8], [Math.sin(a) * 3.4, topY - 3.2, Math.cos(a) * 3.1], { rot: [Math.PI / 2, 0, 0], glow: 0.3 }); }
   },
   merri(F, D, H) { topHat3(H, '#c2455a'); },
+  sloe(F, D, H, body, topY) {
+    // Sloe Blackthorn at nineteen: long black hair, a sprig of heather and a green shawl
+    fp(H, 'sph', '#1d1418', [5.6, 3.8, 5.4], [0, 8.4, -0.8]); fp(H, 'box', '#1d1418', [5.0, 7.0, 1.6], [0, 4.0, -2.8]);
+    fp(H, 'sph', '#9a5ac8', [1.0, 1.0, 1.0], [2.4, 9.0, 1.4], { glow: 0.2 }); fp(H, 'sph', '#6fcf97', [1.2, 0.5, 0.8], [2.9, 8.6, 1.6]);
+    fp(body, 'cyl0.6', '#3e5a3a', [7.2, 3.2, 6.6], [0, topY - 1.6, 0]);
+  },
+  shepherd(F, D, H, body) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#5c4632', [7.6, 0.4, 7.4], [0, 0, 0]); fp(T, 'cyl', '#5c4632', [5.0, 1.8, 4.8], [0, 1.0, 0]); fp(body, 'cyl', '#8a6a3a', [0.6, 26, 0.6], [5.6, 10, 1.2]); fp(body, 'ring', '#8a6a3a', [1.6, 1.6, 1.6], [6.6, 23, 1.2]); },
+  goosegirl(F, D, H) { fp(H, 'hemi', '#e8dcc0', [6.2, 3.6, 6.0], [0, 7.8, -0.6]); },
   bust(F, C) { for (const e of F.J.eyes) e.visible = (C.wake || 0) > 0.5; F.J.head.rotation.y = (C.wake || 0) * 0.25; }
 };
 
@@ -2061,7 +2073,9 @@ const CAT_LOOKS = {
   mainspring: { fur: '#8a5a34', dark: '#4e301a', belly: '#e8d0a8', muzzle: '#e8d0a8', tip: '#b98252', eye: '#9fd36b', stripes: true, size: 1.3 },
   pip: { fur: '#e08a3a', dark: '#a85a1a', chest: '#f4ecd8', paws: '#f4ecd8', muzzle: '#f4ecd8', eye: '#7fd0ff', stripes: true, size: 0.6 },
   candyfloss: { fur: '#f2e4dc', dark: '#d8bcb0', belly: '#fff6f0', muzzle: '#fff6f0', tip: '#fff6f0', eye: '#7fb0ff', size: 1.36 },
-  tuppence: { fur: '#3a2a22', dark: '#1a1210', chest: '#e8b870', paws: '#e8b870', muzzle: '#e8b870', tip: '#d9822b', eye: '#ffc75a', size: 0.62 }
+  tuppence: { fur: '#3a2a22', dark: '#1a1210', chest: '#e8b870', paws: '#e8b870', muzzle: '#e8b870', tip: '#d9822b', eye: '#ffc75a', size: 0.62 },
+  bramble: { fur: '#7a7e88', dark: '#4e525c', belly: '#c8c4bc', muzzle: '#c8c4bc', tip: '#a8acb6', eye: '#ffd36a', stripes: true, size: 1.4 },
+  thimble: { fur: '#f4f0ea', dark: '#c8c4bc', chest: '#ffffff', paws: '#ffffff', muzzle: '#ffffff', tip: '#9a9ca6', eye: '#7fd0ff', size: 0.58 }
 };
 /* make the figure for someone, or null to keep the old sprite */
 function makeFigure(id, o) {
@@ -2838,11 +2852,12 @@ const SPELLS = {
   fetch: { id: 'fetch', name: 'Fetch', cost: 2, icon: 'fetch', word: 'Fetch', text: 'Hester\'s painting trick, grown up: a ribbon of blue light that flies out, hooks a small thing and pulls it back to your hand. Reaches over water and gaps. Costs 2 magic.' },
   wind: { id: 'wind', name: 'Wind', cost: 1, icon: 'wind', word: 'Wind', text: 'Elias Hollow\'s clockmaker\'s trick: a little gold key of light. Wind a clockwork thing and it remembers how to move. Costs 1 magic.' },
   balloon: { id: 'balloon', name: 'Balloon', cost: 1, icon: 'balloon', word: 'Balloon', text: 'Bea the balloon seller\'s trick: a balloon of light that ties itself to whatever it touches and lifts it. Heavy things float off. Costs 1 magic.' },
+  bloom: { id: 'bloom', name: 'Bloom', cost: 1, icon: 'bloom', word: 'Bloom', text: 'Sloe Blackthorn\'s hedge-witch trick: a seed of green light. Plant it in the right place and something grows there, fast and kind. Costs 1 magic.' },
   flash: { id: 'flash', name: 'Flashlight', cost: 0, icon: 'flash', word: 'Light', text: 'Press to switch on and off. Uses magic while on. Things that move in the dark freeze in it.' }
 };
 const MEOW = { id: 'meow', name: 'Meow', icon: 'paw', word: 'Meow', text: 'Soot\'s meow. Lost Minutes freeze for a moment, people look round, and cats answer.' };
 const MP_MAX = 12;
-const HOOK = { card: 'onCard', spark: 'onSpark', fetch: 'onFetch', wind: 'onWind', balloon: 'onBalloon' };
+const HOOK = { card: 'onCard', spark: 'onSpark', fetch: 'onFetch', wind: 'onWind', balloon: 'onBalloon', bloom: 'onBloom' };
 
 const Magic = {
   shots: [], light: { on: false, x: 0, z: 0, dx: 0, dz: 1, k: 0 },
@@ -2891,13 +2906,13 @@ const Magic = {
     const a = this.aim(H, sp.id);
     H.castT = 0.25; H.dir = dirOf(a.ax, a.az, H.dir);
     const y = H.y + 0.75;
-    const shot = { kind: sp.id, x: H.x + a.ax * 0.3, y, z: H.z + a.az * 0.3, vx: a.ax, vz: a.az, d: 0, max: sp.id === 'card' ? 7 : sp.id === 'fetch' ? 8 : sp.id === 'wind' || sp.id === 'balloon' ? 6.5 : 5, speed: (sp.id === 'card' ? 360 : sp.id === 'fetch' ? 300 : sp.id === 'wind' ? 240 : sp.id === 'balloon' ? 170 : 200) * PX, H, spin: 0, dead: false, fall: 0, target: a.target };
+    const shot = { kind: sp.id, x: H.x + a.ax * 0.3, y, z: H.z + a.az * 0.3, vx: a.ax, vz: a.az, d: 0, max: sp.id === 'card' ? 7 : sp.id === 'fetch' ? 8 : sp.id === 'wind' || sp.id === 'balloon' || sp.id === 'bloom' ? 6.5 : 5, speed: (sp.id === 'card' ? 360 : sp.id === 'fetch' ? 300 : sp.id === 'wind' ? 240 : sp.id === 'balloon' ? 170 : sp.id === 'bloom' ? 200 : 200) * PX, H, spin: 0, dead: false, fall: 0, target: a.target };
     if (shot.target && shot.target.y !== undefined) shot.ty = shot.target.y;
     shot.mesh = this.shotMesh(sp.id);
     Gfx.scene.add(shot.mesh);
     if (sp.id === 'spark') shot.src = World.addSource(Game.era, { id: 'spark' + Game.t, x: shot.x, z: shot.z, y, color: '#ffb04a', i: 5, dist: 5, always: true });
     this.shots.push(shot);
-    Snd.sfx(sp.id === 'card' ? 'card' : sp.id === 'fetch' ? 'whoosh' : sp.id === 'wind' ? 'tick2' : sp.id === 'balloon' ? 'pop' : 'spark');
+    Snd.sfx(sp.id === 'card' ? 'card' : sp.id === 'fetch' ? 'whoosh' : sp.id === 'wind' ? 'tick2' : sp.id === 'balloon' ? 'pop' : sp.id === 'bloom' ? 'tick2' : 'spark');
   },
   shotMesh(kind) {
     if (kind === 'fetch') {
@@ -2916,6 +2931,14 @@ const Magic = {
       const stem = new THREE.Mesh(boxGeo(0.22, 0.04, 0.04), gm); stem.position.x = 0.04; g.add(stem);
       const bit = new THREE.Mesh(boxGeo(0.05, 0.09, 0.04), gm); bit.position.set(0.13, -0.05, 0); g.add(bit);
       const halo = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), addMat('#ffc75a', 0.4)); g.add(halo);
+      return g;
+    }
+    if (kind === 'bloom') {
+      // a green seed of light with two leaves, turning as it flies
+      const g = new THREE.Group(), lm = new THREE.MeshBasicMaterial({ color: 0x9fe07a });
+      const seed = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xe8ffc0 })); seed.scale.set(1, 1.3, 1); g.add(seed);
+      for (const s of [-1, 1]) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), lm); lf.scale.set(1.4, 0.3, 0.7); lf.position.set(s * 0.11, 0.06, 0); lf.rotation.z = s * 0.5; g.add(lf); }
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), addMat('#6fcf97', 0.4)); g.add(halo);
       return g;
     }
     if (kind === 'balloon') {
@@ -2965,7 +2988,7 @@ const Magic = {
       for (const t of World.things[era]) {
         const hook = t[HOOK[s.kind]]; if (!hook) continue;
         if (t.when && !t.when()) continue;
-        const r = s.kind === 'card' ? (t.cardR || 0.5) : s.kind === 'fetch' ? (t.fetchR || 0.7) : s.kind === 'wind' ? (t.windR || 0.8) : s.kind === 'balloon' ? (t.balloonR || 0.9) : (t.sparkR || 0.6);
+        const r = s.kind === 'card' ? (t.cardR || 0.5) : s.kind === 'fetch' ? (t.fetchR || 0.7) : s.kind === 'wind' ? (t.windR || 0.8) : s.kind === 'balloon' ? (t.balloonR || 0.9) : s.kind === 'bloom' ? (t.bloomR || 0.9) : (t.sparkR || 0.6);
         if (Math.hypot(t.x - s.x, t.z - s.z) < r && (s.target === t || Math.abs((t.y !== undefined ? t.y : s.y) - s.y) < 1.2)) { hit = t; break; }
       }
       if (hit) {
@@ -2974,6 +2997,7 @@ const Magic = {
         if (s.kind === 'card') { Fx.puff(s.x, s.y, s.z, '#f4ecd8', 3); if (used !== false) Game.hitStop(PHYS.hitStop); s.fall = 0.001; }
       else if (s.kind === 'wind') { Fx.glitter(s.x, s.y, s.z, '#ffe08a'); Snd.sfx(used === false ? 'tap' : 'whirr'); this.killShot(s); }
         else if (s.kind === 'balloon') { Fx.glitter(s.x, s.y, s.z, '#ffb0d0'); Snd.sfx(used === false ? 'tap' : 'whoosh'); this.killShot(s); }
+        else if (s.kind === 'bloom') { Fx.glitter(s.x, s.y, s.z, '#9fe07a'); Snd.sfx(used === false ? 'tap' : 'chime'); this.killShot(s); }
         else { Fx.sparks(s.x, s.y, s.z); this.killShot(s); }
         continue;
       }
@@ -2988,6 +3012,7 @@ const Magic = {
         if (s.kind === 'card') { s.fall = 0.001; if (blocked) Snd.sfx('tap'); }
         else if (s.kind === 'wind') { Fx.glitter(s.x, s.y, s.z, '#e0ac3c'); this.killShot(s); }
         else if (s.kind === 'balloon') { Fx.glitter(s.x, s.y + 0.4, s.z, '#ffb0d0'); Snd.sfx('pop'); this.killShot(s); }
+        else if (s.kind === 'bloom') { Fx.glitter(s.x, s.y, s.z, '#9fe07a'); Snd.sfx('tap'); this.killShot(s); }
         else { Fx.sparks(s.x, s.y, s.z); Snd.sfx('fizz'); this.killShot(s); }
       }
     }
@@ -3002,6 +3027,7 @@ const Magic = {
         s.mesh.rotation.set(0, Math.atan2(dx, dz), t * 8); s.mesh.children[1].scale.setScalar(0.85 + Math.sin(t * 25) * 0.15);
       } else if (s.kind === 'card') { s.mesh.rotation.set(-Math.PI / 2 + (s.fall ? 0.2 : 0), 0, s.spin); }
       else if (s.kind === 'wind') { s.mesh.rotation.set(0, Math.atan2(s.vx, s.vz) + Math.PI / 2, 0); s.mesh.children[0].parent.rotation.x = s.spin * 0.3; s.mesh.children[3].scale.setScalar(0.85 + Math.sin(t * 25) * 0.15); }
+      else if (s.kind === 'bloom') { s.mesh.rotation.set(0, s.spin * 0.4, Math.sin(t * 8) * 0.3); }
       else if (s.kind === 'balloon') { s.mesh.position.y = s.y + Math.sin(t * 6) * 0.06; s.mesh.rotation.z = Math.sin(t * 4) * 0.2; const gl = s.mesh.children[2]; if (gl) gl.scale.setScalar(0.85 + Math.sin(t * 20) * 0.15); }
       else { s.mesh.children[1].scale.setScalar(0.85 + Math.sin(t * 30) * 0.15); if (((t * 30) | 0) % 2) Fx.trail(s.x, s.y, s.z); }
     }
@@ -3560,6 +3586,13 @@ const UIC = { bg: '#120d1c', bg2: '#1d1530', edge: '#6a4a86', gold: '#e0ac3c', t
 const ICON_SRC = {
   heart: ['.XX..XX.', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '...XX...'],
   wisp: ['...X....', '..XXX...', '.XXXXX..', 'XXXOXXX.', '.XXXXX..', '..XXX...', '...X....'],
+  bloom: ['...X...', '..XOX..', '.X.X.X.', '...X...', 'XX.X.XX', '.XXXXX.', '...X...', '...X...'],
+  spoon: ['....XX.', '...XOOX', '...XOOX', '....XX.', '...X...', '..X....', '.X.....', 'X......'],
+  comb: ['XXXXXXX', 'XOOOOOX', 'X.X.X.X', 'X.X.X.X', 'X.X.X.X', '.......', '.......', '.......'],
+  bell: ['...X...', '..XXX..', '.XXOXX.', '.XXOXX.', '.XXXXX.', 'XXXXXXX', '...X...', '.......'],
+  hagstone: ['..XXX..', '.XXXXX.', 'XXX.XXX', 'XX...XX', 'XXX.XXX', '.XXXXX.', '..XXX..', '.......'],
+  herb: ['..X.X..', '.XOXOX.', '..XXX..', 'X..X..X', '.XXXXX.', '...X...', '...X...', '..XXX..'],
+  lantern: ['...X...', '..XXX..', '.X...X.', '.XOOOX.', '.XOOOX.', '.X...X.', '..XXX..', '.......'],
   balloon: ['..XXX..', '.XXOXX.', '.XXXXX.', '.XXXXX.', '..XXX..', '...X...', '...X...', '..X....'],
   apple: ['...X...', '..X.XX.', '.XXXXX.', 'XXOXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..'],
   ring: ['..XXX..', '.X...X.', 'X.....X', 'X.....X', 'X.....X', '.X...X.', '..XXX..'],
@@ -3614,7 +3647,7 @@ function iconCanvas(name, col, col2) {
   const rows = ICON_SRC[name] || ICON_SRC.q, w = Math.max(...rows.map(r => r.length)), h = rows.length;
   return IconCache[k] = bake(w, h, x => rows.forEach((r, y) => { for (let i = 0; i < r.length; i++) { if (r[i] === 'X') rect(x, col, i, y, 1, 1); else if (r[i] === 'O') rect(x, col2 || '#0d0a14', i, y, 1, 1); } }));
 }
-const ICON_COL = { balloon: ['#ff8ac0', '#fff0f4'], apple: ['#c2452a', '#fff0c0'], ring: ['#e0ac3c'], whistle: ['#c9ccd4', '#2a2630'], paw: ['#ffe9a6', '#0d0a14'], hat: ['#2a2033', '#e0ac3c'], glass: ['#9ff0ff', '#e8d6b0'], moon: ['#cfd8ff', '#0d0a14'], fwd: ['#f4ecd8'], clock: ['#e0ac3c'], mask: ['#f4ecd8', '#0d0a14'], heart: ['#e8506a', '#fff'], wisp: ['#9ff0ff', '#ffffff'], card: ['#f4ecd8', '#c2455a'], spark: ['#ffb04a', '#fff3c0'], flash: ['#c3c5cc', '#fff4a0'], cat: ['#2a2033', '#ffe14d'], note: ['#f4ecd8', '#8a7a62'], glove: ['#f4ecd8'], mouse: ['#f0a0b8'], boot: ['#7a3e8a'], ticket: ['#e8d8a8', '#2a2b30'], ribbon: ['#e8506a'], sock: ['#2f8a7a', '#e8e0d0'], plush: ['#2a2033', '#ffe14d'], star: ['#fff3c0'], zzz: ['#cfc8e0'], q: ['#ffe14d'], lock: ['#8d909a', '#3b3d44'], map: ['#c9b37a'], fetch: ['#56ccf2', '#ffffff'], rock: ['#ff8fb0', '#ffffff'], spade: ['#c94a3a', '#b98252'], frame: ['#e0ac3c', '#7fb8e0'], cap: ['#f4ecd8', '#e8506a'], shell: ['#f4dcc8', '#e8a888'], wind: ['#ffe08a', '#b9822a'], loupe: ['#b9a46a', '#cfe6ff'], chestnut: ['#8a4a24', '#e8b878'], plate: ['#e0ac3c', '#5a3a10'] };
+const ICON_COL = { spoon: ['#c9b896', '#fff3c0'], comb: ['#c9b896', '#5e4630'], bell: ['#c9a441', '#fff3c0'], hagstone: ['#8a8696', '#c8c4bc'], bloom: ['#9fe07a', '#fff3c0'], herb: ['#6fcf97', '#e8ffc0'], lantern: ['#e0ac3c', '#ffe08a'], balloon: ['#ff8ac0', '#fff0f4'], apple: ['#c2452a', '#fff0c0'], ring: ['#e0ac3c'], whistle: ['#c9ccd4', '#2a2630'], paw: ['#ffe9a6', '#0d0a14'], hat: ['#2a2033', '#e0ac3c'], glass: ['#9ff0ff', '#e8d6b0'], moon: ['#cfd8ff', '#0d0a14'], fwd: ['#f4ecd8'], clock: ['#e0ac3c'], mask: ['#f4ecd8', '#0d0a14'], heart: ['#e8506a', '#fff'], wisp: ['#9ff0ff', '#ffffff'], card: ['#f4ecd8', '#c2455a'], spark: ['#ffb04a', '#fff3c0'], flash: ['#c3c5cc', '#fff4a0'], cat: ['#2a2033', '#ffe14d'], note: ['#f4ecd8', '#8a7a62'], glove: ['#f4ecd8'], mouse: ['#f0a0b8'], boot: ['#7a3e8a'], ticket: ['#e8d8a8', '#2a2b30'], ribbon: ['#e8506a'], sock: ['#2f8a7a', '#e8e0d0'], plush: ['#2a2033', '#ffe14d'], star: ['#fff3c0'], zzz: ['#cfc8e0'], q: ['#ffe14d'], lock: ['#8d909a', '#3b3d44'], map: ['#c9b37a'], fetch: ['#56ccf2', '#ffffff'], rock: ['#ff8fb0', '#ffffff'], spade: ['#c94a3a', '#b98252'], frame: ['#e0ac3c', '#7fb8e0'], cap: ['#f4ecd8', '#e8506a'], shell: ['#f4dcc8', '#e8a888'], wind: ['#ffe08a', '#b9822a'], loupe: ['#b9a46a', '#cfe6ff'], chestnut: ['#8a4a24', '#e8b878'], plate: ['#e0ac3c', '#5a3a10'] };
 
 const Ui = {
   cv: null, x: null, hits: [], audit: [], toasts: [], toastCur: null, toastT: 0, page: null, tab: 'goals', scrollY: 0, scrollMax: 0,
@@ -4775,7 +4808,8 @@ const NPC_NAMES = {
   hester43: 'Hester', attendant: 'The pier attendant', chippy: 'The chip-shop man', bather: 'A bather', bandsman: 'A bandsman', flapper: 'A day-tripper',
   barnacle: NAMES.barnacle, pebble: NAMES.pebble,
   lamplighter: 'The lamplighter', caroler: 'A carol singer', caroler2: 'A carol singer', chestnut: 'The chestnut seller', mainspring: NAMES.mainspring, pip: NAMES.pip,
-  bea: 'Bea', barker: 'The barker', kid51: 'A boy', stallman: 'The stallholder', hester68: 'Madame Hester', merri: 'Mr. Merriweather', candyfloss: NAMES.candyfloss, tuppence: NAMES.tuppence
+  bea: 'Bea', barker: 'The barker', kid51: 'A boy', stallman: 'The stallholder', hester68: 'Madame Hester', merri: 'Mr. Merriweather', candyfloss: NAMES.candyfloss, tuppence: NAMES.tuppence,
+  sloe: 'Sloe Blackthorn', shepherd: 'The shepherd', goosegirl: 'The goose girl', bramble: NAMES.bramble, thimble: NAMES.thimble
 };
 /* cats, painted like Soot: side view (dir 2) faces right, front (0), back (1) */
 function paintCat(o, dir, f, P) {
@@ -4926,6 +4960,16 @@ Object.assign(NPCS, {
     extra(x, dir, o) { const { r, cx, Hd, T } = o; topHat(r, cx, Hd, '#1d1a22', '#c2455a'); if (dir !== 1) r('#e0ac3c', cx - 1, T + 4, 2, 6); } },
   candyfloss: { w: 24, h: 17, custom(x, dir, f, o) { paintCat(o, dir, f, { big: true, fur: '#f2e4dc', dark: '#d8bcb0', light: '#fff6f0', belly: '#fff6f0', eye: '#7fb0ff' }); } },
   tuppence: { w: 14, h: 11, custom(x, dir, f, o) { paintCat(o, dir, f, { fur: '#3a2a22', dark: '#1a1210', light: '#d9822b', chest: '#e8b870', paws: '#e8b870', eye: '#ffc75a' }); } },
+
+  /* ---- Chapter Five: Sloe's Cottage, All Hallows' Eve 1693 ---- */
+  sloe: { w: 24, h: 35, skin: '#c89068', hair: '#1d1418', coat: '#4a5a3a', coatD: '#2e3a24', shirt: '#e8dcc0', legs: '#4a5a3a', shoe: '#2a1a14', skirt: true,
+    extra(x, dir, o) { const { r, cx, Hd, T } = o; r('#1d1418', cx - 6, Hd - 1, 12, 9); r('#6a3a8a', cx + 3, Hd - 1, 2, 2); r('#6fcf97', cx + 4, Hd, 2, 1); if (dir !== 1) r('#8a6a3a', cx - 6, T + 2, 12, 2); } },
+  shepherd: { w: 24, h: 36, skin: '#e0b088', hair: '#d8d0c8', coat: '#c9b896', coatD: '#a8966e', shirt: '#c9b896', legs: '#5c4632', shoe: '#2a1a14', tash: true,
+    extra(x, dir, o) { const { r, cx, Hd } = o; r('#5c4632', cx - 7, Hd - 1, 14, 2); r('#5c4632', cx - 5, Hd - 4, 10, 3); } },
+  goosegirl: { w: 20, h: 28, skin: '#6e4630', hair: '#1d1418', coat: '#8e3a2a', coatD: '#5e2418', shirt: '#e8dcc0', legs: '#8e3a2a', shoe: '#2a1a14', skirt: true,
+    extra(x, dir, o) { const { r, cx, Hd } = o; r('#e8dcc0', cx - 6, Hd - 2, 12, 3); } },
+  bramble: { w: 24, h: 17, custom(x, dir, f, o) { paintCat(o, dir, f, { big: true, fur: '#7a7e88', dark: '#4e525c', light: '#a8acb6', belly: '#c8c4bc', eye: '#ffd36a' }); } },
+  thimble: { w: 14, h: 11, custom(x, dir, f, o) { paintCat(o, dir, f, { fur: '#f4f0ea', dark: '#c8c4bc', light: '#ffffff', chest: '#ffffff', paws: '#ffffff', eye: '#7fd0ff' }); } },
 
   /* ---- creatures ---- */
   lizard: { w: 20, h: 12, custom(x, dir, f, o) {
@@ -5607,7 +5651,11 @@ ROOMS.foyer = {
     { id: 'foyer-w', side: 'w', z: 8.5, to: 'gaiety_lobby', back: 'lobby-s', when: () => S.ch.thirteen ? true : FOYER_DOOR_SAY.now.w },
     { id: 'foyer-e', side: 'e', z: 8.5, to: 'pier_gate', back: 'gate-s', shut: era => !(era === 'now' && S && S.ch.home1), when: era => era === 'now' && S.ch.home1 ? true : FOYER_DOOR_SAY[era].e },
     { id: 'foyer-s', side: 's', x: 13, to: 'fair_gate', back: 'fgate-s', shut: era => !(era === 'now' && S && S.ch.home3), when: era => era === 'now' && S.ch.home3 ? true : FOYER_DOOR_SAY[era].s },
-    { id: 'foyer-n', side: 'n', x: 13, span: 2.6, to: 'clock_street', back: 'row-s', edge: 0.6, shut: era => !(era === 'now' && S && S.ch.home2), when: era => era === 'now' && S.ch.home2 ? true : FOYER_DOOR_SAY[era].n }
+    { id: 'foyer-n', side: 'n', x: 13, span: 2.6, to: 'clock_street', back: 'row-s', edge: 0.6, shut: era => !(era === 'now' && S && S.ch.home2), when: era => era === 'now' && S.ch.home2 ? true : FOYER_DOOR_SAY[era].n },
+    // Soot's cat-flap, beside Old Tock: once Chapter Four is done, it goes somewhere else (cats only)
+    { id: 'foyer-flap', side: 'n', x: 7, span: 1.0, cat: true, edge: 0.9, to: 'sloe_roots', back: 'roots-flap', when: era => era === 'now' && S.ch.home4 && eraFlag('now', 'web') ? true : [NAMES.soot + ' sniffs the cat-flap. Not yet. His tail says: not yet.'] },
+    // and the old door behind the wallpaper next to it, once Soot has drawn its bolt from the other side
+    { id: 'foyer-old', side: 'n', x: 7, span: 1.2, edge: 0.9, to: 'sloe_cottage', back: 'cot-s', when: era => era === 'now' && S.ch.slBolt ? true : era === 'now' && S.ch.home4 ? ['The wallpaper beside Old Tock bulges, as if there were a door-shaped something behind it. Something bolted.', 'Only a cat could get round the back of it: through ' + NAMES.soot + '\'s cat-flap.'] : ['Faded wallpaper: roses, and more roses.'] }
   ],
   eras: {
     '1893': { light: { key: { color: '#ffd9a8', i: 0.55, dir: [0.35, 1, 0.8] }, hemi: ['#ffd6a0', '#2a1a10', 0.55], fog: ['#120a08', 40, 90] }, title: 'Hallowe\'en Night, 1893' },
@@ -5925,16 +5973,32 @@ ROOMS.foyer = {
     for (const [tag, h] of [['bench-w', 0.55], ['bench-e', 0.55], ['console-w', 0.85], ['console-e', 0.85], ['sideboard', 1.05], ['chest', 0.55]]) { const o = W.solids[E].find(q => q.tag === tag); if (o) o.perch = h; }
     pawSpot(g, W, E, 3.9, 15.9, { start: [3.4, 15.4] });
     rt.portSrc = W.addSource(E, { id: 'portal', x: 1.0, z: 8.5, y: 1.2, color: '#b48cff', i: 0, dist: 6 });
-    W.addThing(E, { id: 'flap-cat', x: 7, z: 0.6, r: 1.0, cy: 0, catAct: () => say([NAMES.soot + ' sniffs the cat-flap. Woodsmoke. Old herbs. Somebody singing, very far away.', 'Not yet. His tail says: not yet.']), catLabel: 'Sniff' });
+    pawSpot(g, W, E, 7.0, 3.8, { start: [7.0, 3.5], when: () => !!S.ch.home4 && !S.ch.slBolt });
+    // the old door: a low, round-topped oak door from 1693, standing open where the wallpaper was
+    if (S.ch.slBolt) {
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.9), new THREE.MeshBasicMaterial({ color: 0x07050c })); dark.position.set(7, 0.95, 0.02); g.add(dark);
+      const arch = new THREE.Mesh(new THREE.CircleGeometry(0.6, 12, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x07050c })); arch.position.set(7, 1.9, 0.02); g.add(arch);
+      const leaf = new THREE.Group(); leaf.position.set(6.4, 0, 0.05); leaf.rotation.y = 1.2; g.add(leaf);
+      const oak = colMat('#3a2416', { rough: 0.9 }), iron = colMat('#2a2630', { metal: 0.5 });
+      const pl = new THREE.Mesh(boxGeo(1.2, 1.9, 0.08), oak); pl.position.set(0.6, 0.95, 0); pl.castShadow = true; leaf.add(pl);
+      for (const y of [0.4, 1.5]) { const hb = new THREE.Mesh(boxGeo(0.9, 0.06, 0.1), iron); hb.position.set(0.5, y, 0.03); leaf.add(hb); }
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), addMat('#ffb070', 0.14)); glow.rotation.x = -Math.PI / 2; glow.position.set(7, 0.03, 0.7); g.add(glow); rt.oldGlow = glow;
+      for (let i = 0; i < 5; i++) b.add(boxGeo(0.3, 0.02, 0.3), colMat(['#b8a890', '#c8b8a0', '#a89880'][i % 3]), 6.2 + i * 0.4, 0.01, 0.5 + (i % 2) * 0.3, { ry: i });
+      W.addThing(E, { id: 'door-old', x: 7, z: 0.8, r: 1.2, label: 'Go', act: () => Game.tryDoor(this.doors[5]) });
+    }
+    W.addThing(E, { id: 'flap-cat', x: 7, z: 0.6, r: 1.0, cy: 0, when: () => !S.ch.home4, catAct: () => say([NAMES.soot + ' sniffs the cat-flap. Woodsmoke. Old herbs. Somebody singing, very far away.', 'Not yet. His tail says: not yet.']), catLabel: 'Sniff' });
     W.addThing(E, { id: 'tock-cat', x: 5, z: 1.4, r: 1.2, cy: 0, catAct: () => { Snd.sfx('tick'); say([S.ch.thirteen ? 'Old Tock: You. Cat. Bring them back. All of them. I can\'t count to anything.' : 'Old Tock: Don\'t you DARE sharpen your claws on me.'], NAMES.tock); }, catLabel: 'Talk' });
+    W.addThing(E, { id: 'flap-go', x: 7, z: 0.6, r: 1.0, cy: 0, when: () => !!S.ch.home4, catLabel: 'Go', catAct: () => eraFlag('now', 'web') ? Game.tryDoor(this.doors[4]) : say(['Cobwebs, right across the cat-flap. ' + NAMES.soot + ' will not touch cobwebs. He has standards.', '(Back to ' + heroineName('juniper') + ', and a Spark will clear them.)']) });
     rt.homeCats = [];
     if (S.cats.footlights && S.ch.home1) rt.homeCats.push(W.addPerson(E, new Npc('footlights', { x: 25.4, z: 11.2, y: 0.55, dir: 3, cat: true, name: NAMES.footlights, catSay: CATS.footlights.home })));
     if (S.cats.barnacle && S.ch.home2) rt.homeCats.push(W.addPerson(E, new Npc('barnacle', { x: 21.2, z: 2.6, dir: 0, cat: true, name: NAMES.barnacle, catSay: CATS.barnacle.home })));
     if (S.cats.pebble && S.ch.home2) rt.homeCats.push(W.addPerson(E, new Npc('pebble', { x: 4.1, z: 16.3, y: 0.16, dir: 3, cat: true, name: NAMES.pebble, catSay: CATS.pebble.home })));
-    if (S.cats.mainspring && S.ch.home3) rt.homeCats.push(W.addPerson(E, new Npc('mainspring', { x: 7.6, z: 2.4, dir: 0, cat: true, name: NAMES.mainspring, catSay: CATS.mainspring.home })));
-    if (S.cats.pip && S.ch.home3) rt.homeCats.push(W.addPerson(E, new Npc('pip', { x: 8.6, z: 2.8, dir: 3, cat: true, name: NAMES.pip, catSay: CATS.pip.home })));
+    if (S.cats.mainspring && S.ch.home3) rt.homeCats.push(W.addPerson(E, new Npc('mainspring', { x: 9.6, z: 2.2, dir: 0, cat: true, name: NAMES.mainspring, catSay: CATS.mainspring.home })));
+    if (S.cats.pip && S.ch.home3) rt.homeCats.push(W.addPerson(E, new Npc('pip', { x: 10.4, z: 2.8, dir: 3, cat: true, name: NAMES.pip, catSay: CATS.pip.home })));
     if (S.cats.candyfloss && S.ch.home4) rt.homeCats.push(W.addPerson(E, new Npc('candyfloss', { x: 3.2, z: 11.2, dir: 0, cat: true, name: NAMES.candyfloss, catSay: CATS.candyfloss.home })));
     if (S.cats.tuppence && S.ch.home4) rt.homeCats.push(W.addPerson(E, new Npc('tuppence', { x: 4.2, z: 11.6, dir: 3, cat: true, name: NAMES.tuppence, catSay: CATS.tuppence.home })));
+    if (S.cats.bramble && S.ch.home5) rt.homeCats.push(W.addPerson(E, new Npc('bramble', { x: 23.4, z: 3.0, dir: 3, cat: true, name: NAMES.bramble, catSay: CATS.bramble.home })));
+    if (S.cats.thimble && S.ch.home5) rt.homeCats.push(W.addPerson(E, new Npc('thimble', { x: 22.4, z: 3.4, dir: 2, cat: true, name: NAMES.thimble, catSay: CATS.thimble.home })));
     if (S.cats.ticket) rt.homeCats.push(W.addPerson(E, new Npc('ticket', { x: 3, z: 16.25, y: 0.16, dir: 2, cat: true, name: NAMES.ticket, catSay: CATS.ticket.home })));
   },
   checkCandles() {
@@ -10229,7 +10293,7 @@ const Clock = {
       { say: ['"FIVE! SIX! I STRUCK! Did you hear me STRIKE? I\'m HALF! I am HALF A CLOCK!"', '"Six more. Behind my doors, all over the house. They\'re humming louder now. Something knows we\'re coming."'], who: NAMES.tock },
       { do: () => this.catsHome() },
       { until: () => !this.mn || !this.mn.walking || Script.t > 9 },
-      { do: () => { const f = this.mn; if (f) { f.wt = null; f.walking = false; f.x = 7.6; f.z = 2.4; f.dir = 0; Snd.sfx('patter'); } const p = this.pn; if (p) { p.wt = null; p.walking = false; p.x = 8.6; p.z = 2.8; } } },
+      { do: () => { const f = this.mn; if (f) { f.wt = null; f.walking = false; f.x = 9.6; f.z = 2.2; f.dir = 0; Snd.sfx('patter'); } const p = this.pn; if (p) { p.wt = null; p.walking = false; p.x = 10.4; p.z = 2.8; } } },
       { say: ['"Mrrrow."'], who: NAMES.mainspring },
       { say: [NAMES.soot + ' translates: "Acceptable tick. Slightly fast. I\'ll keep an ear on him."' + (S.cats.pip ? ' Pip is already trying to catch the pendulum.' : '')] },
       { do: () => { S.ch.home3 = 1; S.hp = S.maxHp; S.chapter = Math.max(S.chapter || 1, 3); TOCK_HOME.splice(0, TOCK_HOME.length, ...TOCK_SIX); Ui.eraCard = { big: 'Chapter Three', small: NAMES.shop + ': done!', t: -0.4 }; Snd.sfx('task'); saveNow('story'); } },
@@ -10242,8 +10306,8 @@ const Clock = {
     S.cats.mainspring = 1;
     const p = this.mn = World.addPerson('now', new Npc('mainspring', { x: 13, z: 1.6, dir: 2, cat: true, name: NAMES.mainspring, bumps: false, catSay: CATS.mainspring.home }));
     Snd.sfx('patter'); Fx.puff(13, 0.4, 1.6, '#8a5a34', 6);
-    p.walkTo(7.6, 2.4, 2.2);
-    if (S.cats.pip) { const q = this.pn = World.addPerson('now', new Npc('pip', { x: 13.6, z: 1.8, dir: 2, cat: true, name: NAMES.pip, bumps: false, catSay: CATS.pip.home })); q.walkTo(8.6, 2.8, 3.0); } else this.pn = null;
+    p.walkTo(9.6, 2.2, 2.2);
+    if (S.cats.pip) { const q = this.pn = World.addPerson('now', new Npc('pip', { x: 13.6, z: 1.8, dir: 2, cat: true, name: NAMES.pip, bumps: false, catSay: CATS.pip.home })); q.walkTo(10.4, 2.8, 3.0); } else this.pn = null;
   },
   flyHome() { const H = Game.hero; for (const [k, n] of [[0, 5], [1, 6]]) { const a = (n % 12) / 12 * TAU; Story.fly(n, [H.x + (k ? 0.5 : -0.3), 1.4, H.z], [5 + Math.sin(a) * 0.4, 2.98 - Math.cos(a) * 0.4, 1.1], k * 0.25, 1.3, 1.4); } },
 
@@ -11735,6 +11799,1199 @@ const Galloper = {
   Story.chapter = function () { return S.ch.home3 ? { title: S.ch.home4 ? 'Chapter Four: ' + NAMES.fair + ' (done!)' : 'Chapter Four: ' + NAMES.fair } : S0.chapter.call(this); };
   Story.goal = function () { if (S && World.room && S.ch.home3) { const g = Fair.goal(); if (g) return g; } return S0.goal.call(this); };
   Story.target = function () { if (S && World.room && S.ch.home3) { const t = Fair.target(); if (t !== undefined) return t; } return S0.target.call(this); };
+})();
+
+/* ---- 33_sloe_art.js ---- */
+/* ===== SLOE'S COTTAGE: the art =====
+   Through Soot's cat-flap, once Chapter Four is done: the moor where the manor was begun. Then (the
+   '1893' slot, here All Hallows' Eve, 1693): Sloe Blackthorn's cottage over a spring, a peat fire,
+   herbs drying from every beam, and outside the moor under a big moon, heather, standing stones and
+   a bog with lights in it. Lost (the Thirteenth Hour): the cottage was pulled down to build the
+   manor in 1891, and the moor fenced and drained, so it stands as the Hour keeps it, roofless, grey,
+   with the heather seeds drifting UP. Rooms are in 34_sloe.js, the story in 35_sloe_story.js. */
+
+const SS = {
+  '1893': Object.assign({}, GS['1893'], {
+    plaster: '#e2d6bc', plasterD: '#c4b694', wood: ['#2a1a10', '#4a2e1a', '#6e4a2a'], board: ['#4a2e1a', '#5e3a22', '#7a5030'],
+    brick: ['#5a5650', '#76726a', '#948e84'], grass: ['#2a3420', '#3a4628', '#4e5a34'], heath: ['#4a2a4a', '#6a3a6a', '#8a5a8a'], peat: ['#2a1e16', '#3e2c20', '#56402e'],
+    stone: ['#5a5852', '#76746c', '#9a968a'], water: ['#1a2a3a', '#24405a', '#3a5a7a'], sky: ['#0a0e22', '#141c3a', '#1e2a50'], moon: '#f4ecc8',
+    herb: ['#4e7a3a', '#6fa04a', '#9ac86a', '#8a6aa8'], fire: '#ff9a3a', brass: '#c9a441', mote: ['#e8e0a8', '#c8d890', '#f4ecc8', '#b8a8d8']
+  }),
+  lost: Object.assign({}, GS.lost, {
+    plaster: '#6a6478', plasterD: '#4e4a5c', wood: ['#2e2a34', '#443e4a', '#5e5664'], board: ['#443e4a', '#564e5c', '#6a6270'],
+    brick: ['#3a3a44', '#4a4a56', '#5e5e6a'], grass: ['#363846', '#444656', '#565868'], heath: ['#3e3a50', '#4e4862', '#625a76'], peat: ['#2a2834', '#363442', '#464454'],
+    stone: ['#4a4a56', '#5e5e6c', '#76768a'], water: ['#262838', '#30324a', '#3e405a'], sky: ['#0b0a1e', '#13112c', '#1c1838'], moon: '#b4a8ff',
+    herb: ['#5e6a5a', '#6e7a66', '#8a9680', '#6a6280'], fire: '#6a6278', brass: '#7e745e', mote: ['#a89ab8', '#8a86a8', '#c8c0e8', '#9a96b8']
+  })
+};
+const SLIGHT = {
+  '1893': { key: { color: '#b4c4ff', i: 0.55, dir: [0.4, 1, 0.7] }, hemi: ['#8a94c8', '#2a1a14', 0.82], fog: ['#0a0e20', 110, 220] },
+  lost: { key: { color: '#b0b6e8', i: 0.6, dir: [-0.3, 1, 0.7] }, hemi: ['#9a96c4', '#1a1e34', 0.95], fog: ['#1a1a30', 110, 220] }
+};
+const SLOE_TIMES = ['lost', '1893'];
+const SLOE_ERAS = { '1893': { light: SLIGHT['1893'], title: 'All Hallows\' Eve, 1693' }, lost: { light: SLIGHT.lost, title: 'Lost in the Thirteenth Hour' } };
+
+/* ---- painters ---- */
+const SPaint = {
+  /* the moor: rough grass and heather, with peat paths (Lost: grey, close-cropped, fenced) */
+  moor(x, w, h, F, seed, paths) {
+    const r = RNG(seed);
+    rect(x, F.grass[1], 0, 0, w, h);
+    for (let i = 0; i < w * h / 5; i++) rect(x, F.grass[r() < 0.5 ? 0 : 2], r.int(0, w - 1), r.int(0, h - 1), 1, r() < 0.3 ? 2 : 1);
+    for (let i = 0; i < w * h / 90; i++) { const hx = r.int(0, w - 8), hy = r.int(0, h - 6); for (let k = 0; k < 14; k++) rect(x, F.heath[r.int(0, 2)], hx + r.int(0, 7), hy + r.int(0, 5), r.int(1, 2), 1); }
+    for (const [x0, y0, pw, ph] of paths || []) {
+      rect(x, F.peat[1], x0, y0, pw, ph);
+      for (let i = 0; i < pw * ph / 6; i++) rect(x, F.peat[r() < 0.5 ? 0 : 2], x0 + r.int(0, pw - 1), y0 + r.int(0, ph - 1), r.int(1, 3), 1);
+      for (let i = 0; i < pw / 3; i++) { rect(x, F.grass[1], x0 + r.int(0, pw - 1), y0, r.int(1, 3), r.int(1, 3)); rect(x, F.grass[1], x0 + r.int(0, pw - 1), y0 + ph - 2, r.int(1, 3), 2); }
+    }
+    for (let i = 0; i < w * h / 400; i++) rect(x, F.stone[r.int(0, 2)], r.int(0, w - 3), r.int(0, h - 2), r.int(2, 3), 2);
+  },
+  /* the cottage floor: worn flagstones, rushes strewn about (Lost: heather growing up between them) */
+  flags(x, w, h, F, seed) {
+    const r = RNG(seed);
+    rect(x, F.peat[0], 0, 0, w, h);
+    for (let y = 0; y < h; y += 12) for (let px = (y / 12) % 2 ? -8 : 0; px < w; px += 18) { const c = F.stone[r.int(0, 2)]; rect(x, c, px + 1, y + 1, 16, 10); rect(x, shade(c, 0.12), px + 1, y + 1, 16, 1); for (let k = 0; k < 6; k++) rect(x, shade(c, -0.1), px + r.int(2, 14), y + r.int(2, 9), 2, 1); }
+    if (!F.lost) for (let i = 0; i < w * h / 60; i++) rect(x, r() < 0.5 ? '#a8965e' : '#8a7a46', r.int(0, w - 6), r.int(0, h - 2), r.int(3, 6), 1);
+    else for (let i = 0; i < w * h / 70; i++) { const hx = r.int(0, w - 4), hy = r.int(0, h - 4); rect(x, F.heath[r.int(0, 2)], hx, hy, 2, 2); rect(x, F.grass[2], hx + 2, hy + 1, 1, 2); }
+  },
+  /* the night over the moor: sky, a big moon, low hills and mist (TShell breaks the Lost one open) */
+  sky(x, Wp, Hp, yRow, F, seed, o) {
+    o = o || {};
+    const r = RNG(seed), sky = F.sky;
+    for (let y = 0; y < Hp; y++) rect(x, y < Hp * 0.35 ? sky[0] : y < Hp * 0.65 ? sky[1] : sky[2], 0, y, Wp, 1);
+    for (let i = 0; i < Wp * Hp / 50; i++) rect(x, r() < 0.15 ? '#fff3c0' : '#8a96c8', r.int(0, Wp - 1), r.int(0, yRow(2.4)), 1, 1);
+    if (!F.lost) { const mx = o.moonX || Math.round(Wp * 0.72), my = yRow(3.9); for (let k = 0; k < 9; k++) { const ww = Math.round(Math.sqrt(81 - (k - 4) ** 2) * 2); rect(x, F.moon, mx - ww / 2, my - 9 + k * 2, ww, 2); } rect(x, '#e0d6a8', mx - 3, my - 4, 3, 2); rect(x, '#e0d6a8', mx + 2, my, 2, 2); }
+    // hills, then the moor's edge, a drystone wall, and mist along it
+    const hz = yRow(1.5);
+    for (let px = 0; px < Wp; px++) { const hh = Math.round(10 + Math.sin(px / 47 + seed) * 6 + Math.sin(px / 13) * 2); rect(x, F.lost ? '#24222e' : '#141c22', px, hz - hh, 1, hh); }
+    rect(x, F.lost ? '#2a2836' : '#1a2418', 0, hz, Wp, Hp - hz);
+    for (let px = 0; px < Wp; px += 3) rect(x, F.grass[r.int(0, 2)], px, hz - r.int(0, 3), 3, 4);
+    for (let px = 0; px < Wp; px += r.int(5, 9)) { const sw = r.int(5, 9), sh = r.int(3, 5); rect(x, F.stone[r.int(0, 2)], px, yRow(0.9) - sh, sw, sh); rect(x, shade(F.stone[2], 0.1), px, yRow(0.9) - sh, sw, 1); }
+    rect(x, F.stone[0], 0, yRow(0.9), Wp, yRow(0) - yRow(0.9));
+    if (F.lost) { for (let px = 6; px < Wp; px += 22) rect(x, '#5e5a6c', px, yRow(1.6), 2, yRow(0.9) - yRow(1.6)); for (const k of [1.45, 1.2]) rect(x, '#6e6a7a', 0, yRow(k), Wp, 1); }
+    for (let i = 0; i < Wp / 6; i++) rect(x, F.lost ? '#8a86a8' : '#c8d0e0', r.int(0, Wp - 12), yRow(1.1) + r.int(-3, 3), r.int(8, 20), 1);
+  },
+  /* the inside of the cottage: limewashed cob, black beams, a shelf of jars over the hearth */
+  cob(x, Wp, Hp, yRow, F, seed) {
+    const r = RNG(seed);
+    rect(x, F.plaster, 0, 0, Wp, Hp);
+    for (let i = 0; i < Wp * Hp / 20; i++) rect(x, r() < 0.5 ? F.plasterD : shade(F.plaster, 0.06), r.int(0, Wp - 1), r.int(0, Hp - 1), r.int(1, 4), 1);
+    for (let px = 0; px < Wp; px += 64) rect(x, F.wood[0], px, 0, 5, Hp);
+    rect(x, F.wood[0], 0, yRow(3.2), Wp, 5); rect(x, F.wood[1], 0, yRow(3.2), Wp, 1);
+    // a shelf with jars and bunches either side of the hearth
+    for (const sx of [24, Wp - 120]) {
+      rect(x, F.wood[1], sx, yRow(2.1), 96, 3);
+      for (let k = 0; k < 9; k++) { const c = [F.herb[0], '#8a5a3a', '#4a6a8a', F.herb[3], '#c9b896'][r.int(0, 4)], jh = r.int(6, 10); rect(x, c, sx + 4 + k * 10, yRow(2.1) - jh, 7, jh); rect(x, shade(c, 0.2), sx + 5 + k * 10, yRow(2.1) - jh, 2, jh); }
+    }
+    rect(x, F.peat[0], 0, yRow(0.25), Wp, yRow(0) - yRow(0.25));
+  },
+  /* drystone wall, for the side walls of the moor rooms */
+  drystone(x, w, h, F, seed) {
+    const r = RNG(seed); rect(x, F.peat[0], 0, 0, w, h);
+    for (let y = 0; y < h; y += 4) for (let px = -r.int(0, 5); px < w; px += r.int(5, 8)) { const c = F.stone[r.int(0, 2)]; rect(x, c, px, y, r.int(4, 7), 3); rect(x, shade(c, 0.12), px, y, 3, 1); }
+    for (let i = 0; i < w * h / 30; i++) rect(x, F.grass[r.int(0, 2)], r.int(0, w - 1), r.int(0, h - 1), 1, 1);
+  }
+};
+
+/* ---- motes: thistledown and heather seed drifting down in Then, UP in the Lost time ---- */
+function sloeMotes(g, R, F, n) {
+  const N = n || 80, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), seed = [], r = RNG(R.w * 41 + R.d);
+  for (let i = 0; i < N; i++) {
+    seed.push([r() * (R.w + 4) - 2, r() * (R.d + 4) - 2, r(), 0.2 + r() * 0.3]);
+    const c = new THREE.Color(F.mote[i % 4]); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: F.lost ? 0.7 : 0.85, depthWrite: false }));
+  m.frustumCulled = false; g.add(m);
+  const top = (R.wallH || 4) + 4, lost = F.lost;
+  return {
+    m, anim(t) {
+      for (let i = 0; i < N; i++) {
+        const s = seed[i], k = (t * s[3] * 0.06 + s[2]) % 1, y = lost ? k * top : (1 - k) * top;
+        pos[i * 3] = s[0] + Math.sin(t * 0.9 + i) * 0.7; pos[i * 3 + 1] = y; pos[i * 3 + 2] = s[1] + Math.cos(t * 0.7 + i * 1.7) * 0.5;
+      }
+      geo.attributes.position.needsUpdate = true;
+    }
+  };
+}
+
+/* ---- fittings ---- */
+const SProp = {
+  wood(F) { return stdMat('swood' + (F.lost ? 'L' : 'T'), { map: tex('swoodt' + (F.lost ? 'L' : 'T'), 16, 16, x => Paint.wood(x, 16, 16, F.wood, 811)), rough: 0.8 }); },
+  stoneMat(F) { return stdMat('sstone' + (F.lost ? 'L' : 'T'), { map: tex('sstonet' + (F.lost ? 'L' : 'T'), 16, 16, x => Paint.stone(x, 16, 16, F.stone, 813)), rough: 0.95 }); },
+  /* a standing stone: a tall rough block, leaning a little; o.perch makes its top a place for a cat */
+  stone(g, b, W, era, F, x, z, h, o) {
+    o = o || {}; const w = o.w || 0.9, d = o.d || 0.7;
+    const m = new THREE.Mesh(boxGeo(w, h, d), SProp.stoneMat(F)); m.position.set(x, h / 2 - 0.05, z); m.rotation.set(o.lean || 0, o.ry || 0, (o.tilt || 0)); m.castShadow = true; m.receiveShadow = true; g.add(m);
+    const cap = new THREE.Mesh(boxGeo(w * 0.8, 0.2, d * 0.8), SProp.stoneMat(F)); cap.position.set(x, h - 0.02, z); cap.rotation.copy(m.rotation); g.add(cap);
+    if (!F.lost) for (let i = 0; i < 3; i++) b.add(boxGeo(0.25, 0.08, 0.2), colMat(F.herb[1], { rough: 1 }), x + (i - 1) * 0.25, h * (0.3 + i * 0.2), z + d / 2 + 0.01);
+    const s = W.addSolid(era, x - w / 2, z - d / 2, w, d, 'stone'); if (o.perch) s.perch = h;
+    return m;
+  },
+  /* a blackthorn tree: a dark twisted trunk, crooked branches, dark sloes (Lost: a dead grey stump) */
+  thorn(g, b, W, era, F, x, z, s) {
+    s = s || 1; const bark = colMat(F.lost ? '#3a3640' : '#1a1418', { rough: 1 });
+    if (F.lost) { b.add(cylGeo(0.3 * s, 0.4 * s, 0.9 * s, 8), bark, x, 0.45 * s, z, { cast: true }); b.add(cylGeo(0.1, 0.16, 0.9, 5), bark, x + 0.3, 0.9, z, { rz: -0.7, cast: true }); W.addSolid(era, x - 0.4, z - 0.4, 0.8, 0.8, 'thorn'); return null; }
+    const tg = new THREE.Group(); tg.position.set(x, 0, z); g.add(tg);
+    const add = (geo, m, px, py, pz, rz, ry) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.set(0, ry || 0, rz || 0); o.castShadow = true; tg.add(o); return o; };
+    add(cylGeo(0.18 * s, 0.32 * s, 2.4 * s, 8), bark, 0, 1.2 * s, 0, 0.12);
+    const r = RNG(Math.round(x * 31 + z));
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * TAU, len = (0.9 + r() * 0.8) * s, y = (1.6 + r() * 0.9) * s;
+      const br = add(cylGeo(0.04, 0.09, len, 5), bark, Math.cos(a) * len * 0.4, y, Math.sin(a) * len * 0.4, Math.cos(a) * 0.9, -a);
+      for (let k = 0; k < 4; k++) add(new THREE.SphereGeometry(0.06, 6, 4), colMat('#2a2a5a', { rough: 0.3 }), Math.cos(a) * len * (0.5 + k * 0.15) + (r() - 0.5) * 0.2, y + 0.1 + (r() - 0.5) * 0.3, Math.sin(a) * len * (0.5 + k * 0.15) + (r() - 0.5) * 0.2);
+    }
+    for (let i = 0; i < 9; i++) add(new THREE.SphereGeometry((0.35 + r() * 0.3) * s, 7, 5), colMat(i % 3 ? '#1e2a18' : '#2e3a20', { rough: 1 }), (r() - 0.5) * 2 * s, (2.2 + r() * 1.0) * s, (r() - 0.5) * 2 * s);
+    W.addSolid(era, x - 0.35, z - 0.35, 0.7, 0.7, 'thorn');
+    return tg;
+  },
+  /* a hearth: a stone chimney-breast, a peat fire (Then) or cold ash (Lost), a pot-hook */
+  hearth(g, b, W, era, F, x, z) {
+    const st = SProp.stoneMat(F);
+    b.add(boxGeo(3.0, 3.6, 0.9), st, x, 1.8, z, { cast: true });
+    b.add(boxGeo(1.8, 1.3, 0.2), colMat('#0a0606'), x, 0.65, z + 0.36);
+    b.add(boxGeo(3.4, 0.2, 1.2), SProp.wood(F), x, 1.5, z + 0.2);
+    b.add(boxGeo(2.4, 0.12, 1.0), st, x, 0.06, z + 0.9);
+    W.addSolid(era, x - 1.5, z - 0.45, 3.0, 1.2, 'hearth');
+    let fire = null;
+    if (!F.lost) {
+      fire = new THREE.Group(); fire.position.set(x, 0.15, z + 0.4); g.add(fire);
+      for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.6, 6), glowMat(i % 2 ? '#ffd36a' : '#ff8a3a', 2.4)); f.position.set((i - 2) * 0.18, 0.3, (i % 2) * 0.1); fire.add(f); }
+      for (let i = 0; i < 4; i++) b.add(boxGeo(0.4, 0.14, 0.2), colMat('#3e2c20'), x + (i - 1.5) * 0.35, 0.18, z + 0.45, { ry: i * 0.4 });
+      W.addSource(era, { id: 'fire', x, z: z + 1.0, y: 0.8, color: '#ff9a4a', i: 9, dist: 8, flicker: 1, shadow: true });
+    } else for (let i = 0; i < 6; i++) b.add(boxGeo(0.3, 0.06, 0.2), colMat('#5e5a64'), x + (i - 2.5) * 0.25, 0.12, z + 0.45, { ry: i });
+    // the pot on its hook
+    const pot = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8, 0, TAU, 0, Math.PI * 0.62), colMat('#1a1618', { metal: 0.4, rough: 0.5 })); pot.rotation.x = Math.PI; pot.position.set(x, F.lost ? 0.3 : 0.75, z + 0.45); pot.castShadow = true; g.add(pot);
+    return { fire, pot };
+  },
+  /* a bundle of herbs hanging by its stalks */
+  herbs(b, F, x, y, z, col) {
+    for (let i = 0; i < 5; i++) b.add(boxGeo(0.04, 0.4, 0.04), colMat(col || F.herb[i % 3], { rough: 1 }), x + (i - 2) * 0.05, y - 0.2, z, { rz: (i - 2) * 0.12 });
+    b.add(boxGeo(0.12, 0.05, 0.05), colMat('#8a6a3a'), x, y, z);
+  },
+  table(b, W, era, F, x, z, w, d) {
+    const wd = SProp.wood(F);
+    b.add(boxGeo(w, 0.1, d), wd, x, 0.8, z, { cast: true });
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add(boxGeo(0.1, 0.8, 0.1), wd, x + sx * (w / 2 - 0.1), 0.4, z + sz * (d / 2 - 0.1), { cast: true });
+    const s = W.addSolid(era, x - w / 2, z - d / 2, w, d, 'table'); s.perch = 0.85; return s;
+  },
+  stool(b, W, era, F, x, z) { const wd = SProp.wood(F); b.add(cylGeo(0.22, 0.22, 0.08, 10), wd, x, 0.45, z, { cast: true }); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; b.add(boxGeo(0.05, 0.45, 0.05), wd, x + Math.cos(a) * 0.14, 0.22, z + Math.sin(a) * 0.14); } },
+  /* a lantern on a post: lit (Then, or once Glim is home), dark otherwise */
+  lantern(g, b, W, era, F, x, z, h, lit) {
+    h = h || 1.8; const wd = SProp.wood(F);
+    b.add(boxGeo(0.12, h, 0.12), wd, x, h / 2, z, { cast: true }); b.add(boxGeo(0.5, 0.08, 0.08), wd, x + 0.2, h, z);
+    const L = new THREE.Group(); L.position.set(x + 0.4, h - 0.3, z); g.add(L);
+    const frame = colMat('#2a2420', { metal: 0.4 });
+    for (const y of [0.2, -0.18]) { const fr = new THREE.Mesh(boxGeo(0.26, 0.04, 0.26), frame); fr.position.y = y; L.add(fr); }
+    const glass = new THREE.Mesh(boxGeo(0.22, 0.34, 0.22), addMat('#ffe08a', 0.3)); L.add(glass);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), glowMat('#ffd36a', 2.4)); L.add(flame);
+    const src = W.addSource(era, { id: 'lantern' + x, x: x + 0.4, z, y: h - 0.3, color: '#ffc870', i: lit ? 5 : 0, dist: 6 });
+    const set = on => { flame.visible = on; glass.material.opacity = on ? 0.35 : 0.08; src.i = on ? 5 : 0; };
+    set(!!lit); W.addSolid(era, x - 0.15, z - 0.15, 0.3, 0.3, 'post');
+    return { L, flame, set };
+  },
+  /* reeds in a clump */
+  reeds(b, F, x, z, n) { const r = RNG(Math.round(x * 13 + z * 7)); for (let i = 0; i < (n || 8); i++) { const h = 0.8 + r() * 0.9; b.add(boxGeo(0.04, h, 0.04), colMat(F.lost ? '#5e5a6a' : (i % 3 ? '#4e5a2a' : '#6e6a3a'), { rough: 1 }), x + (r() - 0.5) * 0.7, h / 2, z + (r() - 0.5) * 0.5, { rz: (r() - 0.5) * 0.3 }); if (i % 3 === 0) b.add(boxGeo(0.07, 0.22, 0.07), colMat(F.lost ? '#4a4654' : '#5a3a22'), x + (r() - 0.5) * 0.7, h + 0.05, z + (r() - 0.5) * 0.4); } },
+  /* a sheep: a woolly cloud on four legs (Then only) */
+  sheep(g, F, x, z, ry) {
+    const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = ry || 0; g.add(s);
+    const wool = colMat('#e8e2d4', { rough: 1 }), face = colMat('#2a2420');
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), wool); body.scale.set(1, 0.8, 1.35); body.position.y = 0.55; body.castShadow = true; s.add(body);
+    const hd = new THREE.Mesh(boxGeo(0.2, 0.24, 0.3), face); hd.position.set(0, 0.62, 0.6); s.add(hd);
+    for (const [lx, lz] of [[-0.18, -0.3], [0.18, -0.3], [-0.18, 0.3], [0.18, 0.3]]) { const l = new THREE.Mesh(boxGeo(0.07, 0.32, 0.07), face); l.position.set(lx, 0.16, lz); s.add(l); }
+    return s;
+  },
+  /* a goose */
+  goose(g, x, z, ry) {
+    const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = ry || 0; g.add(s);
+    const wh = colMat('#f4f0e4', { rough: 0.8 }), or = colMat('#e8962a');
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), wh); body.scale.set(0.9, 0.8, 1.3); body.position.y = 0.3; body.castShadow = true; s.add(body);
+    const neck = new THREE.Mesh(cylGeo(0.05, 0.06, 0.34, 6), wh); neck.position.set(0, 0.52, 0.2); neck.rotation.x = -0.3; s.add(neck);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), wh); hd.position.set(0, 0.7, 0.26); s.add(hd);
+    const bk = new THREE.Mesh(boxGeo(0.05, 0.04, 0.12), or); bk.position.set(0, 0.69, 0.36); s.add(bk);
+    return s;
+  },
+  /* a fence of posts and wire (Lost: ENCLOSED 1801) along z, from x0 to x1 */
+  fence(b, W, era, F, x0, x1, z) {
+    const post = colMat('#5e5a6c', { rough: 1 }), wire = colMat('#8a8696', { metal: 0.5 });
+    for (let x = x0; x <= x1 + 1e-3; x += 1.6) b.add(boxGeo(0.12, 1.3, 0.12), post, x, 0.65, z, { cast: true });
+    for (const y of [0.45, 0.8, 1.15]) b.add(boxGeo(x1 - x0, 0.025, 0.025), wire, (x0 + x1) / 2, y, z);
+    W.addSolid(era, x0, z - 0.15, x1 - x0, 0.3, 'fence');
+  }
+};
+
+/* ---- 34_sloe.js ---- */
+/* ===== SLOE'S COTTAGE: the rooms =====
+   Through Soot's cat-flap once Chapter Four is done. Soot goes first, alone, through the Roots under
+   the house (cats only) and draws the bolt on a door nobody knew was there: the cottage's own back
+   door, wallpapered over beside Old Tock when the manor was built round it. Then Juniper goes
+   through into the Cottage, out onto the Moor (standing stones, the blackthorn tree, the bog) and on
+   to the Mere, where Old Glim the bog light has Hours IX and X. Then is All Hallows' Eve, 1693; Lost
+   is the moor as the Thirteenth Hour keeps it. The story's steps live in 35_sloe_story.js (the Sloe
+   object); these rooms read S.ch (keys starting sl) for what has happened. */
+
+/* Thimble the kitten: one hiding spot per room in the Lost time; she scampers off when you come close */
+function slKitSpot(W, n, x, z) {
+  if (S.cats.thimble || (S.ch.slk || 0) !== n) return;
+  const p = gNpc(W, 'lost', 'thimble', { x, z, dir: 2, cat: true, name: NAMES.thimble, bumps: false, catSay: ['"Mew!" A little white scrap of a kitten scampers off.'] });
+  W.addThing('lost', { id: 'skit' + n, x, z, r: 1.6, hidden: true, kitSpot: p });
+}
+/* a water plane under a hole in the floor, a little below the edge */
+function slWater(g, F, x, z, w, d, y) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), stdMat('slwater' + (F.lost ? 'L' : 'T'), { color: new THREE.Color(F.water[1]), rough: 0.15, metal: 0.2, emissive: new THREE.Color(F.water[0]), ei: 0.6 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x + w / 2, y !== undefined ? y : -0.3, z + d / 2); g.add(m); return m;
+}
+
+/* ================= THE ROOTS (cats only) ================= */
+const ROOTS_MAP = [
+  '..................###.',
+  '..................###.',
+  '..................RRR.',
+  '..................###.',
+  '............##SS#####.',
+  '............##SS#####.',
+  '............###.......',
+  '............###.......',
+  '......................',
+  '............###.......',
+  '............###.......',
+  '#####SS###R###........',
+  '#####SS###R###........',
+  '#####SS###R###........'
+];
+ROOMS.sloe_roots = {
+  id: 'sloe_roots', name: NAMES.sloe, short: 'The Roots', place: 'sloe', map: [16, 16, 8, 6], w: 22, d: 14, wallH: 3, start: [1.5, 12.5],
+  times: SLOE_TIMES, catOnly: true,
+  doors: [{ id: 'roots-flap', side: 's', x: 1.5, span: 1.4, cat: true, to: 'foyer', back: 'foyer-flap' }],
+  eras: { '1893': { light: { key: { color: '#ffc890', i: 0.3, dir: [-0.6, 1, 0.4] }, hemi: ['#a8b890', '#141810', 0.55], fog: ['#10140e', 110, 220] }, title: 'Under the house: before the house' },
+    lost: { light: { key: { color: '#9fa8d8', i: 0.28, dir: [-0.3, 1, 0.6] }, hemi: ['#8a86b4', '#14162a', 0.8], fog: ['#10101e', 110, 220] }, title: 'Under the house: the roots have grown' } },
+  heightAt() { return 0; },
+  /* '#' earth; '.' a drop into the dark; 'S' the spring, running high in 1693 and dry now; 'R' roots, grown across the way now */
+  cell(era, x, z) { const row = ROOTS_MAP[z]; if (!row) return '.'; const c = row[x] || '.'; if (c === 'S') return era === '1893' ? 'S' : '#'; if (c === 'R') return era === 'lost' ? 'R' : '#'; return c; },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 }, F = SS[era], lost = F.lost;
+    const earth = stdMat('slearth' + era, { map: tex('slearth' + era, 16, 16, x => { Paint.noise(x, 16, 16, F.peat[1], 0.18, 821); for (let i = 0; i < 6; i++) rect(x, F.stone[i % 3], (i * 5) % 14, (i * 7) % 14, 2, 1); }), rough: 1 });
+    const root = colMat(lost ? '#4a4252' : '#5e4630', { rough: 1 });
+    for (let z = 0; z < R.d; z++) {
+      let x = 0;
+      while (x < R.w) {
+        const c = R.cell(era, x, z); let x1 = x; while (x1 < R.w && R.cell(era, x1, z) === c) x1++;
+        if (c === '.') W.pits[era].push({ x, z, w: x1 - x, d: 1 });
+        else if (c === 'S') { W.pits[era].push({ x, z, w: x1 - x, d: 1 }); slWater(g, F, x, z, x1 - x, 1, -0.25); }
+        else b.add(boxGeo(x1 - x, 0.4, 1), earth, (x + x1) / 2, -0.2, z + 0.5, { cast: true });
+        if (c === 'R') {
+          W.addSolid(era, x, z, x1 - x, 1, 'roots');
+          for (let k = 0; k < (x1 - x) * 3; k++) b.add(cylGeo(0.06, 0.1, 1.3, 5), root, x + 0.2 + k * 0.33, 0.45, z + 0.5, { rx: 0.4 + (k % 3) * 0.3, rz: (k % 2 ? 0.5 : -0.4), cast: true });
+        }
+        x = x1;
+      }
+    }
+    // far below: the dark, and the spring's water glinting a long way down
+    { const dark = new THREE.Mesh(new THREE.PlaneGeometry(R.w + 30, R.d + 30), new THREE.MeshBasicMaterial({ color: lost ? 0x0a0816 : 0x080c08 })); dark.rotation.x = -Math.PI / 2; dark.position.set(R.w / 2, -3, R.d / 2); g.add(dark); }
+    // roots hanging down from the dark above, and old stones of the foundations at the back
+    const r = RNG(era === 'lost' ? 831 : 833);
+    for (let i = 0; i < 26; i++) { const h = 0.8 + r() * 1.8; b.add(cylGeo(0.03, 0.08, h, 5), root, r() * R.w, 3.2 - h / 2, r() * R.d, { rz: (r() - 0.5) * 0.4, rx: (r() - 0.5) * 0.4 }); }
+    const st = SProp.stoneMat(F);
+    for (let x = 0.6; x < R.w; x += 1.4) b.add(boxGeo(1.3, 0.7 + (x * 7 % 3) * 0.3, 0.5), st, x, 1.0, 0.1, { cast: true });
+    // glow-worms (Then) or the Hour's pale lights (Lost)
+    rt.worms = [];
+    for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.04, 5, 4), glowMat(lost ? '#b4a8ff' : '#c8ff9a', 3)); m.position.set(r() * R.w, 0.3 + r() * 2.4, r() * R.d); g.add(m); rt.worms.push({ m, y: m.position.y, ph: r() * 6 }); }
+    W.addSource(era, { id: 'cracks', x: 11, z: 7, y: 3, color: lost ? '#9fa8ff' : '#c8e0a0', i: lost ? 6 : 6, dist: 16, big: true, shadow: true });
+    W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: lost ? '#c8c0ff' : '#e0ffd0', i: 1.8, dist: 5, always: true, hero: true });
+    { const glow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 16), addMat('#ffe9a8', 0.25)); glow.rotation.x = -Math.PI / 2; glow.position.set(1.5, 0.02, 13.4); g.add(glow); }
+    // the far end: the back of a low oak door, with an iron bolt
+    { const oak = SProp.wood(F), iron = colMat('#2a2630', { metal: 0.5 });
+      b.add(boxGeo(2.6, 2.4, 0.3), oak, 19.5, 1.2, 0.15, { cast: true }); for (const y of [0.5, 1.8]) b.add(boxGeo(2.2, 0.08, 0.06), iron, 19.5, y, 0.33);
+      W.addSolid(era, 18.2, 0, 2.6, 0.3, 'olddoor');
+      rt.bolt = new THREE.Group(); rt.bolt.position.set(19.5, 0.9, 0.38); g.add(rt.bolt);
+      const bar = new THREE.Mesh(boxGeo(0.8, 0.09, 0.09), iron); bar.castShadow = true; rt.bolt.add(bar);
+      const knob = new THREE.Mesh(boxGeo(0.08, 0.2, 0.08), iron); knob.position.set(0, 0.1, 0); rt.bolt.add(knob);
+      if (S.ch.slBolt) rt.bolt.position.x = 18.9;
+      // a crack of the Foyer's light under it
+      const crack = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.3), addMat('#ffd9a0', 0.3)); crack.rotation.x = -Math.PI / 2; crack.position.set(19.5, 0.02, 0.45); g.add(crack); }
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    W.addThing(E, { id: 'spring', x: 5.5, z: 12.5, cy: 0, r: 1.3, catLabel: 'Look', catAct: () => say(lost ? ['A dry stone channel where water used to run. ' + NAMES.soot + ' sniffs it. It still smells of water, a little.'] : ['A spring, running fast and cold in a stone channel. Far too wide to pounce. In another time it might be dry.']) });
+    W.addThing(E, { id: 'roots', x: 10.5, z: 12.5, cy: 0, r: 1.3, catLabel: 'Look', catAct: () => say(lost ? ['Roots, grown right across the way: three hundred years of them. In another time, before anything grew here, the way would be clear.'] : ['Bare earth. Nothing has grown here yet. Nothing has had time.']) });
+    W.addThing(E, { id: 'bolt', x: 19.5, z: 1.2, cy: 0, r: 1.2, catLabel: 'Swat', when: () => !S.ch.slBolt, catAct: () => Sloe.swatBolt(rt) });
+    W.addThing(E, { id: 'olddoor', x: 18.0, z: 1.2, cy: 0, r: 1.0, catLabel: 'Listen', catAct: () => say(lost ? ['Through the oak: the Foyer! Old Tock, ticking, and ' + heroineName('juniper') + ', saying "Soot? SOOT?" to the wallpaper.'] : ['Through the oak: wind, and sheep, and a long way off, somebody singing.']) });
+    if (lost) {
+      W.addThing(E, { id: 'comb', x: 4.0, z: 11.4, cy: 0, r: 1.0, catLabel: 'Take', find: 'sl-comb', glint: true, reach: [4.0, 11.6], catAct: () => { if (S.found['sl-comb']) return say(['Earth, and the smell of a mole.']); findItem('sl-comb', { keep: 'comb' }); } });
+      gMinutes(W, E, [[16, 4.5, [14, 4, 20.9, 5.9]], [19.5, 9.5, [18, 8, 20.9, 10.9]]]);
+    }
+  },
+  update(era, dt, t, W) { const rt = W.rt[era]; if (!rt) return; rt.t += dt; if (rt.bolt && rt.boltK !== undefined) { rt.boltK = Math.min(1, rt.boltK + dt * 2.5); rt.bolt.position.x = 19.5 - rt.boltK * 0.6; } },
+  anim(era, t, W) { const rt = W.rt[era]; if (!rt) return; for (const w of rt.worms) { w.m.position.y = w.y + Math.sin(t * 0.8 + w.ph) * 0.12; w.m.visible = Math.sin(t * 1.3 + w.ph * 3) > -0.6; } }
+};
+
+/* ================= THE COTTAGE ================= */
+ROOMS.sloe_cottage = {
+  id: 'sloe_cottage', name: NAMES.sloe, short: 'The Cottage', place: 'sloe', map: [16, 22, 10, 7], w: 20, d: 14, wallH: 4, start: [10, 12.4],
+  times: SLOE_TIMES, eras: SLOE_ERAS,
+  doors: [
+    { id: 'cot-s', side: 's', x: 10, span: 1.6, to: 'foyer', back: 'foyer-old' },
+    { id: 'cot-e', side: 'e', z: 7, span: 2, to: 'sloe_moor', back: 'moor-w' }
+  ],
+  floorRough: { '1893': 0.95, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { SPaint.flags(x, w, h, G, 841); },
+  wall(x, era, G, Wp, Hp, yRow) { SPaint.cob(x, Wp, Hp, yRow, G, 843); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const F = TShell.build(R, era, g, b, W, { G: SS, drift: 6 });
+    const lost = F.lost, wd = SProp.wood(F);
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    else W.addSource(era, { id: 'rush', x: 6, z: 6, y: 2.2, color: '#ffd9a0', i: 4, dist: 9, flicker: 0.6 });
+    rt.motes = sloeMotes(g, R, F, lost ? 70 : 30);
+    rt.home = clockGlow(g, 10, R.d - 0.7, '#b48cff', 0.2);
+    W.addSource(era, { id: 'homeglow', x: 10, z: R.d - 0.6, y: 0.8, color: '#b48cff', i: 4, dist: 5 });
+    // the hearth, north, and the hearthstone in front of it
+    rt.hearth = SProp.hearth(g, b, W, era, F, 10, 0.45);
+    b.add(boxGeo(1.6, 0.04, 1.0), SProp.stoneMat(F), 10, 0.02, 2.1);
+    { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), stdMat('slmind' + era, { map: signTex(['MIND THE CAT'], 64, 12, lost ? '#4a4a56' : '#76746c', lost ? '#2a2834' : '#2a2420', lost ? '#4a4a56' : '#76746c'), rough: 0.9, polyOff: true })); s.rotation.x = -Math.PI / 2; s.position.set(10, 0.05, 2.1); g.add(s); }
+    // beams overhead (Then: herbs hanging from every one; Lost: a few rotten ones left)
+    for (const z of [3.5, 7.5, 11]) { if (lost && z === 7.5) continue; b.add(boxGeo(R.w, 0.25, 0.25), wd, R.w / 2, 3.4, z, { cast: true }); if (!lost) for (let x = 1.5; x < R.w; x += 1.6) SProp.herbs(b, F, x, 3.27, z, F.herb[(x * 3 | 0) % 4]); }
+    // the box bed, west, with a patchwork quilt; the table and stools; the spinning wheel, east
+    { b.add(boxGeo(2.4, 1.4, 1.6), wd, 1.6, 0.7, 3.4, { cast: true }); b.add(boxGeo(2.2, 0.2, 1.4), colMat(lost ? '#5e5a6c' : '#8e3a2a', { rough: 1 }), 1.6, 1.45, 3.4); W.addSolid(era, 0.4, 2.6, 2.4, 1.6, 'bed'); }
+    SProp.table(b, W, era, F, 6.2, 6.4, 2.2, 1.2); SProp.stool(b, W, era, F, 4.6, 6.4); SProp.stool(b, W, era, F, 7.8, 6.4);
+    if (!lost) { b.add(cylGeo(0.3, 0.3, 0.2, 10), colMat('#c8a060'), 5.8, 0.95, 6.3); b.add(cylGeo(0.05, 0.06, 0.2, 6), colMat('#f4ecd8'), 6.8, 0.95, 6.5); rt.candle = new THREE.Mesh(new THREE.SphereGeometry(0.04, 5, 4), glowMat('#ffd36a', 3)); rt.candle.position.set(6.8, 1.1, 6.5); g.add(rt.candle); }
+    { const wh = new THREE.Group(); wh.position.set(16.6, 0, 3.2); g.add(wh); rt.wheel = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 5, 20), wd); rt.wheel.position.set(0, 1.0, 0); rt.wheel.rotation.y = Math.PI / 2; wh.add(rt.wheel);
+      b.add(boxGeo(1.4, 0.12, 0.4), wd, 16.6, 0.45, 3.2, { cast: true }); for (const s of [-1, 1]) b.add(boxGeo(0.06, 0.9, 0.06), wd, 16.6 + s * 0.5, 0.25, 3.2); W.addSolid(era, 15.8, 2.9, 1.6, 0.6, 'wheel'); }
+    // the spring, bubbling up into a stone basin in the floor (dry in the Lost time)
+    { const st = SProp.stoneMat(F); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; b.add(boxGeo(0.45, 0.35, 0.3), st, 14.5 + Math.cos(a) * 0.85, 0.17, 8.5 + Math.sin(a) * 0.85, { ry: -a, cast: true }); }
+      W.addSolid(era, 13.6, 7.6, 1.8, 1.8, 'basin');
+      if (!lost) { rt.pool = new THREE.Mesh(new THREE.CircleGeometry(0.75, 16), stdMat('slpool', { color: new THREE.Color(F.water[2]), rough: 0.1, metal: 0.3, emissive: new THREE.Color(F.water[1]), ei: 0.5 })); rt.pool.rotation.x = -Math.PI / 2; rt.pool.position.set(14.5, 0.25, 8.5); g.add(rt.pool); }
+      else b.add(new THREE.CircleGeometry(0.75, 16), colMat('#2a2834'), 14.5, 0.05, 8.5, { rx: -Math.PI / 2 }); }
+    // Lost: the roof gone, a broken beam fallen across the floor (on the thyme), and the sage hanging by a thread
+    if (lost) {
+      rt.beam = new THREE.Group(); rt.beam.position.set(4.4, 0.25, 10.6); rt.beam.rotation.y = 0.3; g.add(rt.beam);
+      { const bm = new THREE.Mesh(boxGeo(3.4, 0.4, 0.4), wd); bm.castShadow = true; rt.beam.add(bm); rt.beamBunch = new THREE.Group(); rt.beam.add(rt.beamBunch); rt.beamBunch.visible = false;
+        for (let i = 0; i < 3; i++) { const m = FProp.balloon(['#c2455a', '#3f7fb8', '#f2c94c'][i], true); m.position.set(-0.8 + i * 0.8, 1.6 + (i % 2) * 0.3, 0); rt.beamBunch.add(m); } }
+      if (!S.ch.slBeam) rt.beamSolid = W.addSolid(era, 2.6, 10.2, 3.6, 0.8, 'beam'); else rt.beam.visible = false;
+      rt.sage = new THREE.Group(); rt.sage.position.set(4.0, 2.6, 2.6); g.add(rt.sage);
+      { const th = new THREE.Mesh(boxGeo(0.015, 0.8, 0.015), colMat('#c9b896')); th.position.y = 0.4; rt.sage.add(th); for (let i = 0; i < 5; i++) { const s0 = new THREE.Mesh(boxGeo(0.05, 0.45, 0.05), colMat(F.herb[2], { rough: 1 })); s0.position.set((i - 2) * 0.06, -0.2, 0); s0.rotation.z = (i - 2) * 0.15; rt.sage.add(s0); } }
+      rt.sage.visible = !S.ch.slh2;
+      rt.rose = new THREE.Group(); rt.rose.position.set(18.7, 3.5, 0.5); g.add(rt.rose);
+      for (let i = 0; i < 6; i++) { const s0 = new THREE.Mesh(boxGeo(0.04, 0.4, 0.04), colMat(F.herb[1], { rough: 1 })); s0.position.set((i - 2.5) * 0.08, 0.15, 0); s0.rotation.z = (i - 2.5) * 0.2; rt.rose.add(s0); }
+      rt.rose.visible = !S.ch.slh0;
+    }
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    W.addThing(E, { id: 'hearthstone', x: 10, z: 2.4, r: 1.1, label: 'Read', act: () => Sloe.readStone(lost) });
+    W.addThing(E, { id: 'spring', x: 14.5, z: 9.6, r: 1.2, label: 'Look', act: () => say(lost ? ['A stone basin in the floor, dry and cracked. Something used to bubble up here. You can still hear it, very faintly, a long way down.'] : ['A spring, bubbling up through the floor into a stone basin, clear and cold. The whole cottage is built round it, like a hand round a cup.']) });
+    W.addThing(E, { id: 'bed', x: 1.6, z: 4.6, r: 1.1, label: 'Look', act: () => say(lost ? ['A box bed, open to the sky. Heather is growing in it. Heather sleeps well, apparently.'] : ['A box bed with a patchwork quilt. At the foot of it, a little round dent in the quilt exactly the size of a black cat.']) });
+    W.addThing(E, { id: 'wheel', x: 16.6, z: 4.2, r: 1.1, label: 'Look', act: () => say(lost ? ['A spinning wheel, grey with age. It turns a quarter of a turn when you touch it, and creaks about it.'] : ['A spinning wheel, with a hank of grey wool half spun. Moor sheep. Very opinionated wool.']) });
+    if (lost) {
+      W.addThing(E, { id: 'rosemary', x: 18.7, z: 0.6, y: 3.3, r: 1.3, fetchR: 1.2, noReach: true, label: 'Look', glint: () => !S.ch.slh0 && !!S.ch.slSloe, when: () => !S.ch.slh0,
+        act: () => say(['A sprig of rosemary, growing out of the very top of the broken wall. Far too high to reach.', S.spells.includes('fetch') ? '(A Fetch would bring it down.)' : '']),
+        onFetch: () => { if (S.ch.slh0) return false; return () => Sloe.gotHerb(0); } });
+      W.addThing(E, { id: 'beam', x: 4.4, z: 11.2, r: 1.4, label: 'Look', when: () => !S.ch.slBeam, balloonR: 1.4,
+        act: () => say(['A roof beam, fallen across the floor. Underneath it, squashed flat but still green: thyme.', 'Far too heavy to lift by hand.']),
+        onBalloon: () => { if (S.ch.slBeam) return false; Sloe.floatBeam(rt); return true; } });
+      W.addThing(E, { id: 'thyme', x: 4.4, z: 10.8, r: 1.1, label: 'Take', when: () => !!S.ch.slBeam && !S.ch.slh1, glint: true, reach: [4.4, 11.8], act: () => Sloe.gotHerb(1) });
+      W.addThing(E, { id: 'sage', x: 4.0, z: 2.6, y: 2.4, r: 1.2, cardR: 0.9, noReach: true, label: 'Look', glint: () => !S.ch.slh2 && !!S.ch.slSloe, when: () => !S.ch.slh2,
+        act: () => say(['A bunch of sage, hanging from the last bit of a rafter by one old thread. Too high to reach.', S.spells.includes('card') ? '(A card could cut the thread.)' : '']),
+        onCard: () => { if (S.ch.slh2) return false; Sloe.cutSage(rt); return true; } });
+      W.addThing(E, { id: 'spoon', x: 16.4, z: 11.6, r: 1.0, label: 'Take', find: 'sl-spoon', glint: true, reach: [16.4, 11.2], act: () => { if (S.found['sl-spoon']) return say(['Flagstones, and a beetle going somewhere important.']); findItem('sl-spoon', { keep: 'spoon' }); } });
+      gMinutes(W, E, [[12, 11, [8, 9.6, 18, 12.6]]]);
+      slKitSpot(W, 0, 2.4, 12.2);
+    } else {
+      rt.sloe = gNpc(W, E, 'sloe', { x: 12.6, z: 2.8, dir: 0, name: 'Sloe Blackthorn', talk: () => Sloe.talkSloe() });
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (rt.beamSolid && S.ch.slBeam) { const L = World.solids[era], i = L.indexOf(rt.beamSolid); if (i >= 0) L.splice(i, 1); rt.beamSolid = null; }
+    if (rt.float) { const f = rt.float; f.t += dt; rt.beamBunch.visible = true; rt.beam.position.y = 0.25 + Math.max(0, f.t - 0.6) * Math.max(0, f.t - 0.6) * 0.9; rt.beam.rotation.z = Math.sin(f.t * 2) * 0.1; if (f.t > 5) { rt.float = null; rt.beam.visible = false; } }
+    if (rt.sageFall) { const s = rt.sageFall; s.t += dt; rt.sage.position.y = Math.max(0.2, 2.6 - s.t * s.t * 6); if (s.t > 0.8) { rt.sageFall = null; } }
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.home) rt.home.material.opacity = 0.18 + Math.sin(t * 2) * 0.06;
+    if (rt.hearth && rt.hearth.fire) rt.hearth.fire.children.forEach((f, i) => { f.scale.y = 0.8 + Math.abs(Math.sin(t * 7 + i * 1.7)) * 0.5; });
+    if (rt.pool) rt.pool.material.emissiveIntensity = 0.4 + Math.sin(t * 2.2) * 0.15;
+    if (rt.wheel) rt.wheel.rotation.x = era === '1893' ? t * 0.6 : 0;
+    if (rt.sage && !rt.sageFall && rt.sage.visible) rt.sage.rotation.z = Math.sin(t * 1.4) * 0.12;
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= THE MOOR ================= */
+ROOMS.sloe_moor = {
+  id: 'sloe_moor', name: NAMES.sloe, short: 'The Moor', place: 'sloe', map: [26, 16, 12, 10], w: 24, d: 16, wallH: 5, start: [1.4, 8],
+  times: SLOE_TIMES, eras: SLOE_ERAS,
+  doors: [
+    { id: 'moor-w', side: 'w', z: 8, span: 2, to: 'sloe_cottage', back: 'cot-e' },
+    { id: 'moor-n', side: 'n', x: 12, span: 2, to: 'sloe_mere', back: 'mere-s', noPanel: true, edge: 0.9,
+      when: era => era === 'lost' ? ['A fence across the moor, posts and wire: ENCLOSED BY ORDER, 1801. The moor beyond it was drained long ago.', 'In another time there was no fence. Only the bog.'] : (S.ch.slBridge ? true : ['The bog, black and wide, between here and the mere. The ground shivers when you step near it.', S.ch.slBramble ? '(Bramble said: grow a way across, where the stones point. A Bloom, by the bog.)' : 'Which way is firm? Only a moor cat would know.']) }
+  ],
+  floorRough: { '1893': 0.95, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { SPaint.moor(x, w, h, G, 851, [[0, 112, 200, 32], [168, 0, 48, 144]]); },
+  sideArt(x, era, G, h) { SPaint.drystone(x, 16, h, G, 853); },
+  wall(x, era, G, Wp, Hp, yRow) { SPaint.sky(x, Wp, Hp, yRow, G, 855); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const lost = SS[era].lost, bog = [[0, 2.6, 11, 2], [11, 2.6, 2, 2], [13, 2.6, 11, 2]];
+    const F = TShell.build(R, era, g, b, W, { G: SS, drift: 6, holes: lost ? [] : bog.map(([x, z, w, d]) => ({ x, z, w, d })) });
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    else W.addSource(era, { id: 'moon', x: R.w * 0.7, z: 4, y: 8, color: '#c8d4ff', i: 6, dist: 22, big: true, shadow: true });
+    rt.motes = sloeMotes(g, R, F, 90);
+    // the bog, north (Then): black water with reeds, and a way across once something grows there
+    if (!lost) {
+      rt.bogPits = bog.map(([x, z, w, d]) => W.pits[era][W.pits[era].push({ x, z, w, d }) - 1]);
+      slWater(g, F, 0, 2.6, R.w, 2, -0.3);
+      for (let x = 0.8; x < R.w; x += 1.7) SProp.reeds(b, F, x, 2.5 + (x * 5 % 3) * 0.1, 6);
+      for (let x = 1.4; x < R.w; x += 2.3) SProp.reeds(b, F, x, 4.75, 5);
+      rt.tussocks = new THREE.Group(); g.add(rt.tussocks);
+      for (let i = 0; i < 5; i++) { const t0 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 6, 0, TAU, 0, Math.PI / 2), colMat(i % 2 ? F.heath[1] : F.grass[2], { rough: 1 })); t0.scale.set(1, 0.35, 0.85); t0.position.set(11.2 + (i % 2) * 1.6, -0.05, 2.7 + i * 0.45); t0.castShadow = true; rt.tussocks.add(t0); for (let k = 0; k < 4; k++) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), glowMat(F.heath[2], 0.6)); fl.position.set(t0.position.x + (k - 1.5) * 0.25, 0.22, t0.position.z + (k % 2 - 0.5) * 0.3); rt.tussocks.add(fl); } }
+      rt.tussocks.visible = !!S.ch.slBridge; rt.tussocks.userData.k = S.ch.slBridge ? 1 : 0;
+      if (S.ch.slBridge) W.pits[era].splice(W.pits[era].indexOf(rt.bogPits[1]), 1);
+      // bog lights, drifting over the water: Glim's little cousins
+      rt.lights = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), glowMat('#c8f08a', 2.6)); g.add(m); rt.lights.push({ m, x: 2 + i * 3.8, ph: i * 1.3 }); }
+    } else {
+      // Lost: the bog drained to cracked peat, and the enclosure fence across it
+      SProp.fence(b, W, era, F, 0, R.w, 5.0);
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), stdMat('slfence', { map: signTex(['ENCLOSED 1801'], 64, 14, '#3a3644', '#b8a880', '#5e5440'), rough: 0.8 })); s.position.set(12, 1.0, 5.12); g.add(s);
+      for (let i = 0; i < 30; i++) b.add(boxGeo(0.6 + (i % 3) * 0.3, 0.02, 0.04), colMat('#1e1c26'), (i * 7.3) % R.w, 0.02, 1.2 + (i * 3.1) % 3.4, { ry: i });
+    }
+    // the blackthorn tree the family is named for (west), and the standing stones (east)
+    SProp.thorn(g, b, W, era, F, 5.0, 12.6, 1.1);
+    rt.stones = [
+      SProp.stone(g, b, W, era, F, 15.8, 9.4, 0.9, { w: 1.2, d: 1.2, perch: true }),
+      SProp.stone(g, b, W, era, F, 17.9, 7.85, 1.8, { w: 1.2, d: 1.2, perch: true }),
+      SProp.stone(g, b, W, era, F, 20.0, 6.3, 2.7, { w: 1.4, d: 1.3, perch: true }),
+      SProp.stone(g, b, W, era, F, 21.4, 9.2, 2.0, { perch: true, tilt: lost ? 0.25 : 0.05 }),
+      SProp.stone(g, b, W, era, F, 20.2, 11.6, 1.6, { perch: true }),
+      SProp.stone(g, b, W, era, F, 17.4, 11.8, 1.3, { perch: true, tilt: lost ? -0.3 : 0 })
+    ];
+    if (!lost) {
+      rt.sheep = [SProp.sheep(g, F, 7.4, 9.6, 0.6), SProp.sheep(g, F, 9.2, 10.8, 2.2), SProp.sheep(g, F, 8.0, 12.4, -0.8)];
+      rt.geese = [SProp.goose(g, 13.0, 13.6, 0.4), SProp.goose(g, 13.6, 14.2, 1.2), SProp.goose(g, 12.4, 14.4, -0.6)];
+    }
+    gDoors(R, era, W);
+    pawSpot(g, W, era, 13.7, 11.0, { start: [13.7, 11.0], when: () => era === 'lost' && !!S.ch.slBloom && !S.ch.slBramble });
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    W.addThing(E, { id: 'thorn', x: 5.0, z: 13.6, r: 1.3, label: 'Look', act: () => say(lost ? ['A grey stump, all that is left of a blackthorn tree. Somebody has carved a cat on it, a long time ago.'] : ['A blackthorn tree, crooked as a question, heavy with sloes. Sloe says the family will be named after it. She says it as if she\'s just decided.']) });
+    W.addThing(E, { id: 'stones', x: 16.2, z: 10.8, r: 1.2, label: 'Look', act: () => say(lost ? ['Standing stones, some of them fallen. On top of the tallest, something grey is sitting very still, watching you. It has ears like tufts of heather.'] : ['Standing stones, older than anybody knows, silver in the moonlight. The tall one in the middle is the King Stone. A grey cat\'s tail hangs down over the edge of it.']) });
+    W.addThing(E, { id: 'bogseed', x: 12, z: 5.4, r: 1.3, bloomR: 1.3, label: 'Look', when: () => !S.ch.slBridge, glint: () => !S.ch.slBridge && !!S.ch.slBramble && E === '1893',
+      act: () => say(lost ? ['Behind the fence: cracked black peat, where the bog was.'] : S.ch.slBramble ? ['The edge of the bog, right where the King Stone\'s shadow points. Bramble said: here.', S.spells.includes('bloom') ? '(Pick Bloom and CAST at it.)' : ''] : ['The bog. Black water, reeds, and lights moving over it. Which way is firm? A moor cat would know.']),
+      onBloom: () => { if (lost || S.ch.slBridge) return false; if (!S.ch.slBramble) { say(['The seed of light sinks into the black water and is gone. Wrong place.', 'Which way is firm? A moor cat would know.']); return true; } Sloe.growBridge(rt); return true; } });
+    if (lost) {
+      rt.bramble = gNpc(W, E, 'bramble', { x: 20.0, z: 6.4, y: 2.7, dir: 1, cat: true, name: NAMES.bramble, bumps: false, hidden: !!S.ch.home5, talk: () => Sloe.talkBramble() });
+      W.addThing(E, { id: 'bell', x: 9.6, z: 13.2, r: 1.0, label: 'Take', find: 'sl-bell', glint: true, reach: [9.6, 12.8], act: () => { if (S.found['sl-bell']) return say(['Grass. A sheep was here, once. Several sheep. Over about two hundred years.']); findItem('sl-bell', { keep: 'bell' }); } });
+      gMinutes(W, E, [[8, 9, [3, 7, 13, 12]], [14, 13, [11, 12, 22, 15]]]);
+      slKitSpot(W, 1, 22.6, 14.2);
+    } else {
+      gNpc(W, E, 'shepherd', { x: 6.4, z: 8.6, dir: 0, path: [[6.4, 8.6], [9.6, 9.2], [7.6, 11.6]], speed: 0.7, say: ['"Evening, miss. All Hallows\' Eve. Don\'t follow the lights on the bog, whatever they tell you."', '"Old Glim\'s out tonight, leading folk round in rings. He\'s got two new lights with him. Gold ones. Showing off, I\'d say."', '"That\'s Sloe\'s cat? No, Sloe hasn\'t got a cat. She\'s been wanting one. Funny. He looks like he belongs to her."'] });
+      gNpc(W, E, 'goosegirl', { x: 14.4, z: 13.2, dir: 3, path: [[14.4, 13.2], [11.4, 14.0]], speed: 0.6, say: ['"Geese! GEESE! Come ON. ...They never come on."', '"Sloe Blackthorn talks to her herbs. My mam says that\'s witchy. Sloe says herbs are better company than my mam. I think she\'s right."'] });
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (rt.tussocks && rt.grow) { rt.grow.t += dt; const k = Math.min(1, rt.grow.t / 1.6); rt.tussocks.visible = true; rt.tussocks.children.forEach((c, i) => { const kk = clamp(k * 1.8 - i * 0.04, 0, 1); c.scale.y = (c.geometry.type === 'SphereGeometry' && c.geometry.parameters.radius > 0.5 ? 0.35 : 1) * kk; }); if (k >= 1) rt.grow = null; }
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.lights) for (const l of rt.lights) { l.m.position.set(l.x + Math.sin(t * 0.5 + l.ph) * 1.2, 0.6 + Math.sin(t * 1.3 + l.ph) * 0.2, 3.6 + Math.cos(t * 0.4 + l.ph) * 0.6); l.m.visible = Math.sin(t * 0.7 + l.ph * 2) > -0.4; }
+    if (rt.sheep) rt.sheep.forEach((s, i) => { s.children[1].position.y = 0.62 + Math.min(0, Math.sin(t * 0.8 + i * 2)) * 0.25; });
+    if (rt.mist) rt.mist.forEach((m, i) => { m.position.x = 3 + i * 4 + Math.sin(t * 0.1 + i) * 2; });
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= THE MERE ================= */
+ROOMS.sloe_mere = {
+  id: 'sloe_mere', name: NAMES.sloe, short: 'The Mere', place: 'sloe', map: [26, 4, 12, 10], w: 22, d: 16, wallH: 5, start: [11, 14.4],
+  times: SLOE_TIMES, eras: SLOE_ERAS,
+  doors: [{ id: 'mere-s', side: 's', x: 11, span: 2, to: 'sloe_moor', back: 'moor-n', when: () => Sloe.glimHold() }],
+  floorRough: { '1893': 0.95, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { SPaint.moor(x, w, h, G, 861, [[152, 96, 48, h - 96]]); if (G.lost) for (let i = 0; i < 60; i++) rect(x, '#1e1c26', 32 + (i * 37) % 290, (i * 13) % 80, 6 + i % 5, 1); },
+  sideArt(x, era, G, h) { SPaint.drystone(x, 16, h, G, 863); },
+  wall(x, era, G, Wp, Hp, yRow) { SPaint.sky(x, Wp, Hp, yRow, G, 865, { moonX: Math.round(Wp * 0.3) }); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const lost = SS[era].lost, mere = { x: 1.5, z: 0.6, w: 19, d: 4.4 };
+    const F = TShell.build(R, era, g, b, W, { G: SS, drift: 6, holes: lost ? [] : [mere] });
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    else W.addSource(era, { id: 'moon', x: R.w * 0.3, z: 3, y: 8, color: '#c8d4ff', i: 6, dist: 22, big: true, shadow: true });
+    rt.motes = sloeMotes(g, R, F, 80);
+    if (!lost) { W.pits[era].push(Object.assign({}, mere)); rt.water = slWater(g, F, mere.x, mere.z, mere.w, mere.d, -0.25); for (let x = 2; x < 21; x += 1.5) SProp.reeds(b, F, x, 5.1, 6); }
+    else { b.add(new THREE.CircleGeometry(3.2, 20), colMat('#24222e', { rough: 1 }), 11, 0.02, 2.8, { rx: -Math.PI / 2, sx: 2.6 }); for (let x = 2; x < 21; x += 2.6) SProp.reeds(b, F, x, 5.0, 4); }
+    // the spring's eye: a stone with a hole in it, where the water comes up (Then) or used to (Lost)
+    { const st = SProp.stoneMat(F); b.add(boxGeo(1.2, 1.0, 0.9), st, 11, lost ? 0.5 : 0.25, 1.0, { cast: true }); if (lost) W.addSolid(era, 10.4, 0.55, 1.2, 0.9, 'eye'); }
+    // reed beds either side, where Glim hides; a willow-ish thorn on the west bank
+    for (const [x, z] of [[2.4, 7.2], [3.4, 13.0], [19.4, 7.0], [18.6, 13.2], [6.6, 6.4], [15.6, 6.2]]) SProp.reeds(b, F, x, z, 10);
+    SProp.thorn(g, b, W, era, F, 1.6, 10.0, 0.9);
+    // Sloe's lantern, on its post by the path: lit only once Glim has gone home into it
+    rt.lantern = SProp.lantern(g, b, W, era, F, 5.4, 9.0, 1.9, !!S.ch.slWon);
+    rt.glim = Glim.build(era, g, W, rt, F);
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    W.addThing(E, { id: 'eye', x: 11, z: 2.0, r: 1.3, label: 'Look', when: () => !Sloe.bossOn(), act: () => say(lost ? ['A stone with a hole worn through it, at the bottom of the dry mere. The spring\'s eye. If you put your ear to it you can hear water, a long way down, going somewhere else.'] : ['Out in the mere, a stone with a hole through it, and the spring coming up through the hole in a bubble of silver.']) });
+    W.addThing(E, { id: 'lantern', x: 5.8, z: 9.6, r: 1.2, label: 'Look', sparkR: 0.9, when: () => { const B = Sloe.bossOn(); return !B || B.phase !== 'caught' || B.era === E; },
+      act: () => say(S.ch.slWon ? ['Sloe\'s lantern, with Old Glim inside it, glowing green-gold and humming to himself.'] : ['A horn lantern on a post, unlit. A good lantern. Somebody\'s lantern, waiting for something to carry home.']),
+      onSpark: () => Sloe.lightLantern(E) });
+    if (lost) {
+      W.addThing(E, { id: 'hagstone', x: 18.6, z: 11.6, r: 1.0, label: 'Take', find: 'sl-hag', glint: true, reach: [18.6, 12.0], act: () => { if (S.found['sl-hag']) return say(['Cracked mud.']); findItem('sl-hag', { keep: 'hagstone' }); } });
+      slKitSpot(W, 2, 20.4, 14.2);
+      if (!S.ch.slLately && !S.ch.home5) rt.lately = gNpc(W, E, 'lately', { x: 15.6, z: 10.4, dir: 0, hidden: !S.ch.slWon, talk: () => Sloe.talkLately() });
+    } else {
+      rt.sloe = gNpc(W, E, 'sloe', { x: 7.4, z: 10.2, dir: 3, name: 'Sloe Blackthorn', hidden: !S.ch.slWon, talk: () => Sloe.talkSloeMere() });
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (rt.glim) Glim.update(rt.glim, era, dt);
+    if (rt.sloe) rt.sloe.hidden = !S.ch.slWon;
+    if (rt.lately && rt.lately.hidden && S.ch.slWon && !S.ch.slLately && !rt.latelyShown) { rt.latelyShown = true; rt.lately.hidden = false; Fx.puff(rt.lately.x, 0.8, rt.lately.z, '#9a9ca6', 8); }
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.water) rt.water.material.emissiveIntensity = 0.5 + Math.sin(t * 1.3) * 0.12;
+    if (rt.glim) Glim.anim(rt.glim, era, t);
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ---- 35_sloe_story.js ---- */
+/* ===== THE STORY: Chapter Five, Sloe's Cottage =====
+   Through Soot's cat-flap, once Chapter Four is done. Every step is a flag in S.ch starting with sl
+   (plus hour9, hour10, home5). All Hallows' Eve, 1693: Sloe Blackthorn, nineteen, has built a
+   cottage over a spring on the moor, where the manor will one day stand. Old Glim, the bog light who
+   leads travellers round in circles, has found two gold lights that aren't his (Hours IX and X) and
+   won't give them up. He is run from here as Story.boss, like the Galloper. And this is where Soot's
+   secret starts to show: a year ago a black cat with gold eyes led Sloe out of the fog to this very
+   spring. At the end of this file the Story hooks are wrapped again so that, once Chapter Four is
+   done, Sloe is asked before Fair. */
+
+Object.assign(KEEPSAKES, {
+  comb: { name: 'Horn Comb', text: 'A little comb carved out of horn, dug out of the earth under the house by a cat. Three teeth missing. Still combs.', icon: 'comb' },
+  spoon: { name: 'Horn Spoon', text: 'Sloe\'s spoon, from her cottage, three hundred years ago. Somebody has scratched a tiny cat on the handle.', icon: 'spoon' },
+  bell: { name: 'Sheep Bell', text: 'A dented iron bell from a moor sheep\'s neck. It goes TONK. Not ding. TONK.', icon: 'bell' },
+  hagstone: { name: 'Hag Stone', text: 'A stone with a hole worn right through it, from the bottom of the old mere. Look through the hole at the manor and, just for a second, you see a cottage.', icon: 'hagstone' },
+  cutting: { name: 'Blackthorn Cutting', text: 'A cutting from the blackthorn tree on the moor, from Sloe Blackthorn\'s own hand. "Plant it by the door," she said. Somebody did. It\'s still there.', icon: 'herb' }
+});
+Object.assign(CLUES, {
+  flapsong: { title: 'Through the cat-flap', text: 'Old Tock: "NINE and TEN went through the CAT-FLAP. The CAT-FLAP! And somebody was singing on the other side. A very, very old song."' },
+  mindcat: { title: 'MIND THE CAT', text: 'Carved in the hearthstone of Sloe Blackthorn\'s cottage, 1693, three hundred years before anybody knew why. Sloe: "I carved it this morning. I don\'t know why. I felt I\'d better."' },
+  firmway: { title: 'The firm way', text: 'Bramble, the moor cat: "The firm way over the bog is where the King Stone\'s shadow points. Always has been. Grow yourself a way across. And Glim can\'t abide being caught. Nothing catches a light like a cat."' },
+  followed: { title: 'The cat in the fog', text: 'Sloe Blackthorn: "Last All Hallows\' Eve I was lost on this moor in the fog. A black cat with gold eyes walked me to the spring, and sat on it, and I built my house round him. I never saw him again. Until tonight." She put a door in the wall for him. Cat-sized. Just in case.' },
+  twomore: { title: 'Two more', text: 'Mr. Lately, by the dry mere: "Ten. Two more. The last two are the ones that are nearly here. They\'re always the hardest to see."' }
+});
+PLACES.sloe = { name: NAMES.sloe, blurb: 'Through Soot\'s cat-flap: the moor where the manor began. Then: All Hallows\' Eve, 1693, Sloe Blackthorn\'s cottage over a spring, sheep, standing stones and a bog with lights on it. Lost: the cottage pulled down, the moor fenced and drained; heather seed drifting up.' };
+CATS.bramble = { name: NAMES.bramble, atlas: () => npcAtlas('bramble'), frame: 'i0', hint: 'Somebody grey lives in the standing stones on the moor.',
+  text: () => 'The moor\'s cat: big, grey, tufted ears like heather, and older than she\'s letting on. She knows where the ground is firm. ' + (S.ch.home5 ? 'She lives by the Foyer fire now and says the house is "a lot of house, for one spring".' : 'She lives on top of the King Stone.'),
+  home: ['"Mrrow. (A lot of house, for one spring.)"', '"I knew Sloe. Good hands. Bad at sitting still. You\'re the same."', '"The heather\'s going up again, in the other time. It does that when it\'s happy."'] };
+CATS.thimble = { name: NAMES.thimble, atlas: () => npcAtlas('thimble'), frame: 'i0', hint: 'Something small and white is hiding round the Lost moor. Three times.',
+  text: () => 'A little white kitten with a grey smudge on her nose, who lived in the heather of the Lost moor and chased thistledown up into the sky. She has never once caught any.',
+  home: ['"Mew! (Is that thistledown? ...It\'s a dust bunny. I\'ll get it anyway.)"', '"Mew mew. (Tuppence says she\'s a tiger. I\'m a cloud.)"', '"Mew! (The big cat by the fire says I\'m allowed. She said it with her eyes.)"'] };
+
+const SLOE_KEEPS = ['comb', 'spoon', 'bell', 'hagstone', 'cutting'];
+TASKS.push(
+  { id: 'thimble', text: () => 'Catch up with the kitten hiding round the moor, three times', of: 3, wisps: 10, prog: () => S.ch.slk || 0, show: () => !!S.ch.slIntro },
+  { id: 'slkeeps', text: () => 'Find four keepsakes from Sloe\'s Cottage', of: 4, wisps: 8, prog: () => SLOE_KEEPS.filter(k => S.keep.includes(k)).length, show: () => !!S.ch.slIntro }
+);
+const TOCK_FLAP = ['"NINE and TEN went through the CAT-FLAP! The cat-flap! Somebody was singing on the other side. A very old song."', '"Well? Go on, cat. It\'s YOUR flap."', '"I don\'t like that flap. I never have. I don\'t know why it was ever there."'];
+const TOCK_TEN = ['"NINE! TEN! I can count to TEN! On my FINGERS! I haven\'t got fingers. On my HANDS, then."', '"Two more. Eleven and twelve. They\'re very quiet, those two. Like they\'re right next to me."', '"Somebody\'s planted a thorn by the front step. Has it always been there? ...Yes. Yes, it has."'];
+
+const isSloe = id => !!id && id.slice(0, 5) === 'sloe_';
+const Sloe = {
+  homeGo: false, said: {},
+  start() {
+    this.homeGo = false; this.said = {};
+    TOCK_HOME.splice(0, TOCK_HOME.length, ...(S.ch.home5 ? TOCK_TEN : TOCK_FLAP));
+  },
+
+  /* ---- a room was walked into ---- */
+  arrive(id, era, first, from, loading) {
+    const c = S.ch;
+    if (id === 'foyer') {
+      if (!c.flapsong) { c.flapsong = 1; S.clues.flapsong = 1; }
+      if (c.hour10 && !c.home5) { this.homeScene(); return true; }
+      if (c.slBolt && !c.slOpen && from === 'sloe_roots') {
+        c.slOpen = 1; saveNow('story');
+        Script.run([{ wait: 0.5 }, { look: [7, 1.2] },
+          { say: ['Beside Old Tock, the wallpaper splits down a seam that wasn\'t there, and a low oak door swings open into the Foyer, creaking like an old man getting out of a chair.'] },
+          { say: ['"There was a DOOR there? There was a door there my WHOLE LIFE?"'], who: J() },
+          { say: ['"Not your whole life," says Old Tock. "Only since sixteen-ninety-three."'], who: NAMES.tock },
+          { look: null }]);
+        return true;
+      }
+      return false;
+    }
+    if (!isSloe(id)) return false;
+    if (id !== 'sloe_mere' && Story.boss && Story.boss.glim) Story.boss = null;
+    if (id === 'sloe_roots' && !c.slRoots) {
+      c.slRoots = 1; saveNow('story');
+      say(['Through the cat-flap... and down. Not into the garden. Into the earth under the house: roots, old stones, and the sound of water.', 'Where the spring runs high, flip to the Lost time, when it\'s dry. Where roots have grown across, flip back to before they grew.']);
+      return true;
+    }
+    if (id === 'sloe_cottage' && !c.slIntro) { this.intro(); return true; }
+    if (id === 'sloe_moor' && first && era === '1893' && !loading) { say(['The moor, under a big white moon. Heather, sheep, standing stones, and to the north a bog with little green lights drifting over it.']); return true; }
+    if (id === 'sloe_mere') {
+      if (c.slBridge && !c.slWon) this.glimStart(!!c.slgIntro);
+      return true;
+    }
+    return true;
+  },
+  intro() {
+    S.ch.slIntro = 1; saveNow('story');
+    Script.run([
+      { wait: 0.6 },
+      { say: ['Through the old door... and out of the house altogether. Into a cottage with no roof, standing on its own on a moor, under the Hour\'s amber sky.', 'Grey heather growing up through the flagstones. Heather seed drifting UP.'] },
+      { say: ['"This door went to a COTTAGE? Behind the WALLPAPER?"'], who: J() },
+      { say: [NAMES.soot + ' walks straight to the cold hearth and sits on the hearthstone, as if he has always sat there.'] }
+    ]);
+  },
+  onFlip(from, to, first) {
+    const id = World.room.id, B = this.bossOn();
+    if (!isSloe(id)) return false;
+    if (B) { if (to === B.era && B.phase === 'fight') { B.atk = null; B.atkT = 1.8; } return true; }
+    if (!first) return true;
+    if (id === 'sloe_cottage' && to === '1893') say(['All Hallows\' Eve, 1693. A roof, a fire, herbs drying from every beam, and a young woman by the hearth with her hair down to her waist.', 'She turns round and looks straight at ' + NAMES.soot + '.']);
+    else if (id === 'sloe_roots') Ui.toast(to === '1893' ? '1693: the spring runs high. But no roots have grown yet.' : 'The Lost time: the spring is dry. But the roots have grown across.');
+    else if (id === 'sloe_mere' && to === '1893') say(['The mere in 1693: black water, silver at the edges, and a spring bubbling up through a stone in the middle.']);
+    return true;
+  },
+
+  /* ---- under the house: Soot's bolt ---- */
+  swatBolt(rt) {
+    if (S.ch.slBolt) return;
+    S.ch.slBolt = 1; rt.boltK = 0; saveNow('story');
+    Snd.sfx('clunk'); Game.shake(1.5); Fx.glitter(19.5, 0.9, 0.5, '#ffe08a');
+    Script.run([
+      { wait: 0.5 },
+      { say: [NAMES.soot + ' hooks a paw round the old iron bolt and pulls. It slides back with a CLUNK that has been waiting three hundred years.'] },
+      { say: ['From the other side of the oak, very surprised: "SOOT? The WALL just went CLUNK!"'], who: J() },
+      { say: ['(The way is open. Press Back to go back to ' + J() + '.)'] }
+    ]);
+  },
+  readStone(lost) {
+    const c = S.ch; if (!c.mindcat) { c.mindcat = 1; S.clues.mindcat = 1; Ui.toast('Written in the Casebook.'); saveNow('story'); }
+    if (lost) return say(['The hearthstone. Carved into it, worn nearly smooth by three hundred years of feet: MIND THE CAT.', NAMES.soot + ' is sitting on it. He is minding himself.']);
+    say(['MIND THE CAT, freshly carved: the chips are still in the ashes.', c.slSloe ? '"I carved it this morning," says Sloe. "I don\'t know why. I felt I\'d better."' : '']);
+  },
+
+  /* ---- Sloe and her three herbs ---- */
+  talkSloe() {
+    const c = S.ch, N = 'Sloe';
+    if (Game.era !== '1893') return;
+    if (!c.slSloe) {
+      Script.run([
+        { say: ['"THERE you are! You came to the door at moonrise, sat on my foot, and then walked into the wall. Into the WALL. And now you come back with a girl."'], who: N },
+        { say: ['"...He does that."'], who: J() },
+        { say: ['"I\'m Sloe. Sloe Blackthorn. I built this cottage over the spring with my own two hands, last summer, and everybody in the village thinks I\'m mad. They\'re right, a bit."'], who: N },
+        { say: ['"You\'re looking for two gold lights. I\'ve seen them. Old Glim the bog light has got them, out on the mere, and he\'s showing them off to every traveller he leads in circles."', '"I\'d go and talk him round, but a gale took my herbs out of the rafters at sunset: rosemary, thyme and sage. I can\'t do anything without my herbs."'], who: N },
+        { do: () => { c.slSloe = 1; saveNow('story'); } },
+        { say: ['(Three herbs, lost tonight. Lost things turn up in the Lost time. Rosemary up high, thyme under something heavy, sage hanging by a thread...)'] }
+      ]);
+      return;
+    }
+    if ((c.slh || 0) >= 3 && !c.slBloom) {
+      Script.run([
+        { say: ['"Rosemary for remembering, thyme for courage, sage for good sense! All three! Where did you... no. Don\'t tell me. I\'ve a feeling it was a long way."'], who: N },
+        { say: ['"Now. Here\'s the only witchcraft I know, and it isn\'t much. You don\'t MAKE a thing grow. You ask it."', '"Put a seed of light in the right place, and ask nicely. It\'ll grow there, quick as you like."'], who: N },
+        { do: () => { c.slBloom = 1; Magic.learn('bloom'); Snd.sfx('task'); saveNow('story'); } },
+        { do: () => Game.itemGet({ title: 'Bloom', text: 'A seed of green light: plant it in the right place and something grows there, fast and kind. Pick it with the spell arrows, then CAST.', icon: 'bloom', isHelp: true }) },
+        { until: () => !Ui.card },
+        { say: ['"Glim\'s on the mere, past the bog. Nobody crosses the bog unless they know where it\'s firm."', '"Ask a moor cat. There\'s a grey one lives on the King Stone. She won\'t talk to me. She might talk to him."'], who: N }
+      ]);
+      return;
+    }
+    if (c.slBloom) return say([['"Ask a moor cat where it\'s firm. The grey one, on the King Stone."', '"Mind the lights on the bog. They\'re friendly, mostly. They just don\'t know the way anywhere."', '"I\'ll put a door in the wall for him. Cat-sized. In case he wants to come back." She looks at ' + NAMES.soot + '. "He always seems to want to come back."'][(this.said.s = (this.said.s || 0) + 1) % 3]], N);
+    say(['"Rosemary, thyme and sage. ' + (c.slh ? 'You\'ve found ' + c.slh + '! Bless you.' : 'The gale took them who knows where.') + '"'], N);
+  },
+  gotHerb(n) {
+    const c = S.ch; if (c['slh' + n]) return;
+    c['slh' + n] = 1; c.slh = (c.slh || 0) + 1; saveNow('story');
+    const rt = World.rt.lost; if (rt) { if (n === 0 && rt.rose) rt.rose.visible = false; }
+    Snd.sfx('item'); Fx.glitter(Game.hero.x, 1.2, Game.hero.z, '#9fe07a');
+    Ui.toast((['Rosemary', 'Thyme', 'Sage'][n]) + '! ' + (c.slh >= 3 ? 'All three herbs! Take them to Sloe, in 1693.' : '(' + c.slh + ' of 3 herbs)'));
+  },
+  floatBeam(rt) {
+    if (S.ch.slBeam) return;
+    S.ch.slBeam = 1; saveNow('story'); rt.float = { t: 0 }; Snd.sfx('whoosh');
+    Script.run([{ wait: 0.4 }, { say: ['The balloon of light ties itself round the fallen beam and grows, and three more pop out beside it... and the beam floats up off the floor and away over the broken wall.', 'Underneath: a clump of thyme, squashed flat but still green.'] }]);
+  },
+  cutSage(rt) { if (S.ch.slh2) return; rt.sageFall = { t: 0 }; Snd.sfx('card'); setTimeout(() => this.gotHerb(2), 0); Ui.toast('The thread snaps and the sage drops into your hands!'); },
+
+  /* ---- the moor: Bramble, and a way over the bog ---- */
+  talkBramble() {
+    const c = S.ch, B = NAMES.bramble;
+    Snd.sfx('meow2');
+    if (Game.ctl !== 'soot') return say(['A big grey cat on top of the King Stone, with ears like tufts of heather. "Mrrrow."', '(Cats talk to cats. The gold paw prints by the stones, then the ' + NAMES.soot + ' button.)']);
+    if (!c.slBramble) {
+      Script.run([
+        { say: ['"Well. Look who\'s climbed up. Black, gold eyes, smells of a house that isn\'t built yet. I know you."'], who: B },
+        { say: ['"You\'re the one who walked the girl out of the fog, last All Hallows\'. Sat on the spring till she noticed it. Very showy. I\'d have just sat on her."'], who: B },
+        { say: ['"The bog? The firm way\'s where the King Stone\'s shadow points. Always has been. Tell your girl to grow a way across, right there, in the old time when the bog was wet."', '"And Glim. Glim can\'t abide being caught. Nothing in the world catches a light like a cat does. Remember that."'], who: B },
+        { do: () => { S.cats.bramble = 1; c.slBramble = 1; S.clues.firmway = 1; Snd.sfx('task'); Ui.toast(B + ' is on the Cats page now.'); saveNow('story'); } },
+        { say: ['(Press Back to go back to ' + J() + '.)'] }
+      ]);
+      return;
+    }
+    say([['"Where the shadow points. In the wet time."', '"Catch the light. Then give it somewhere to go. Everything wants somewhere to go."'][(this.said.b = (this.said.b || 0) + 1) % 2]], B);
+  },
+  growBridge(rt) {
+    if (S.ch.slBridge) return;
+    S.ch.slBridge = 1; saveNow('story');
+    if (rt.bogPits) { const L = World.pits[rt.era], i = L.indexOf(rt.bogPits[1]); if (i >= 0) L.splice(i, 1); }
+    rt.grow = { t: 0 }; Snd.sfx('whirr');
+    Script.run([
+      { wait: 0.3 },
+      { say: ['The seed of light sinks into the black water right where the King Stone\'s shadow points... and the bog says "Oh! Yes. Here."', 'Tussocks of heather come shouldering up out of the water, one, two, three, four, five, in a line to the far side, flowering as they come.'] },
+      { say: ['"I ASKED it. Sloe was right. You just ask."'], who: J() }
+    ]);
+  },
+  glimHold() { const B = this.bossOn(); return B && !S.ch.slWon && B.phase !== 'calm' ? ['A green light zips in front of your nose: "Oh no you don\'t! Not with those gold lights still mine!"'] : true; },
+
+  /* ---- Thimble the kitten ---- */
+  kits() {
+    if (Game.era !== 'lost' || !World.things.lost || !isSloe(World.room.id)) return;
+    const P = Game.pc();
+    for (const t of World.things.lost) {
+      const p = t.kitSpot; if (!p) continue;
+      if (p.fleeing) { if (!p.walking) { p.hidden = true; p.fleeing = false; } continue; }
+      if (p.hidden || S.cats.thimble || Game.busy() || this.bossOn()) continue;
+      if (Math.hypot(P.x - p.x, P.z - p.z) > 1.7) continue;
+      S.ch.slk = (S.ch.slk || 0) + 1; const n = S.ch.slk;
+      Snd.sfx('mew'); Fx.puff(p.x, 0.3, p.z, '#f4f0ea', 6);
+      p.fleeing = true;
+      const out = { sloe_cottage: [1.0, 13.4], sloe_moor: [23.4, 11.0], sloe_mere: [21.4, 10.0] }[World.room.id] || [p.x, p.z + 3];
+      p.walkTo(out[0], out[1], 4.5);
+      if (n >= 3) {
+        S.cats.thimble = 1; Tasks.done('thimble');
+        say(['The little white kitten stops, turns round, and sneezes at ' + NAMES.soot + '. It is the bravest thing she has ever done.', '(' + NAMES.soot + ' says she is called Thimble, that she lives in the heather and chases thistledown up into the sky, and that she has never caught any. She would like to come home with you, please.)']);
+      } else Ui.toast('A little white kitten! "Mew!" She scampers off. (' + n + ' of 3) She\'ll be hiding somewhere else on the moor.');
+      saveNow('story');
+    }
+  },
+
+  /* ================= OLD GLIM ================= */
+  bossOn() { const B = Story.boss; return B && B.glim ? B : null; },
+  glimStart(resume) {
+    const st = S.ch.slg || 0;
+    const B = Story.boss = { glim: true, era: st === 1 ? 'lost' : '1893', stage: st, phase: 'wait', lock: false, cam: { x: 11, z: 9, k: 0 },
+      out: 0, yaw: 0, t: 0, atkT: 2.2, atk: null, seq: 0, hz: [], n: 0, dimT: 0, slipK: 0, hx: 11, hz2: 6, hideT: 0, hi: 0, catchK: 0, homeK: 0 };
+    if (resume) {
+      B.phase = st >= 2 ? (S.ch.slCaught ? 'caught' : 'hide') : 'fight';
+      if (B.phase === 'caught') { B.cx = 11; B.cz = 9; }
+      if (B.era !== Game.era) Ui.toast(B.era === '1893' ? 'Old Glim is in 1693. Flip after him!' : 'Old Glim is in the Lost time. Flip after him!');
+      return;
+    }
+    S.ch.slgIntro = 1;
+    const H = Game.hero;
+    Script.run([
+      { do: () => { if (Game.era !== '1893') Game.sweepTo('1893', true); } },
+      { until: () => Game.era === '1893' && !Gfx.sweep && !Game.sweepPlan },
+      { look: [11, 4] },
+      { do: () => { Snd.sfx('chime'); B.out = 0; } },
+      { say: ['Out over the black water, a light comes bobbing: green-gold, the size of a pumpkin, with two cross little eyes and a mouth like a dropped stitch.', 'Round it, round and round, two warm gold glows. Hour IX... and HOUR X.'] },
+      { say: ['"Lost, are we? LOST? Follow me! This way! No, THIS way! Round and round and round, ha!"'], who: NAMES.glim },
+      { say: ['"I\'m not lost. And those aren\'t yours."'], who: J() },
+      { say: ['"FINDERS KEEPERS! They were bobbing about all on their own! Nobody to carry them home! ...So I\'m carrying them. Round and round."'], who: NAMES.glim },
+      { say: ['He darts in straight lines and spits sparks. When he flickers and dims, he\'s tired: give him a BLOOM.'] },
+      { do: () => { B.phase = 'fight'; B.atkT = 1.4; S.ch.slg = 0; S.entry = [11, 13.6]; H.place(11, 13.2); saveNow('story'); } },
+      { look: null }
+    ]);
+  },
+  bloomGlim() {
+    const B = this.bossOn(); if (!B || B.phase !== 'dim' || B.era !== Game.era) return false;
+    const tp = Glim.tip(B, B.out);
+    Snd.sfx('chime'); Snd.sfx('whoosh'); Game.hitStop(PHYS.hitStopBoss); Game.shake(2);
+    Fx.glitter(tp.x, 1.6, tp.z, '#9fe07a');
+    B.phase = 'slip'; B.slipK = 0; B.atk = null; B.hz.length = 0; B.slipTo = B.stage === 0 ? 'lost' : '1893';
+    B.stage++; S.ch.slg = B.stage; saveNow('story');
+    say(B.stage === 1 ? ['The seed of light lands under Old Glim and a foxglove shoots up round him, tall as a door, and closes its bell over him like a lantern...', '"Oi! OI! Let me OUT!" He squeezes out of the bottom... and out of this time altogether. Into the Lost time! Flip after him!'] : ['Another foxglove, and this time a whole clump of them, ringing like bells...', 'Glim pops out of the bottom of the last one, very small and very cross, and streaks back into 1693 to hide in the reeds.', '"Can\'t catch me! NOBODY catches a light!" (Bramble said something about that...)']);
+    return true;
+  },
+  catButton() {
+    const B = this.bossOn(), so = Game.soot;
+    if (!B || World.room.id !== 'sloe_mere') return false;
+    if (B.phase === 'hide' && B.era === Game.era) {
+      const tp = Glim.pos(B);
+      if (Math.hypot(so.x - tp.x, so.z - tp.z) > 6.5) { so.say('q', 1.4); Snd.sfx('meow'); Ui.toast(NAMES.soot + ' needs to be nearer the light. Walk closer, he\'ll follow.'); return true; }
+      B.phase = 'pounce'; B.pT = 0; B.atk = null; B.hz.length = 0; B.px = so.x; B.pz = so.z;
+      so.meowT = 0.5; so.say('star', 2); Snd.sfx('pounce'); Fx.ring(so.x, so.y + 0.4, so.z, '#ffe9a6');
+      Ui.toast(NAMES.soot + ' pounces!');
+      return true;
+    }
+    so.say('q', 1.4); Snd.sfx('meow');
+    Ui.toast(B.phase === 'caught' ? NAMES.soot + '\'s got him! Now give Glim somewhere to go: light Sloe\'s lantern with a Spark.' : NAMES.soot + '\'s tail is twitching. He\'s waiting for the light to stop darting about and hide.');
+    return true;
+  },
+  lightLantern(E) {
+    const B = this.bossOn();
+    if (!B || B.phase !== 'caught' || B.era !== E) { if (!S.ch.slWon) { say(['The Spark fizzles on the lantern\'s wick. Not yet: there\'s nothing to carry home in it yet.']); return true; } return false; }
+    S.ch.slLit = 1; B.phase = 'home'; B.homeK = 0; B.lock = true; saveNow('story');
+    const L = World.rt[E] && World.rt[E].lantern; if (L) L.set(true);
+    Snd.sfx('fizz'); Fx.glitter(5.8, 1.6, 9.0, '#ffd36a');
+    Script.run([
+      { say: ['The Spark catches the lantern\'s wick, and the lantern glows: warm, and empty, and waiting.', 'Under ' + NAMES.soot + '\'s paws, Old Glim stops wriggling.'] },
+      { say: ['"...Is that for ME? A lantern? Somebody lit a lantern for ME?"'], who: NAMES.glim },
+      { say: ['"It\'s Sloe\'s. She said everybody wants somewhere to go home to. Even bog lights."'], who: J() },
+      { until: () => B.homeK >= 1 },
+      { do: () => this.calm(B) }
+    ]);
+    return true;
+  },
+  calm(B) {
+    Script.run([
+      { do: () => { Snd.sfx('chime'); Fx.puff(5.8, 1.6, 9.0, '#c8f08a', 14); } },
+      { say: ['Old Glim floats into the lantern, turns round three times like a cat in a basket, and settles. The two gold glows roll out through the horn window and drop into ' + J() + '\'s hands.'] },
+      { do: () => {
+        const c = S.ch; c.slWon = 1; c.hour9 = 1; c.hour10 = 1; c.carry = [9, 10]; S.hours = (S.hours || []).filter(h => h !== 9 && h !== 10);
+        Snd.sfx('hour'); Snd.sfx('applause'); Fx.glitter(Game.hero.x, 1.4, Game.hero.z, '#ffe08a'); Fx.confetti(11, 1.8, 9); saveNow('story');
+      } },
+      { do: () => Game.itemGet({ title: 'Hours IX and X', text: 'Old Tock\'s ninth and tenth hours, smelling of heather and woodsmoke. That makes ten. Two to go!', icon: 'clock' }) },
+      { until: () => !Ui.card },
+      { do: () => { B.phase = 'calm'; } },
+      { say: ['"Round and round," says Old Glim, very softly, from inside the lantern. "I only went round and round because I didn\'t know where home was. This is nice. This is a nice lantern."'], who: NAMES.glim },
+      { look: null },
+      { do: () => { B.lock = false; Story.boss = null; saveNow('story'); } }
+    ]);
+  },
+  /* after: Sloe at the mere (Then), and Mr. Lately (Lost) */
+  talkSloeMere() {
+    const c = S.ch, N = 'Sloe';
+    if (!c.slCut) {
+      Script.run([
+        { say: ['"You caught OLD GLIM? And gave him my lantern? ...Good. He needed it more than me."'], who: N },
+        { say: ['"Can I tell you something? Last All Hallows\' Eve I was lost on this moor, in fog so thick I couldn\'t see my own hands. Glim was leading me round in rings."', '"And a black cat with gold eyes came out of the fog, and walked me here, to the spring, and sat on it till I understood. So I built my house round it."'], who: N },
+        { say: ['"I never saw that cat again. Not once. Until tonight." She looks at ' + NAMES.soot + '. ' + NAMES.soot + ' looks at the moon.'], who: N },
+        { say: ['"So I\'ll put a door in my wall for him. A little one, cat-sized. In case he ever wants to come back." She cuts a sprig from her blackthorn stick. "And this. Plant it by your door."'], who: N },
+        { do: () => { c.slCut = 1; S.clues.followed = 1; findItem('sl-cut', { keep: 'cutting' }); saveNow('story'); } }
+      ]);
+      return;
+    }
+    say([['"Mind the cat," she says, and laughs, and doesn\'t know why.', '"Go home. Your clock\'s waiting. I can tell. I can always tell when something\'s waiting."'][(this.said.m = (this.said.m || 0) + 1) % 2]], N);
+  },
+  talkLately() {
+    Script.run([
+      { say: ['A grey man in a grey bowler is standing at the edge of the dry mere, looking at the stone with the hole in it.'] },
+      { say: ['"Ten. Two more. Well done."', '"The last two are the ones that are nearly here. They\'re always the hardest to see. Like your own nose."'], who: 'Mr. Lately' },
+      { say: ['"Are YOU one of them? One of the hours?"'], who: J() },
+      { say: ['He looks at her for a long moment. "I\'m the one nobody counted," he says. "Mind the cat."'], who: 'Mr. Lately' },
+      { do: () => { const r = World.rt.lost, L = r && r.lately; if (L) { Fx.puff(L.x, 1, L.z, '#9a9ca6', 16); L.hidden = true; } S.clues.twomore = 1; S.ch.slLately = 1; Snd.sfx('whirr'); Ui.toast('Written in the Casebook.'); saveNow('story'); } }
+    ]);
+  },
+
+  /* ---- home: hours IX and X, and Bramble (and maybe Thimble) moves in ---- */
+  homeScene() {
+    if (this.homeGo || Script.active()) return; this.homeGo = true;
+    const so = Game.soot;
+    Script.run([
+      { wait: 0.6 }, { look: [5, 4] },
+      { say: ['"Old Tock! Nine and ten! A bog light had them! In SIXTEEN-NINETY-THREE!"'], who: J() },
+      { say: ['"Sixteen-ninety-... I wasn\'t even BUILT. How did they get... never mind. GIVE them HERE."'], who: NAMES.tock },
+      { do: () => { this.flyHome(); Snd.sfx('whirr'); } }, { wait: 1.5 },
+      { do: () => { S.hours = [...new Set([...(S.hours || []), 9, 10])].sort((a, b) => a - b); S.ch.carry = []; so.carry = null; Story.redrawDial(); Snd.sfx('hour'); Fx.glitter(5, 3, 1.1, '#ffe08a'); Game.shake(2); saveNow('story'); } },
+      { wait: 0.6 },
+      { do: () => { Snd.sfx('gong'); } }, { wait: 0.7 }, { do: () => Snd.sfx('gong') }, { wait: 0.7 },
+      { say: ['"NINE! TEN! I can count to TEN! Ten whole hours!"', '"Two more. Eleven and twelve. They\'re very quiet, those two. As if they\'re right next to me and I can\'t see them."'], who: NAMES.tock },
+      { do: () => this.catsHome() },
+      { until: () => !this.bf || !this.bf.walking || Script.t > 9 },
+      { do: () => { const f = this.bf; if (f) { f.wt = null; f.walking = false; f.x = 23.4; f.z = 3.0; f.dir = 3; Snd.sfx('patter'); } const p = this.th; if (p) { p.wt = null; p.walking = false; p.x = 22.4; p.z = 3.4; } } },
+      { say: ['"Mrrrow."'], who: NAMES.bramble },
+      { say: [NAMES.soot + ' translates: "A lot of house, for one spring."' + (S.cats.thimble ? ' Thimble is already chasing a dust bunny up the stairs.' : '')] },
+      { do: () => { S.ch.home5 = 1; S.hp = S.maxHp; S.chapter = Math.max(S.chapter || 1, 5); TOCK_HOME.splice(0, TOCK_HOME.length, ...TOCK_TEN); Ui.eraCard = { big: 'Chapter Five', small: NAMES.sloe + ': done!', t: -0.4 }; Snd.sfx('task'); saveNow('story'); } },
+      { wait: 3.2 },
+      { say: ['Ten hours home. Two to go: the quiet ones.'] },
+      { look: null }
+    ], () => { this.homeGo = false; });
+  },
+  catsHome() {
+    S.cats.bramble = 1;
+    const p = this.bf = World.addPerson('now', new Npc('bramble', { x: 7, z: 1.4, dir: 1, cat: true, name: NAMES.bramble, bumps: false, catSay: CATS.bramble.home }));
+    Snd.sfx('patter'); Fx.puff(7, 0.4, 1.4, '#7a7e88', 6);
+    p.walkTo(23.4, 3.0, 2.2);
+    if (S.cats.thimble) { const q = this.th = World.addPerson('now', new Npc('thimble', { x: 7.4, z: 1.6, dir: 1, cat: true, name: NAMES.thimble, bumps: false, catSay: CATS.thimble.home })); q.walkTo(22.4, 3.4, 3.0); } else this.th = null;
+  },
+  flyHome() { const H = Game.hero; for (const [k, n] of [[0, 9], [1, 10]]) { const a = (n % 12) / 12 * TAU; Story.fly(n, [H.x + (k ? 0.5 : -0.3), 1.4, H.z], [5 + Math.sin(a) * 0.4, 2.98 - Math.cos(a) * 0.4, 1.1], k * 0.25, 1.3, 1.4); } },
+
+  /* ---- every step ---- */
+  update(dt) {
+    this.kits();
+    const B = this.bossOn();
+    if (B) B.cam.k = approach(B.cam.k, ['fight', 'dim', 'hide', 'pounce', 'caught'].includes(B.phase) ? 0.5 : 0, dt * 0.8);
+  },
+
+  /* ---- the goal line and the Easy arrow ---- */
+  goal() {
+    const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
+    if (id === 'foyer') {
+      if (c.hour10 && !c.home5) return 'Give the hours back to Old Tock.';
+      if (c.home5) return 'Chapter Five is done! Ten of Old Tock\'s twelve hours are home. More of the manor is on its way.' + (S.cats.thimble ? '' : ' (A kitten is still hiding on the moor.)');
+      if (c.slBolt) return era === 'now' ? 'An old door has opened beside Old Tock! Go through it.' : 'Flip back to now: the old door is beside Old Tock.';
+      if (era !== 'now') return null;
+      if (!eraFlag('now', 'web')) return cat ? 'Cobwebs over the cat-flap. Go back to ' + J() + ' and clear them with a Spark.' : 'Nine and ten went through ' + NAMES.soot + '\'s cat-flap, beside Old Tock. It\'s full of cobwebs: clear them with a Spark.';
+      return cat ? 'Through the cat-flap beside Old Tock (walk into it).' : 'Nine and ten went through ' + NAMES.soot + '\'s cat-flap. Only a cat fits: the gold paw prints by Old Tock, then ' + SB + '.';
+    }
+    if (!isSloe(id)) return null;
+    if (c.home5) return 'Chapter Five is done! Ten hours home.' + (S.cats.thimble ? '' : ' (A kitten is still hiding on the moor.)');
+    if (id === 'sloe_roots') return c.slBolt ? 'The bolt is drawn! Press Back to go back to ' + J() + '.' : 'Find the way to the far end (north-east). Flip where the spring runs or the roots have grown; pounce over the small gap.';
+    if (c.slWon) return 'Take Hours IX and X home: back over the moor, through the cottage and the old door, to the Foyer.';
+    if (B) {
+      if (B.era !== era) return B.era === '1893' ? 'Old Glim went into 1693! Flip after him (' + NAMES.soot + ' has to be close).' : 'Old Glim went into the Lost time. Flip after him!';
+      if (B.phase === 'dim') return 'He\'s flickering and tired! Pick Bloom and CAST at him!';
+      if (B.phase === 'fight') return 'Step off the green line before he darts, and off the rings before the sparks land. When he dims, Bloom him!';
+      if (B.phase === 'hide') return 'He\'s darting about in the reeds. Get ' + NAMES.soot + ' near him and press ' + SB + ': cats catch lights!';
+      if (B.phase === 'caught' || B.phase === 'pounce') return NAMES.soot + '\'s got him! Give him somewhere to go: light Sloe\'s lantern (by the path) with a Spark.';
+      return '';
+    }
+    if (!c.slBloom) {
+      if (id !== 'sloe_cottage') return 'Back to the cottage.';
+      if (!c.slSloe) return era === '1893' ? 'Talk to the young woman by the hearth.' : 'The cottage has no roof in this time. Flip to 1693 and see who lives here.';
+      if ((c.slh || 0) < 3) return era === 'lost' ? 'Find Sloe\'s three herbs in the Lost time (' + (c.slh || 0) + ' of 3): rosemary high on the wall (Fetch), thyme under the beam (Balloon), sage on a thread (Card).' : 'Sloe\'s herbs blew away. Lost things turn up in the Lost time: flip!';
+      return era === '1893' ? 'Give Sloe her herbs (talk to her).' : 'Take the herbs back to Sloe, in 1693.';
+    }
+    if (!c.slBramble) {
+      if (id === 'sloe_cottage') return 'Out onto the moor (east door).';
+      if (id !== 'sloe_moor') return 'Back to the moor.';
+      if (era !== 'lost') return 'The grey cat on the King Stone won\'t talk in 1693. In the Lost time she might: flip!';
+      return cat ? 'Pounce up the standing stones to the grey cat on the King Stone, and talk to her (ACT).' : 'A grey cat sits on the tallest standing stone. Cats talk to cats: the gold paw prints by the stones, then ' + SB + '.';
+    }
+    if (!c.slBridge) {
+      if (id === 'sloe_cottage') return 'Out onto the moor (east door).';
+      if (id !== 'sloe_moor') return 'Back to the moor.';
+      return era === '1893' ? 'Grow a way over the bog where the King Stone\'s shadow points (north, middle): pick Bloom and CAST!' : 'Back to 1693, when the bog was wet: grow a way across there.';
+    }
+    if (id === 'sloe_cottage') return 'Out onto the moor (east door), and over the bog to the mere.';
+    if (id === 'sloe_moor') return era === '1893' ? 'Over the heather tussocks to the mere (north).' : 'There\'s a fence in this time. Flip to 1693 and cross the bog.';
+    return 'Old Glim...';
+  },
+  target() {
+    const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), T = (x, z) => ({ x, z });
+    if (id === 'foyer') { if (c.hour10 && !c.home5) return T(5, 1.8); if (c.home5 || era !== 'now') return null; return c.slBolt ? T(7, 1.2) : !eraFlag('now', 'web') ? (cat ? null : T(7, 2.2)) : cat ? T(7, 0.8) : T(7.0, 3.8); }
+    if (!isSloe(id)) return undefined;
+    if (c.home5) return null;
+    if (id === 'sloe_roots') return c.slBolt ? null : T(19.5, 1.6);
+    if (c.slWon) return id === 'sloe_mere' ? T(11, 15.4) : id === 'sloe_moor' ? T(0.6, 8) : id === 'sloe_cottage' ? T(10, 13.4) : null;
+    if (B) {
+      if (B.era !== era) return null;
+      const tp = Glim.pos(B);
+      if (B.phase === 'dim') return T(tp.x, tp.z + 2.5);
+      if (B.phase === 'hide') return T(tp.x, Math.min(14, tp.z + 2.5));
+      if (B.phase === 'caught') return T(5.8, 10.4);
+      return null;
+    }
+    if (id === 'sloe_cottage') {
+      if (!c.slBloom) {
+        if (era === '1893') return !c.slSloe || (c.slh || 0) >= 3 ? T(12.6, 3.8) : null;
+        if (!c.slSloe) return null;
+        if (!c.slh0) return T(18.0, 2.4); if (!c.slh1) return c.slBeam ? T(4.4, 11.8) : T(4.4, 12.4); if (!c.slh2) return T(4.0, 4.4);
+        return null;
+      }
+      return T(19.4, 7);
+    }
+    if (id === 'sloe_moor') {
+      if (!c.slBramble) return era === 'lost' ? (cat ? T(20.0, 6.3) : T(13.7, 11.0)) : null;
+      if (!c.slBridge) return era === '1893' ? T(12, 6.4) : null;
+      return era === '1893' ? T(12, 1.2) : null;
+    }
+    return null;
+  }
+};
+
+/* ================= OLD GLIM: the bog light, who leads travellers round in circles =================
+   A green-gold light the size of a pumpkin, with a cross little face. He hangs over the mere
+   (x 11, z 3.4), turns toward Juniper and darts along a green line; sparks come down on rings.
+   After two attacks he flickers and dims: Bloom him. Each of the room's two times builds its own
+   Glim; Story.boss says which one he is in. Stage 2 he hides in the reeds until Soot catches him. */
+const GLIM_REEDS = [[2.4, 7.4], [6.6, 6.8], [15.6, 6.6], [19.4, 7.2], [18.6, 12.6], [3.4, 12.4]];
+const Glim = {
+  build(era, g, W, rt, F) {
+    const E = { era, rt, root: new THREE.Group() }, lost = F.lost; g.add(E.root);
+    const col = lost ? '#b8c8a8' : '#c8f08a';
+    E.body = new THREE.Group(); E.root.add(E.body);
+    E.core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), glowMat(col, 2.0)); E.body.add(E.core);
+    E.halo = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 8), addMat(col, 0.22).clone()); E.body.add(E.halo);
+    const dark = colMat('#1a2a10');
+    E.eyes = []; for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), dark); e.position.set(s * 0.15, 0.08, 0.38); E.body.add(e); E.eyes.push(e); const br = new THREE.Mesh(boxGeo(0.16, 0.035, 0.03), dark); br.position.set(s * 0.15, 0.2, 0.39); br.rotation.z = s * 0.35; E.body.add(br); }
+    E.mouth = new THREE.Mesh(boxGeo(0.16, 0.03, 0.03), dark); E.mouth.position.set(0, -0.12, 0.4); E.body.add(E.mouth);
+    E.tail = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.0, 10), addMat(col, 0.4).clone()); E.tail.rotation.x = -Math.PI / 2; E.tail.position.z = -0.7; E.body.add(E.tail);
+    // the two hours he is carrying, round and round
+    E.hours = []; for (let i = 0; i < 2; i++) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.04, 6, 12), glowMat('#ffe08a', 1.6)); E.root.add(h); E.hours.push(h); }
+    E.motes = []; for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.04, 5, 4), glowMat(col, 2.6)); E.root.add(m); E.motes.push(m); }
+    // the foxglove that closes over him
+    E.flower = new THREE.Group(); E.root.add(E.flower); E.flower.visible = false;
+    { const stem = new THREE.Mesh(cylGeo(0.05, 0.07, 2.6, 6), colMat('#4e7a3a')); stem.position.y = 1.3; E.flower.add(stem);
+      for (let i = 0; i < 5; i++) { const bell = new THREE.Mesh(new THREE.ConeGeometry(0.25 - i * 0.03, 0.5, 10, 1, true), colMat(i ? '#c86ab0' : '#e08ad0', { side: THREE.DoubleSide, emissive: new THREE.Color('#5a1a4a'), ei: 0.6 })); bell.position.set(0.25 * (i % 2 ? 1 : -1), 0.6 + i * 0.4, 0); bell.rotation.z = (i % 2 ? -1 : 1) * 0.5; E.flower.add(bell); }
+      E.bigBell = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.4, 14, 1, true), colMat('#e08ad0', { side: THREE.DoubleSide, emissive: new THREE.Color('#5a1a4a'), ei: 0.6 })); E.bigBell.position.y = 1.6; E.bigBell.rotation.x = Math.PI; E.flower.add(E.bigBell); }
+    // a little Soot, crouched over him with both front paws (the real one waits where he was)
+    E.paws = new THREE.Group(); E.root.add(E.paws); E.paws.visible = false;
+    { const fur = colMat('#1a1520', { rough: 0.6, emissive: new THREE.Color('#4a3470'), ei: 0.35 }), eye = glowMat('#ffe14d', 1.6);
+      const bd = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), fur); bd.scale.set(0.9, 0.75, 1.3); bd.position.set(0, 0.32, -0.3); E.paws.add(bd);
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), fur); hd.position.set(0, 0.5, 0.1); E.paws.add(hd);
+      for (const s of [-1, 1]) { const ea = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.15, 4), fur); ea.position.set(s * 0.11, 0.7, 0.08); E.paws.add(ea); const ey = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), eye); ey.position.set(s * 0.08, 0.53, 0.27); E.paws.add(ey); const pw = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), fur); pw.position.set(s * 0.14, 0.12, 0.42); E.paws.add(pw); }
+      const tl = new THREE.Mesh(boxGeo(0.07, 0.07, 0.6), fur); tl.position.set(0, 0.35, -0.8); tl.rotation.x = -0.4; E.paws.add(tl); E.pawTail = tl; }
+    // the dart line, spark marks, falling sparks
+    E.line = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 10), addMat('#9fe07a', 0.0)); E.line.rotation.x = -Math.PI / 2; E.line.material = E.line.material.clone(); g.add(E.line);
+    E.marks = []; E.sparks = [];
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.7, 20), addMat('#9fe07a', 0.7)); m.rotation.x = -Math.PI / 2; m.material = m.material.clone(); m.visible = false; g.add(m); E.marks.push(m);
+      const c = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 4), glowMat(col, 2.4)); c.visible = false; g.add(c); E.sparks.push(c);
+    }
+    E.src = W.addSource(era, { id: 'glimglow', x: 11, z: 4, y: 1.6, color: col, i: 0, dist: 7 });
+    // what the spells aim at
+    E.tGlim = W.addThing(era, { id: 'glim', x: 11, z: 4, y: 1.4, r: 1.6, bloomR: 1.5, label: 'Look', when: () => { const B = Sloe.bossOn(); return !!B && B.era === era && B.phase === 'dim'; }, act: () => say(['Old Glim, flickering and dim, puffing like a little kettle. Now! Bloom!']), onBloom: () => Sloe.bloomGlim() });
+    return E;
+  },
+  /* where he is, for a given reach (0 = over the mere, 1 = the end of a dart) */
+  tip(B, out) { const L = 0.3 + out * 9.0; return { x: 11 + Math.sin(B.yaw) * L, z: 3.4 + Math.cos(B.yaw) * L, y: 0 }; },
+  pos(B) {
+    if (B.phase === 'hide' || B.phase === 'pounce') return { x: B.hx, z: B.hz2 };
+    if (B.phase === 'caught' || B.phase === 'home') return { x: B.cx, z: B.cz };
+    return this.tip(B, B.out);
+  },
+  update(E, era, dt) {
+    const B = Sloe.bossOn();
+    if (!B || B.era !== era) return;
+    B.t += dt;
+    const H = Game.hero;
+    switch (B.phase) {
+      case 'fight': if (!Game.busy()) this.fight(E, B, dt); break;
+      case 'dim':
+        B.out = approach(B.out, 0.4, dt * 1.5); B.yaw = approach(B.yaw, 0, dt);
+        if (!Game.busy()) { B.dimT -= dt; if (B.dimT <= 0) { B.phase = 'fight'; B.atkT = 0.8; Snd.sfx('chime'); } }
+        break;
+      case 'slip':
+        B.slipK += dt / 1.6; if (Math.random() < dt * 20) { const tp = this.tip(B, B.out); Fx.glitter(tp.x, 1.5 + B.slipK * 2, tp.z, '#e08ad0'); }
+        if (B.slipK >= 1) { B.era = B.slipTo; B.slipK = 0; B.atk = null; B.hz.length = 0; B.atkT = 2.4; B.n = 0; B.out = B.stage >= 2 ? 0 : 0.4; B.yaw = 0; B.phase = B.stage >= 2 ? 'hide' : 'fight'; B.hideT = 0; B.hi = 0; [B.hx, B.hz2] = GLIM_REEDS[0]; }
+        break;
+      case 'hide': {
+        // darting from reed bed to reed bed, and spitting sparks at Juniper now and then
+        B.hideT += dt; if (B.hideT > 2.6) { B.hideT = 0; B.hi = (B.hi + 1) % GLIM_REEDS.length; }
+        const tg = GLIM_REEDS[B.hi]; B.hx = approach(B.hx, tg[0], dt * 9); B.hz2 = approach(B.hz2, tg[1], dt * 9);
+        if (!Game.busy()) { B.atkT -= dt; if (B.atkT <= 0 && !B.atk) B.atk = { k: 'sparks', t: 0 }; if (B.atk) this.sparks(B, B.atk, dt, H, Opts.easy ? 3.8 : 2.6, true); }
+        break;
+      }
+      case 'pounce':
+        B.pT += dt; if (B.pT >= 0.5) { B.phase = 'caught'; B.cx = B.hx; B.cz = B.hz2; S.ch.slCaught = 1; saveNow('story'); Snd.sfx('meow2'); Ui.toast(NAMES.soot + ' has caught Old Glim! Quick: give him somewhere to go. Light Sloe\'s lantern with a Spark!'); }
+        break;
+      case 'caught': break;
+      case 'home': B.homeK = Math.min(1, B.homeK + dt / 1.6); break;
+      case 'calm': break;
+    }
+    const tp = this.pos(B);
+    E.tGlim.x = tp.x; E.tGlim.z = tp.z;
+  },
+  fight(E, B, dt) {
+    const H = Game.hero;
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Opts.easy ? 1.2 : 0);
+    if (!B.atk) {
+      B.out = approach(B.out, 0.1, dt * 1.5);
+      B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 3.4), -1.0, 1.0), dt * 1.2);
+      B.atkT -= dt; if (B.atkT > 0) return;
+      if (B.n >= 2) { B.n = 0; B.phase = 'dim'; B.dimT = Opts.easy ? 8 : 5.5; Snd.sfx('sigh'); Ui.toast('He\'s flickering and tired! Bloom him!'); return; }
+      B.atk = { k: B.seq++ % 2 ? 'sparks' : 'dart', t: 0 }; B.n++; return;
+    }
+    const A = B.atk; A.t += dt;
+    if (A.k === 'dart') {
+      if (A.yaw === undefined) { A.yaw = clamp(Math.atan2(H.x - 11, H.z - 3.4), -1.0, 1.0); B.yaw = A.yaw; Snd.sfx('chime'); }
+      B.yaw = A.yaw;
+      if (A.t < 1.1) B.out = approach(B.out, 0.0, dt);
+      else if (A.t < 1.5) { B.out = Math.min(1, (A.t - 1.1) / 0.35); if (!A.snd) { A.snd = true; Snd.sfx('whoosh'); } }
+      else B.out = approach(B.out, 0.1, dt * 1.2);
+      if (A.t >= 1.1 && A.t < 1.8 && !A.hit) {
+        const tp = this.tip(B, B.out), sx = Math.sin(A.yaw), sz = Math.cos(A.yaw), rx = H.x - 11, rz = H.z - 3.4;
+        const along = rx * sx + rz * sz, side = Math.abs(rx * sz - rz * sx), L = 0.3 + B.out * 9.0;
+        if (along > -0.3 && along < L + 0.6 && Math.abs(along - L) < 1.2 && side < 0.7 && H.state !== 'dash') { A.hit = true; H.hurt(1, tp.x, tp.z - 0.5, Story.tip('dart', 'Old Glim darted at you! When the green line shows, step off it.')); }
+      }
+      if (A.t >= 2.4) { B.atk = null; B.atkT = gap; }
+    } else this.sparks(B, A, dt, H, gap);
+  },
+  sparks(B, A, dt, H, gap, hiding) {
+    if (!A.spots) {
+      const s = H.x < 11 ? 1 : -1;
+      A.spots = [[0, 0], [1.5 * s, -0.9], [-1.2 * s, 1.0]].map(([ox, oz]) => ({ x: clamp(H.x + ox, 1.6, 20.4), z: clamp(H.z + oz, 6.6, 14.8) }));
+      if (B.stage >= 2) A.spots.push({ x: clamp(H.x - 1.4 * s, 1.6, 20.4), z: clamp(H.z - 1.2, 6.6, 14.8) });
+      Snd.sfx('fizz');
+    }
+    if (hiding) A.t += dt;
+    if (A.t >= 1.3 && !A.done) {
+      A.done = true; Snd.sfx('spark');
+      for (const p of A.spots) { Fx.glitter(p.x, 0.2, p.z, '#c8f08a'); if (Math.hypot(H.x - p.x, H.z - p.z) < 0.7) H.hurt(1, p.x, p.z, Story.tip('sparks', 'Bog sparks! Step off the rings before they land.')); }
+    }
+    if (A.t >= 2.0) { B.atk = null; B.atkT = gap; }
+  },
+  anim(E, era, t) {
+    const B = Sloe.bossOn(), on = !!B && B.era === era && B.phase !== 'wait';
+    const won = S.ch.slWon, lostBob = !on && !won && era === '1893' && !!S.ch.slBridge;
+    E.src.i = on ? 4 : lostBob ? 2 : 0;
+    E.root.visible = on || lostBob;
+    let x = 11, z = 3.4, y = 1.6, yaw = 0, dim = 1;
+    if (on) {
+      const p = this.pos(B); x = p.x; z = p.z; yaw = B.phase === 'fight' || B.phase === 'dim' ? B.yaw : Math.sin(t * 2) * 0.5;
+      y = 1.5 + Math.sin(t * 2.3) * 0.18;
+      if (B.phase === 'dim') { dim = 0.35 + Math.abs(Math.sin(t * 9)) * 0.3; y = 1.0 + Math.sin(t * 1.5) * 0.08; }
+      if (B.phase === 'slip') { y = 1.4 + B.slipK * 1.4; dim = 1 - B.slipK * 0.6; }
+      if (B.phase === 'hide') { y = 0.9 + Math.sin(t * 5) * 0.2; }
+      if (B.phase === 'pounce') { const k = Math.min(1, B.pT / 0.5); y = lerp(0.9, 0.35, k); }
+      if (B.phase === 'caught') { y = 0.35 + Math.sin(t * 6) * 0.03; dim = 0.8; }
+      if (B.phase === 'home' || B.phase === 'calm') { const k = B.phase === 'calm' ? 1 : smooth(B.homeK); x = lerp(B.cx, 5.8, k); z = lerp(B.cz, 9.0, k); y = lerp(0.6, 1.6, k) + Math.sin(k * Math.PI) * 1.2; if (k >= 1) E.root.visible = false; }
+      if (B.phase === 'calm') E.root.visible = false;
+    } else if (lostBob) { x = 11 + Math.sin(t * 0.6) * 3; z = 2.6 + Math.cos(t * 0.8) * 1.2; y = 1.4 + Math.sin(t * 2) * 0.2; }
+    E.body.position.set(x, y, z); E.body.rotation.y = yaw;
+    E.core.scale.setScalar(dim); E.halo.scale.setScalar(dim * (1 + Math.sin(t * 6) * 0.08)); E.halo.material.opacity = 0.22 * dim;
+    E.tail.scale.y = B && B.atk && B.atk.k === 'dart' && B.atk.t > 1.0 && B.atk.t < 1.6 ? 2.2 : 1 + Math.sin(t * 5) * 0.15;
+    E.mouth.scale.x = on && B.phase === 'caught' ? 0.5 : 1 + Math.sin(t * 3) * 0.2;
+    E.hours.forEach((h, i) => { h.visible = !won && (!on || !['home', 'calm'].includes(B.phase)); const a = t * 2.4 + i * Math.PI; h.position.set(x + Math.cos(a) * 0.8, y + Math.sin(a * 0.5) * 0.2, z + Math.sin(a) * 0.8); h.rotation.y = t * 3; });
+    E.motes.forEach((m, i) => { const a = -t * 1.6 + i * TAU / 5; m.position.set(x + Math.cos(a) * 0.6, y + 0.3 + Math.sin(t * 3 + i) * 0.2, z + Math.sin(a) * 0.6); });
+    E.flower.visible = on && B.phase === 'slip' && B.slipK < 0.7; if (E.flower.visible) { E.flower.position.set(x, 0, z); E.flower.scale.setScalar(Math.min(1, B.slipK * 4)); }
+    E.paws.visible = on && (B.phase === 'caught' || (B.phase === 'pounce' && B.pT > 0.2));
+    if (E.paws.visible) { E.paws.position.set(x, 0, z - 0.1); E.pawTail.rotation.y = Math.sin(t * 4) * 0.5; }
+    // the attack marks
+    const A = on && (B.phase === 'fight' || B.phase === 'hide') ? B.atk : null;
+    const sh = A && A.k === 'sparks' && A.spots;
+    E.marks.forEach((m, i) => { const p = sh && A.spots[i]; m.visible = !!p && A.t < 1.4; if (p) { m.position.set(p.x, 0.04, p.z); m.material.opacity = 0.4 + 0.4 * Math.abs(Math.sin(t * 10)); } });
+    E.sparks.forEach((o, i) => { const p = sh && A.spots[i]; o.visible = !!p && A.t > 0.9 && A.t < 1.4; if (p && o.visible) { const k = clamp((A.t - 0.9) / 0.4, 0, 1); o.position.set(p.x, lerp(5, 0.15, k * k), p.z); } });
+    const ln = A && A.k === 'dart' && A.yaw !== undefined;
+    E.line.visible = !!ln;
+    if (ln) { const L = 9.6; E.line.position.set(11 + Math.sin(A.yaw) * (0.3 + L / 2), 0.04, 3.4 + Math.cos(A.yaw) * (0.3 + L / 2)); E.line.rotation.z = A.yaw; E.line.material.opacity = A.t < 1.1 ? 0.18 + 0.15 * Math.abs(Math.sin(t * 9)) : Math.max(0, 0.5 - (A.t - 1.1)); }
+  }
+};
+
+/* ================= the Story's hooks, asking Sloe first ================= */
+(() => {
+  const S0 = Object.assign({}, Story);
+  Story.start = function (fresh) { S0.start.call(this, fresh); if (S.ch.home4) Sloe.start(); if (S.ch.home4 && !S.ch.home5) Game.soot.carry = S.ch.carry && S.ch.carry.length && S.ch.hour10 ? 'hour' : Game.soot.carry; };
+  Story.arrive = function (id, era, first, from, loading) {
+    if (S.ch.home4 && Sloe.arrive(id, era, first, from, loading)) return;
+    return S0.arrive.call(this, id, era, first, from, loading);
+  };
+  Story.onFlip = function (from, to, first) { if (S.ch.home4 && Sloe.onFlip(from, to, first)) return; return S0.onFlip.call(this, from, to, first); };
+  Story.update = function (dt) { S0.update.call(this, dt); if (S && S.ch.home4 && World.room) Sloe.update(dt); };
+  Story.catButton = function () { if (S.ch.home4 && Sloe.catButton()) return true; return S0.catButton.call(this); };
+  Story.flipBlock = function () {
+    const B = Sloe.bossOn();
+    if (B && World.room.id === 'sloe_mere' && B.era === Game.era && ['hide', 'pounce', 'caught', 'home', 'calm'].includes(B.phase)) return 'Old Glim is here, in this time. Not now!';
+    return S0.flipBlock.call(this);
+  };
+  Story.onWake = function () { const B = Sloe.bossOn(); if (B) { B.hz.length = 0; B.atk = null; B.atkT = 3; return; } return S0.onWake.call(this); };
+  Story.chapter = function () { return S.ch.home4 ? { title: S.ch.home5 ? 'Chapter Five: ' + NAMES.sloe + ' (done!)' : 'Chapter Five: ' + NAMES.sloe } : S0.chapter.call(this); };
+  Story.goal = function () { if (S && World.room && S.ch.home4) { const g = Sloe.goal(); if (g) return g; } return S0.goal.call(this); };
+  Story.target = function () { if (S && World.room && S.ch.home4) { const t = Sloe.target(); if (t !== undefined) return t; } return S0.target.call(this); };
 })();
 
 /* ---- 99_main.js ---- */
