@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '0.8.0';       // Chapter Six: the Museum
+const GAME_VERSION = '0.9.0'; // the Finale: the Thirteenth Hour
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -694,13 +694,13 @@ const Scr = {
    filtering, so every art pixel is a crisp square. The UI is a separate canvas at full resolution. */
 const FSQ_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const GRADES = {
-  // exposure, lift (rgb), gamma, gain (rgb), saturation, vignette
-  '1893': { exp: 1.15, lift: [0.035, 0.022, 0.012], gamma: 0.96, gain: [1.10, 1.00, 0.84], sat: 1.06, vig: 0.42 },
-  now: { exp: 1.2, lift: [0.02, 0.012, 0.034], gamma: 0.98, gain: [1.03, 0.98, 1.0], sat: 1.04, vig: 0.45 },
-  future: { exp: 1.05, lift: [0.006, 0.012, 0.03], gamma: 1.02, gain: [0.97, 1.0, 1.04], sat: 0.9, vig: 0.38 },
-  hour: { exp: 1.1, lift: [0.04, 0.035, 0.02], gamma: 1.05, gain: [1.02, 0.98, 0.86], sat: 0.55, vig: 0.5 },
-  // a lost place in the Hour: amber, faded, a little dreamlike
-  lost: { exp: 1.16, lift: [0.05, 0.034, 0.016], gamma: 1.02, gain: [1.08, 0.98, 0.8], sat: 0.66, vig: 0.5 }
+  // exposure, lift (rgb), gamma, gain (rgb), saturation, vignette, contrast (an S-curve: deeper
+  // blacks, brighter lights), split (cool shadows, warm lights)
+  '1893': { exp: 1.22, lift: [0.01, 0.005, 0.0], gamma: 0.98, gain: [1.07, 1.0, 0.88], sat: 1.08, vig: 0.34, con: 0.3, split: 0.4 },
+  now: { exp: 1.26, lift: [0.006, 0.0, 0.02], gamma: 0.98, gain: [1.03, 0.98, 1.02], sat: 1.16, vig: 0.36, con: 0.3, split: 0.6 },
+  future: { exp: 1.12, lift: [0.0, 0.006, 0.018], gamma: 1.0, gain: [0.97, 1.0, 1.05], sat: 1.05, vig: 0.32, con: 0.3, split: 0.5 },
+  hour: { exp: 1.16, lift: [0.016, 0.012, 0.004], gamma: 1.02, gain: [1.04, 0.98, 0.88], sat: 0.8, vig: 0.4, con: 0.3, split: 0.6 },
+  lost: { exp: 1.3, lift: [0.006, 0.006, 0.014], gamma: 1.0, gain: [1.06, 1.0, 0.94], sat: 0.84, vig: 0.38, con: 0.34, split: 0.45 }
 };
 const Gfx = {
   renderer: null, canvas: null, scene: null, camera: null, ok: false, lost: false,
@@ -757,7 +757,7 @@ const Gfx = {
           s += (texture2D(tSrc, vUv + uDir * 3.231).rgb + texture2D(tSrc, vUv - uDir * 3.231).rgb) * 0.0703;
           gl_FragColor = vec4(s, 1.0); }`
     });
-    const gradeU = () => ({ exp: 1, lift: new THREE.Vector3(), gamma: 1, gain: new THREE.Vector3(1, 1, 1), sat: 1, vig: 0.4 });
+    const gradeU = () => ({ exp: 1, lift: new THREE.Vector3(), gamma: 1, gain: new THREE.Vector3(1, 1, 1), sat: 1, vig: 0.4, con: 0, split: 0 });
     M.comp = new THREE.ShaderMaterial({
       uniforms: {
         tSrc: { value: null }, tDepth: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uS: { value: 1 },
@@ -767,7 +767,7 @@ const Gfx = {
       },
       vertexShader: FSQ_VS, depthTest: false, depthWrite: false,
       fragmentShader: `
-        struct Grade { float exp; vec3 lift; float gamma; vec3 gain; float sat; float vig; };
+        struct Grade { float exp; vec3 lift; float gamma; vec3 gain; float sat; float vig; float con; float split; };
         uniform sampler2D tSrc, tDepth, tBloom; uniform vec2 uRes; uniform float uS, uNear, uFar, uFocusFar, uFocusNear, uDof, uBloom, uBright, uWipe, uTime, uChime, uFlash;
         uniform Grade gA, gB; varying vec2 vUv;
         float linZ(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
@@ -778,6 +778,9 @@ const Gfx = {
           c = c * g.gain + g.lift * (1.0 - c);
           c = pow(max(c, vec3(0.0)), vec3(1.0 / g.gamma));
           float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, g.sat);
+          c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), g.con);
+          l = dot(c, vec3(0.299, 0.587, 0.114));
+          c += g.split * (vec3(-0.01, 0.002, 0.02) * (1.0 - smoothstep(0.0, 0.35, l)) + vec3(0.035, 0.015, -0.02) * smoothstep(0.45, 1.0, l));
           vec2 q = uv - 0.5; c *= 1.0 - g.vig * smoothstep(0.25, 0.85, dot(q, q) * 2.2);
           return c; }
         float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -897,7 +900,7 @@ const Gfx = {
 
   setGrade(u, era) {
     const g = GRADES[era] || GRADES.now;
-    u.exp = g.exp; u.lift.set(g.lift[0], g.lift[1], g.lift[2]); u.gamma = g.gamma; u.gain.set(g.gain[0], g.gain[1], g.gain[2]); u.sat = g.sat; u.vig = g.vig;
+    u.exp = g.exp; u.lift.set(g.lift[0], g.lift[1], g.lift[2]); u.gamma = g.gamma; u.gain.set(g.gain[0], g.gain[1], g.gain[2]); u.sat = g.sat; u.vig = g.vig; u.con = g.con || 0; u.split = g.split || 0;
   },
 
   /* one frame: renderEra(era) draws an era's dressing of the current room into a target */
@@ -2139,9 +2142,10 @@ const LightRig = {
   /* configure for an era of the current room, then hand the point lights to the nearest sources */
   apply(era, fx, fz, t) {
     const E = World.room.eras[era], L = E.light;
-    this.key.color.set(L.key.color); this.key.intensity = L.key.i;
+    // less flat fill and a stronger key: shadows with some shape to them, not a grey wash
+    this.key.color.set(L.key.color); this.key.intensity = L.key.i * 1.35;
     this.key.position.set(fx + L.key.dir[0] * 30, L.key.dir[1] * 30, fz + L.key.dir[2] * 30); this.key.target.position.set(fx, 0, fz);
-    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2];
+    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2] * 0.72;
     Gfx.scene.fog.color.set(L.fog[0]); Gfx.scene.fog.near = L.fog[1]; Gfx.scene.fog.far = L.fog[2];
     const srcs = World.sources[era].filter(s => s.on && s.i > 0.001);
     for (const s of srcs) {
@@ -4060,6 +4064,8 @@ const Ui = {
       const blink = (this.t * 2.2) % 2 < 0.12, ex = v.x + v.w / 2, ey = v.y + v.h / 2, s = Math.max(6, Math.round(v.w / 60));
       if (!blink && k > 0.6) { this.fill('#ffe14d', ex - s * 3, ey - s, s * 2, s * 2); this.fill('#ffe14d', ex + s, ey - s, s * 2, s * 2); this.fill('#000', ex - s * 2.3, ey - s, s * 0.6, s * 2); this.fill('#000', ex + s * 1.7, ey - s, s * 0.6, s * 2); }
     }
+    // the credits, at the very end
+    if (this.credits && typeof Finale !== 'undefined') { Finale.drawCredits(this, v); if (this.credits) return; }
     // the era title card
     const ec = this.eraCard;
     if (ec) {
@@ -5673,7 +5679,9 @@ ROOMS.foyer = {
     // and the old door behind the wallpaper next to it, once Soot has drawn its bolt from the other side
     { id: 'foyer-old', side: 'n', x: 7, span: 1.2, edge: 0.9, to: 'sloe_cottage', back: 'cot-s', when: era => era === 'now' && S.ch.slBolt ? true : era === 'now' && S.ch.home4 ? ['The wallpaper beside Old Tock bulges, as if there were a door-shaped something behind it. Something bolted.', 'Only a cat could get round the back of it: through ' + NAMES.soot + '\'s cat-flap.'] : ['Faded wallpaper: roses, and more roses.'] },
     // Old Tock's own case door, once Chapter Five is done: forwards, to the museum in 2193
-    { id: 'foyer-tock', side: 'n', x: 5, span: 1.0, edge: 0.9, noPanel: true, to: 'museum_atrium', back: 'atr-s', when: era => era === 'now' && S.ch.msTockOpen ? true : ['Old Tock\'s case door is shut tight.'] }
+    { id: 'foyer-tock', side: 'n', x: 5, span: 1.0, edge: 0.9, noPanel: true, to: 'museum_atrium', back: 'atr-s', when: era => era === 'now' && S.ch.msTockOpen ? true : ['Old Tock\'s case door is shut tight.'] },
+    // and, once all twelve hours are home, the back of the fireplace: down to the bottom of the house
+    { id: 'foyer-well', side: 'n', x: 21, span: 1.2, edge: 0.9, noPanel: true, to: 'well_stair', back: 'ws-n', when: era => era === 'now' && S.ch.wlOpen ? true : ['The back of the fireplace. Sooty bricks.'] }
   ],
   eras: {
     '1893': { light: { key: { color: '#ffd9a8', i: 0.55, dir: [0.35, 1, 0.8] }, hemi: ['#ffd6a0', '#2a1a10', 0.55], fog: ['#120a08', 40, 90] }, title: 'Hallowe\'en Night, 1893' },
@@ -5885,7 +5893,7 @@ ROOMS.foyer = {
     rt.carving = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.12), stdMat('carve', { map: signTex(['HB'], 13, 9, '#3a2216', '#c9a27a', '#3a2216'), rough: 0.8 }));
     rt.carving.position.set(10.15, 0.85, 5.31); g.add(rt.carving);
     // the fireplace
-    W.addThing(E, { id: 'fireplace', x: 21, z: 1.3, r: 1.4, label: 'Look', act: () => say([E === '1893' ? 'A roaring fire. The marble is warm to touch.' : E === 'now' ? 'Cold ashes and one cheerful ember that refuses to go out.' : 'An electric log. It hums in B flat.']) });
+    W.addThing(E, { id: 'fireplace', x: 21, z: 1.3, r: 1.4, get label() { return E === 'now' && !W.forTitle && S && S.ch.home6 && S.ch.wlOpen ? 'Go in' : 'Look'; }, act: () => E === 'now' && S.ch.home6 && typeof Finale !== 'undefined' ? Finale.hearthAct() : say([E === '1893' ? 'A roaring fire. The marble is warm to touch.' : E === 'now' ? 'Cold ashes and one cheerful ember that refuses to go out.' : 'An electric log. It hums in B flat.']) });
     W.addThing(E, { id: 'catbed', x: 3, z: 15.6, r: 1.1, label: 'Look', act: () => say(['Soot\'s bed. Warm. Suspiciously warm.']) });
     // the nook chest across the gap
     const chestKey = { '1893': 'f93-chest', now: 'fnow-chest', future: 'ffut-chest' }[E];
@@ -6235,7 +6243,7 @@ const GPaint = {
   dust(x, w, h, G, seed) {
     if (!G.lost) return;
     const r = RNG(seed + 31);
-    for (let i = 0; i < w * h / 90; i++) { const cx = r.int(0, w - 1), cy = r.int(0, h - 1), rr = r.int(1, 4); pxCircle(x, cx, cy, rr, 'rgba(200,196,214,0.18)'); }
+    for (let i = 0; i < w * h / 90; i++) { const cx = r.int(0, w - 1), cy = r.int(0, h - 1), rr = r.int(1, 4); pxCircle(x, cx, cy, rr, 'rgba(200,196,214,0.1)'); }
     for (let i = 0; i < w / 24; i++) { let cx = r.int(0, w - 1), cy = r.int(0, h - 1); for (let k = 0; k < 22; k++) { rect(x, 'rgba(20,14,26,0.55)', cx, cy, 1, 1); cx += r.int(-1, 1) || 1; cy += r.int(-1, 1); } }
   },
   carpet(x, x0, y0, w, h, G, seed) {
@@ -14131,6 +14139,935 @@ const Umbra = {
   Story.chapter = function () { return S.ch.home5 ? { title: S.ch.home6 ? 'Chapter Six: ' + NAMES.museum + ' (done!)' : 'Chapter Six: ' + NAMES.museum } : S0.chapter.call(this); };
   Story.goal = function () { if (S && World.room && S.ch.home5) { const g = Museum.goal(); if (g) return g; } return S0.goal.call(this); };
   Story.target = function () { if (S && World.room && S.ch.home5) { const t = Museum.target(); if (t !== undefined) return t; } return S0.target.call(this); };
+})();
+
+/* ---- 39_well.js ---- */
+/* ===== THE WELL: the finale's rooms =====
+   Behind the back of the Foyer fireplace, once all twelve hours are home: the bottom of the house.
+   The Deep Stair (the catacombs: six old locks, one for every trick Juniper has learned), Mr.
+   Lately's Office (the Lost Property Office of every hour, and the man nobody counted), the Fog
+   (cats only: All Hallows' Eve 1692, where a lost girl called Sloe needs a cat to lead her to a
+   spring) and the Well itself, where the Thirteenth Hour won't stop. Then is the '1893' slot (each
+   room names its own time); Lost is the Hour. The story's steps are in 40_well_story.js (Finale);
+   these rooms read S.ch (keys starting wl) for what has happened. */
+
+const WELL_TIMES = ['lost', '1893'];
+const WLIGHT = {
+  '1893': { key: { color: '#ffcf8a', i: 0.5, dir: [0.3, 1, 0.7] }, hemi: ['#c8a070', '#1a1008', 0.85], fog: ['#0a0604', 110, 220] },
+  lost: { key: { color: '#b0b6e8', i: 0.55, dir: [-0.3, 1, 0.7] }, hemi: ['#9a96c4', '#1a1e34', 0.92], fog: ['#1a1a30', 110, 220] }
+};
+const wellEras = then => ({ '1893': { light: WLIGHT['1893'], title: then }, lost: { light: WLIGHT.lost, title: 'The bottom of the house' } });
+
+/* ---- painters ---- */
+const WPaint = {
+  /* catacomb wall: big stone courses with round-topped niches (candles, jars, and lost things) */
+  crypt(x, Wp, Hp, yRow, F, seed) {
+    const r = RNG(seed);
+    rect(x, F.peat[0], 0, 0, Wp, Hp);
+    for (let y = 0; y < Hp; y += 10) for (let px = (y / 10) % 2 ? -12 : 0; px < Wp; px += 24) { const c = F.stone[r.int(0, 2)]; rect(x, c, px + 1, y + 1, 22, 8); rect(x, shade(c, 0.1), px + 1, y + 1, 22, 1); }
+    for (let px = 20; px < Wp - 30; px += 56) {
+      const ny = yRow(2.4), nh = yRow(1.0) - ny;
+      rect(x, '#0c0a10', px, ny, 22, nh); rect(x, '#0c0a10', px + 3, ny - 3, 16, 3); rect(x, F.stone[2], px - 2, ny - 4, 26, 2);
+      const k = r.int(0, 3);
+      if (k === 0) { rect(x, '#e8dcc0', px + 9, ny + nh - 9, 4, 8); if (!F.lost) rect(x, '#ffd36a', px + 10, ny + nh - 12, 2, 3); }
+      else if (k === 1) { for (let j = 0; j < 3; j++) rect(x, ['#6a8a6a', '#8a5a3a', '#4a6a8a'][j], px + 3 + j * 6, ny + nh - 7, 5, 7); }
+      else if (k === 2) { rect(x, '#c9a441', px + 6, ny + nh - 6, 10, 6); rect(x, '#e8c86a', px + 8, ny + nh - 9, 6, 3); }
+      else { rect(x, '#d8d0c0', px + 5, ny + nh - 4, 12, 4); rect(x, '#c2455a', px + 9, ny + nh - 6, 4, 2); }
+    }
+    rect(x, F.peat[1], 0, yRow(0.3), Wp, yRow(0) - yRow(0.3));
+  },
+  /* the Lost Property Office: pigeonholes floor to ceiling, every one with something in it */
+  holes(x, Wp, Hp, yRow, F, seed) {
+    const r = RNG(seed);
+    rect(x, F.wood[0], 0, 0, Wp, Hp);
+    for (let y = yRow(4.2); y < yRow(0.4); y += 14) for (let px = 4; px < Wp - 14; px += 18) {
+      rect(x, '#120c08', px, y, 16, 12); rect(x, F.wood[2], px, y + 12, 16, 2);
+      const c = ['#e8dcc0', '#c2455a', '#3f7fb8', '#f2c94c', '#6fcf97', '#8a5a3a', '#b48cff', '#e8e8f0'][r.int(0, 7)], k = r.int(0, 4);
+      if (k === 0) rect(x, c, px + 3, y + 6, 10, 6); else if (k === 1) { rect(x, c, px + 5, y + 3, 6, 9); } else if (k === 2) { rect(x, c, px + 2, y + 8, 12, 4); rect(x, shade(c, -0.2), px + 2, y + 8, 12, 1); } else if (k === 3) rect(x, c, px + 6, y + 7, 4, 4);
+      if (r() < 0.5) rect(x, '#f4ecd8', px + 1, y + 1, 5, 3);
+    }
+    rect(x, F.wood[1], 0, yRow(0.4), Wp, yRow(0) - yRow(0.4));
+  },
+  /* the Well: deep stone with the gears of a great clock turning in it (Lost: still) */
+  shaft(x, Wp, Hp, yRow, F, seed) {
+    WPaint.crypt(x, Wp, Hp, yRow, F, seed);
+    const r = RNG(seed + 1);
+    for (let i = 0; i < 6; i++) {
+      const cx = r.int(20, Wp - 20), cy = r.int(yRow(4.0), yRow(1.4)), R0 = r.int(10, 22), col = F.lost ? '#5e5a6a' : '#c9a441';
+      for (let a = 0; a < 24; a++) { const t = a / 24 * TAU; rect(x, col, Math.round(cx + Math.cos(t) * R0), Math.round(cy + Math.sin(t) * R0), 2, 2); if (a % 2) rect(x, col, Math.round(cx + Math.cos(t) * (R0 + 3)), Math.round(cy + Math.sin(t) * (R0 + 3)), 2, 2); }
+      rect(x, col, cx - 2, cy - 2, 4, 4);
+    }
+  }
+};
+
+/* a gate the stair lock opens; anim from 0 shut to 1 open */
+function wlGate(g, b, W, era, F, kind, x, z, w, d) {
+  const grp = new THREE.Group(); grp.position.set(x + w / 2, 0, z + d / 2); g.add(grp);
+  const iron = colMat(F.lost ? '#4e4a56' : '#2a2420', { metal: 0.5, rough: 0.5 }), wood = colMat(F.wood[1], { rough: 0.8 }), stone = colMat(F.stone[1], { rough: 1 });
+  if (kind === 'gate' || kind === 'lift' || kind === 'grille') {
+    const n = Math.round(w / 0.3);
+    for (let i = 0; i <= n; i++) { const bar = new THREE.Mesh(boxGeo(0.07, 2.2, 0.07), iron); bar.position.set(-w / 2 + i * w / n, 1.1, 0); grp.add(bar); }
+    for (const y of [0.3, 1.2, 2.1]) { const rail = new THREE.Mesh(boxGeo(w, 0.08, 0.1), iron); rail.position.set(0, y, 0); grp.add(rail); }
+    if (kind === 'gate') { const rope = new THREE.Mesh(cylGeo(0.05, 0.05, 0.9, 6), colMat('#b8945e', { rough: 1 })); rope.position.set(-w / 2 + 0.2, 1.2, 0.08); rope.rotation.z = 0.6; grp.add(rope); grp.userData.rope = rope; }
+    if (kind === 'lift') { const key = new THREE.Group(); key.position.set(w / 2 - 0.2, 1.3, 0.35); grp.add(key); const sh = new THREE.Mesh(cylGeo(0.05, 0.05, 0.4, 6), colMat('#c9a441', { metal: 0.6 })); sh.rotation.x = Math.PI / 2; key.add(sh); const bow = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12), colMat('#c9a441', { metal: 0.6 })); bow.position.z = 0.22; key.add(bow); grp.userData.key = key; }
+  } else if (kind === 'rock') {
+    for (const [ox, oy, oz, s] of [[0, 0.9, 0, 1.2], [-0.5, 0.5, 0.8, 0.8], [0.5, 0.5, -0.9, 0.8]]) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), stone); m.position.set(ox, oy, oz); m.castShadow = true; grp.add(m); }
+    grp.userData.bunch = new THREE.Group(); grp.add(grp.userData.bunch); grp.userData.bunch.visible = false;
+    for (let i = 0; i < 4; i++) { const m = FProp.balloon(['#c2455a', '#3f7fb8', '#f2c94c', '#6fcf97'][i], true); m.position.set(-0.9 + i * 0.6, 2.4 + (i % 2) * 0.4, 0); grp.userData.bunch.add(m); }
+  } else if (kind === 'roots') {
+    for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(cylGeo(0.12, 0.16, w + 0.6, 6), colMat(i % 2 ? '#5a3a22' : '#6e4a2a', { rough: 1 })); m.rotation.z = Math.PI / 2; m.position.set(0, 0.02, -d / 2 + 0.3 + i * (d - 0.6) / 6); m.rotation.x = (i % 3) * 0.2; grp.add(m); }
+    for (let i = 0; i < 5; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), colMat('#6fa04a', { rough: 1 })); lf.scale.y = 0.4; lf.position.set(-w / 2 + i * w / 4, 0.12, (i % 2 ? 0.6 : -0.6)); grp.add(lf); }
+  }
+  return grp;
+}
+
+/* ================= THE DEEP STAIR ================= */
+/* the catacombs under the house, in four rows like a switchback; six locks, one for each trick */
+const WS_WALLS = [[0, 4.0, 19, 0.8], [3, 8.0, 19, 0.8], [0, 12.0, 19, 0.8]];
+const WS_LOCKS = [
+  { k: 'wlCard', kind: 'gate', box: [19, 4.0, 3, 0.8], at: [20.5, 4.6, 1.2], spell: 'card', name: 'an iron gate, tied shut with a knotted old rope' },
+  { k: 'wlRock', kind: 'rock', box: [10, 4.8, 2, 3.2], at: [11, 6.4, 1.0], spell: 'balloon', name: 'a fallen boulder, right across the passage' },
+  { k: 'wlKey', kind: 'grille', box: [0, 8.0, 3, 0.8], at: [0.7, 5.4, 2.3], spell: 'fetch', name: 'a locked grille. The key is hanging on a hook high on the wall, out of reach' },
+  { k: 'wlRoots', kind: 'roots', pit: [9, 8.8, 4, 3.2], at: [11, 10.4, 0.2], spell: 'bloom', name: 'a crack in the floor, too wide to jump' },
+  { k: 'wlLift', kind: 'lift', box: [19, 12.0, 3, 0.8], at: [20.5, 11.6, 1.3], spell: 'wind', name: 'a clockwork lift-gate, run down. Its big brass key sticks out of the side' },
+  { k: 'wlDoor', kind: 'door', at: [2.0, 15.2, 1.0], spell: 'flash', name: 'the end of the passage' }
+];
+ROOMS.well_stair = {
+  id: 'well_stair', name: 'The Well', short: 'The Deep Stair', place: 'well', map: [10, 22, 10, 7], w: 22, d: 16, wallH: 4, start: [3, 1.6],
+  times: WELL_TIMES, eras: { '1893': { light: WLIGHT['1893'], title: 'The catacombs, 1893' }, lost: { light: WLIGHT.lost, title: 'The bottom of the house' } },
+  doors: [
+    { id: 'ws-n', side: 'n', x: 3, span: 1.6, to: 'foyer', back: 'foyer-well' },
+    { id: 'ws-s', side: 's', x: 2, span: 1.6, to: 'well_office', back: 'off-n',
+      when: era => era === 'lost' ? (S.ch.wlDoor ? true : ['Just dark. The darkest dark you have ever seen. Is there something there?']) : ['New bricks, the mortar still wet: somebody has bricked up the way on in 1893. A trowel left on the floor.', 'In the Lost time, it was never bricked up. Only dark.'] }
+  ],
+  floorRough: { '1893': 0.95, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { SPaint.flags(x, w, h, G, 901); },
+  sideArt(x, era, G, h) { SPaint.drystone(x, 16, h, G, 903); },
+  wall(x, era, G, Wp, Hp, yRow) { WPaint.crypt(x, Wp, Hp, yRow, G, 905); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0, gates: {} };
+    const pitL = WS_LOCKS[3];
+    const F = TShell.build(R, era, g, b, W, { G: SS, drift: 6, holes: S.ch.wlRoots ? [] : [{ x: pitL.pit[0], z: pitL.pit[1], w: pitL.pit[2], d: pitL.pit[3] }] });
+    const lost = F.lost;
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 4, dist: 18, big: true, shadow: true });
+    else for (const [x, z] of [[6, 2], [16, 6.4], [6, 10.4], [16, 14.4]]) W.addSource(era, { id: 'cand' + x + z, x, z, y: 2, color: '#ffb45a', i: 3, dist: 8 });
+    rt.motes = sloeMotes(g, R, F, 50);
+    // the low walls between the rows
+    const wallM = colMat(F.stone[1], { rough: 1 }), capM = colMat(F.stone[2], { rough: 1 });
+    for (const [x, z, w, d] of WS_WALLS) { b.add(boxGeo(w, 1.6, d), wallM, x + w / 2, 0.8, z + d / 2, { cast: true }); b.add(boxGeo(w + 0.1, 0.12, d + 0.1), capM, x + w / 2, 1.66, z + d / 2); W.addSolid(era, x, z, w, d, 'wall'); }
+    // the crack: the spring running far below in 1893, dry in the Lost time
+    if (!S.ch.wlRoots) {
+      rt.pit = W.pits[era][W.pits[era].push({ x: pitL.pit[0], z: pitL.pit[1], w: pitL.pit[2], d: pitL.pit[3] }) - 1];
+      if (!lost) { const wat = new THREE.Mesh(new THREE.PlaneGeometry(pitL.pit[2], pitL.pit[3]), stdMat('wlspring', { color: new THREE.Color('#24405a'), emissive: new THREE.Color('#3a7a9a'), ei: 0.5, rough: 0.1, metal: 0.2 })); wat.rotation.x = -Math.PI / 2; wat.position.set(11, -1.6, 10.4); g.add(wat); }
+    }
+    // the locks
+    for (const L of WS_LOCKS) {
+      if (L.box) { const gr = rt.gates[L.k] = wlGate(g, b, W, era, F, L.kind, ...L.box); gr.userData.k = S.ch[L.k] ? 1 : 0; if (!S.ch[L.k]) gr.userData.solid = W.addSolid(era, ...L.box, 'lock'); }
+      if (L.kind === 'roots') { const gr = rt.gates[L.k] = wlGate(g, b, W, era, F, 'roots', ...L.pit); gr.userData.k = S.ch.wlRoots ? 1 : 0; }
+    }
+    // the key on its hook (Fetch), high on the west wall
+    rt.key = new THREE.Group(); rt.key.position.set(0.5, 2.3, 5.4); g.add(rt.key);
+    { const gold = colMat('#e0ac3c', { metal: 0.7, rough: 0.3 }); const sh = new THREE.Mesh(cylGeo(0.04, 0.04, 0.42, 6), gold); sh.rotation.z = Math.PI / 2; rt.key.add(sh); const bow = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 12), gold); bow.position.x = -0.26; bow.rotation.y = Math.PI / 2; rt.key.add(bow); }
+    rt.key.visible = !S.ch.wlKey;
+    // the end of the passage: bricked up in 1893 (new bricks), only dark in the Lost time, where a doorway shows in a torch beam
+    if (!lost) { const br = colMat('#8a4a32', { rough: 1 }); b.add(boxGeo(1.8, 2.4, 0.3), br, 2, 1.2, 15.85, { cast: true }); const tr = new THREE.Mesh(boxGeo(0.3, 0.04, 0.14), colMat('#9a9aa6', { metal: 0.6 })); tr.position.set(3.6, 0.03, 15.0); g.add(tr); }
+    else { rt.door = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), addMat('#ffd36a', 0)); rt.door.material = rt.door.material.clone(); rt.door.position.set(2, 1.2, 15.9); rt.door.rotation.y = Math.PI; g.add(rt.door); rt.dark = new THREE.Mesh(new THREE.CircleGeometry(2.4, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false })); rt.dark.rotation.x = -Math.PI / 2; rt.dark.position.set(2.4, 0.03, 14.6); g.add(rt.dark); }
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    for (const L of WS_LOCKS) {
+      const sp = SPELLS[L.spell] || { name: L.spell }, T = { id: 'lock-' + L.spell, x: L.at[0], z: L.at[1], y: L.at[2], r: 1.4, label: 'Look', when: () => !S.ch[L.k], glint: () => !S.ch[L.k] && S.spells.includes(L.spell),
+        act: () => say(['It\'s ' + L.name + '.', S.spells.includes(L.spell) ? '(Somewhere out in the lost places you learned just the trick: ' + sp.name + '.)' : '']) };
+      if (L.spell === 'flash') { T.label = 'Look'; T.act = () => say(lost ? ['Dark. Proper dark, the kind that sits on your eyes. Is that a doorway, or just more dark?', '(Something that shines would show it.)'] : ['Bricks, still wet. In 1893 someone has bricked the way on up. In the Lost time, though...']); }
+      else T[HOOK[L.spell]] = () => Finale.lock(L, E, rt);
+      if (L.spell === 'card') T.cardR = 1.3; if (L.spell === 'balloon') T.balloonR = 1.6; if (L.spell === 'fetch') { T.fetchR = 1.1; T.noReach = true; } if (L.spell === 'bloom') T.bloomR = 2.0; if (L.spell === 'wind') T.windR = 1.4;
+      W.addThing(E, T);
+    }
+    if (lost) gMinutes(W, E, [[8, 2, [5, 1, 17, 3.6]], [15, 10.4, [14, 9.2, 18.4, 11.6]], [12, 14.4, [6, 13.2, 18, 15.4]]]);
+    else W.addThing(E, { id: 'trowel', x: 3.6, z: 15.0, r: 1.0, label: 'Take', find: 'wl-trowel', glint: true, reach: [3.6, 14.4], act: () => { if (S.found['wl-trowel']) return say(['Wet mortar. A boot print. Somebody left in a hurry.']); findItem('wl-trowel', { keep: 'trowel' }); } });
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    for (const L of WS_LOCKS) {
+      const gr = rt.gates[L.k]; if (!gr || !S.ch[L.k]) continue;
+      if (gr.userData.solid) { for (const e of WELL_TIMES) { const Ls = World.solids[e]; if (!Ls) continue; for (let i = Ls.length - 1; i >= 0; i--) { const s = Ls[i]; if (s.tag === 'lock' && Math.abs(s.x - L.box[0]) < 0.01 && Math.abs(s.z - L.box[1]) < 0.01) Ls.splice(i, 1); } } gr.userData.solid = null; }
+      gr.userData.k = Math.min(1, gr.userData.k + dt / 1.6);
+    }
+    if (S.ch.wlRoots && rt.pit) { for (const e of WELL_TIMES) { const P = World.pits[e]; if (!P) continue; for (let i = P.length - 1; i >= 0; i--) if (Math.abs(P[i].x - 9) < 0.01 && Math.abs(P[i].z - 8.8) < 0.01) P.splice(i, 1); } rt.pit = null; }
+    if (rt.key && S.ch.wlKey) rt.key.visible = false;
+    if (era === 'lost' && Game.era === 'lost' && !S.ch.wlDoor && Magic.lightOn(2.0, 15.0, 1.3)) Finale.foundDoor();
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    for (const L of WS_LOCKS) {
+      const gr = rt.gates[L.k]; if (!gr) continue; const k = smooth(gr.userData.k || 0);
+      if (L.kind === 'gate') { gr.rotation.y = -k * 1.6; gr.position.x = L.box[0] + L.box[2] / 2 - k * 1.2; if (gr.userData.rope) gr.userData.rope.visible = k < 0.05; }
+      else if (L.kind === 'lift') { gr.position.y = k * 2.4; if (gr.userData.key) gr.userData.key.rotation.z = (S.ch[L.k] ? t * 6 : 0); }
+      else if (L.kind === 'grille') gr.position.x = L.box[0] + L.box[2] / 2 - k * 3.2;
+      else if (L.kind === 'rock') { gr.position.y = k * k * 7; gr.userData.bunch.visible = k > 0.02 && k < 1; gr.visible = k < 1; }
+      else if (L.kind === 'roots') { gr.scale.set(Math.max(0.01, k), 1, 1); gr.visible = k > 0.01; }
+    }
+    if (rt.key && rt.key.visible) rt.key.rotation.x = Math.sin(t * 1.3) * 0.2;
+    if (rt.door) { rt.door.material.opacity = S.ch.wlDoor ? 0.35 + Math.sin(t * 2) * 0.1 : (Magic.lightOn(2.0, 15.0, 1.6) ? 0.3 : 0); if (rt.dark) rt.dark.material.opacity = S.ch.wlDoor ? 0.2 : 0.75; }
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= MR. LATELY'S OFFICE ================= */
+ROOMS.well_office = {
+  id: 'well_office', name: 'The Well', short: 'The Office', place: 'well', map: [10, 30, 10, 6], w: 20, d: 14, wallH: 5, start: [10, 1.6],
+  times: WELL_TIMES, eras: { '1893': { light: WLIGHT['1893'], title: 'Thirteen o\'clock' }, lost: { light: WLIGHT.lost, title: 'The bottom of the house' } },
+  doors: [
+    { id: 'off-n', side: 'n', x: 10, span: 1.6, to: 'well_stair', back: 'ws-s' },
+    { id: 'off-cat', side: 'w', z: 7, span: 1.0, cat: true, to: 'well_fog', back: 'fog-in', when: () => S.ch.wlLately ? true : [NAMES.soot + ' sniffs the little round door. His ears go flat. Not yet.'] },
+    { id: 'off-s', side: 's', x: 10, span: 2, to: 'well_bottom', back: 'wb-n',
+      when: () => S.ch.wlLoop ? true : ['A round iron hatch in the floor, and under it, a long way down, something ticking. Too fast. Much too fast.', S.ch.wlLately ? '"Not yet," says Mr. Lately. "He has a walk to take first."' : 'It won\'t budge.'] }
+  ],
+  floorRough: { '1893': 0.6, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { GPaint.boards(x, w, h, G, 911); },
+  sideArt(x, era, G, h) { const r = RNG(913); rect(x, G.wood[0], 0, 0, 16, h); for (let y = 6; y < h - 18; y += 14) { rect(x, '#120c08', 2, y, 12, 12); rect(x, ['#e8dcc0', '#c2455a', '#3f7fb8', '#f2c94c'][r.int(0, 3)], 4, y + 6, 8, 6); } },
+  wall(x, era, G, Wp, Hp, yRow) { WPaint.holes(x, Wp, Hp, yRow, G, 915); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const F = TShell.build(R, era, g, b, W, { G: SS, drift: 6 });
+    const lost = F.lost;
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 5, dist: 18, big: true, shadow: true });
+    else { W.addSource(era, { id: 'lamp', x: 10, z: 5, y: 2.6, color: '#ffc87a', i: 6, dist: 12, big: true, shadow: true }); }
+    rt.motes = sloeMotes(g, R, F, 40);
+    // the desk: a great old counter, a bell, a ledger, a green lamp, a bowler-hat stand
+    const wd = colMat(F.wood[1], { rough: 0.7 }), wdD = colMat(F.wood[0], { rough: 0.7 });
+    b.add(boxGeo(5, 1.1, 1.2), wd, 10, 0.55, 4.6, { cast: true }); b.add(boxGeo(5.2, 0.08, 1.4), wdD, 10, 1.14, 4.6); W.addSolid(era, 7.5, 4.0, 5, 1.2, 'desk');
+    { const led = new THREE.Mesh(boxGeo(0.7, 0.08, 0.5), colMat(F.lost ? '#5e5a6a' : '#7a2a2a')); led.position.set(9.0, 1.22, 4.6); g.add(led); const pg = new THREE.Mesh(boxGeo(0.62, 0.02, 0.44), colMat('#f4ecd8')); pg.position.set(9.0, 1.27, 4.6); g.add(pg);
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 6, 0, TAU, 0, Math.PI / 2), colMat('#c9a441', { metal: 0.7, rough: 0.3 })); bell.position.set(11.6, 1.18, 4.4); g.add(bell);
+      const lp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 6, 0, TAU, 0, Math.PI / 2), F.lost ? colMat('#4e5a4a') : glowMat('#6fcf97', 1.2)); lp.position.set(12.2, 1.55, 4.7); g.add(lp); b.add(cylGeo(0.03, 0.03, 0.4, 6), colMat('#c9a441', { metal: 0.6 }), 12.2, 1.35, 4.7);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.4), stdMat('wloffice' + era, { map: signTex(['LOST PROPERTY: ALL HOURS'], 120, 14, F.lost ? '#3a3644' : '#2a1a10', F.lost ? '#b8a880' : '#e8c86a', F.lost ? '#5e5440' : '#c9a441'), rough: 0.6 })); sign.position.set(10, 1.0, 5.22); g.add(sign); }
+    // the lost things, heaped up in the corners: umbrellas, a top hat, a bucket and spade, a teddy
+    for (const [x, z] of [[2.6, 2.4], [17.4, 2.4], [2.4, 12.0], [17.6, 12.0]]) { b.add(new THREE.SphereGeometry(1.0, 10, 6, 0, TAU, 0, Math.PI / 2), colMat(F.lost ? '#4a4654' : '#6a4a3a', { rough: 1 }), x, 0, z, { sy: 0.6, cast: true }); W.addSolid(era, x - 0.9, z - 0.9, 1.8, 1.8, 'heap'); for (let i = 0; i < 5; i++) b.add(boxGeo(0.3, 0.2, 0.2), colMat(['#c2455a', '#3f7fb8', '#f2c94c', '#6fcf97', '#e8dcc0'][i]), x + Math.cos(i * 1.3) * 0.6, 0.55 + (i % 2) * 0.1, z + Math.sin(i * 1.3) * 0.6, { ry: i }); }
+    // the hatch to the Well, south
+    rt.hatch = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), colMat(F.lost ? '#5e5a6a' : '#3a3430', { metal: 0.5, rough: 0.5 })); rt.hatch.rotation.x = -Math.PI / 2; rt.hatch.position.set(10, 0.03, 12.6); g.add(rt.hatch);
+    rt.hatchGlow = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 24), addMat('#ffd36a', 0.3)); rt.hatchGlow.material = rt.hatchGlow.material.clone(); rt.hatchGlow.rotation.x = -Math.PI / 2; rt.hatchGlow.position.set(10, 0.035, 12.6); g.add(rt.hatchGlow);
+    // the little round cat door, west
+    { const cd = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), colMat('#1a1210')); cd.position.set(0.06, 0.45, 7); cd.rotation.y = Math.PI / 2; g.add(cd); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 6, 16), colMat('#c9a441', { metal: 0.6 })); rim.position.set(0.08, 0.45, 7); rim.rotation.y = Math.PI / 2; g.add(rim); }
+    pawSpot(g, W, era, 2.6, 8.6, { start: [2.6, 8.6], when: () => !!S.ch.wlLately && !S.ch.wlLoop });
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    W.addThing(E, { id: 'catdoor', x: 0.8, z: 7, r: 1.1, label: 'Look', catLabel: 'Go', act: () => say(['A little round door at the bottom of the wall. Cat-sized. It has a brass rim, polished by a great deal of cat.']), catAct: () => Game.tryDoor(this.doors[1]) });
+    W.addThing(E, { id: 'hatch', x: 10, z: 12.6, r: 1.4, label: S.ch.wlLoop ? 'Go' : 'Look', act: () => Game.tryDoor(this.doors[2]) });
+    if (!lost) rt.lately = gNpc(W, E, 'lately', { x: 10, z: 6.2, dir: 0, name: 'Mr. Lately', talk: () => Finale.talkLately() });
+    else W.addThing(E, { id: 'letter', x: 15.6, z: 9.4, r: 1.0, label: 'Take', find: 'wl-letter', glint: true, reach: [15.6, 9.8], act: () => { if (S.found['wl-letter']) return say(['A pigeonhole marked J. It\'s empty now.']); findItem('wl-letter', { keep: 'letter' }); } });
+    W.addThing(E, { id: 'ledger', x: 9.0, z: 5.6, r: 1.0, label: 'Read', act: () => say(lost ? ['The ledger is open at today. Every hour of the night is written down, in very neat handwriting: ELEVEN. TWELVE. And then a gap, and a little pencilled question mark.'] : ['A ledger: THINGS LOST AT THIRTEEN O\'CLOCK. "One top hat. One pier. One tin elephant (wound). One carousel horse (cross). One bog light (sulking). All the shadows in a museum." At the bottom, in pencil: "One clock\'s hours. Borrowed. Sorry."']) });
+  },
+  update(era, dt, t, W) { const rt = W.rt[era]; if (!rt) return; rt.t += dt; },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.hatchGlow) rt.hatchGlow.material.opacity = S.ch.wlLoop ? 0.35 + Math.sin(t * 3) * 0.15 : 0.08 + Math.sin(t * 9) * 0.05;
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= THE FOG, 1692 (cats only) ================= */
+/* the moor before there was a cottage, on a night of fog: Sloe, eighteen, lost, and the bog all
+   round. The firm way zig-zags; in the Lost time it shows (the bog is plain water and the firm
+   ground has lights on it); in 1692 the fog hides it, and Sloe follows the cat's meow. */
+const FOG_PATH = [[1.4, 8], [6.6, 8], [6.6, 3.2], [13.2, 3.2], [13.2, 12.8], [18.4, 12.8], [18.4, 8], [22.4, 8]];
+const fogFirm = (x, z) => {
+  for (let i = 0; i < FOG_PATH.length - 1; i++) {
+    const [ax, az] = FOG_PATH[i], [bx, bz] = FOG_PATH[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+    const k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), px = ax + dx * k, pz = az + dz * k;
+    if (Math.hypot(x - px, z - pz) <= 1.3) return true;
+  }
+  return Math.hypot(x - 22, z - 8) < 2.2;
+};
+function fogBog() { const out = []; for (let z = 0; z < 16; z++) { let x = 0; while (x < 24) { if (fogFirm(x + 0.5, z + 0.5)) { x++; continue; } let x1 = x; while (x1 < 24 && !fogFirm(x1 + 0.5, z + 0.5)) x1++; out.push({ x, z, w: x1 - x, d: 1 }); x = x1; } } return out; }
+ROOMS.well_fog = {
+  id: 'well_fog', name: 'The Well', short: 'The Fog', place: 'well', map: [0, 28, 10, 7], w: 24, d: 16, wallH: 5, start: [1.4, 8],
+  times: WELL_TIMES, catOnly: true,
+  eras: { '1893': { light: { key: { color: '#c8d0e0', i: 0.35, dir: [0.4, 1, 0.7] }, hemi: ['#8a94a8', '#1a1a20', 0.75], fog: ['#1a1c22', 110, 220] }, title: 'All Hallows\' Eve, 1692' },
+    lost: { light: WLIGHT.lost, title: 'The moor, in the Hour' } },
+  doors: [{ id: 'fog-in', side: 'w', z: 8, span: 1.4, cat: true, to: 'well_office', back: 'off-cat' }],
+  floorRough: { '1893': 0.95, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { SPaint.moor(x, w, h, G, 921, []); },
+  sideArt(x, era, G, h) { SPaint.drystone(x, 16, h, G, 923); },
+  wall(x, era, G, Wp, Hp, yRow) { SPaint.sky(x, Wp, Hp, yRow, G, 925); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 }, bog = fogBog();
+    // Then: the floor is whole (the fog hides where the bog is); Lost: the bog is open water
+    const F = TShell.build(R, era, g, b, W, { G: SS, drift: 6, holes: era === 'lost' ? bog : [] });
+    const lost = F.lost;
+    for (const p of bog) W.pits[era].push(Object.assign({ bog: true }, p));
+    if (lost) { W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 20, big: true, shadow: true }); slWater(g, F, 0, 0, R.w, R.d, -0.35); }
+    W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: lost ? '#c8c0ff' : '#ffe9a8', i: lost ? 1.4 : 2.6, dist: lost ? 5 : 4, always: true, hero: true });
+    rt.motes = sloeMotes(g, R, F, 40);
+    // the firm way: little lights on it in the Lost time (and faintly in 1692, on Easy)
+    rt.marks = [];
+    for (let i = 0; i < FOG_PATH.length - 1; i++) { const [ax, az] = FOG_PATH[i], [bx, bz] = FOG_PATH[i + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.6)); for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), glowMat(lost ? '#ffe08a' : '#c8f08a', 2)); m.position.set(lerp(ax, bx, k / n), 0.15, lerp(az, bz, k / n)); g.add(m); rt.marks.push(m); m.visible = lost || Opts.easy; } }
+    // the spring, east: a ring of stones round bright water (Lost: the same stones, dry, with a glow in them)
+    { const st = colMat(F.stone[1], { rough: 1 }); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; b.add(new THREE.DodecahedronGeometry(0.28, 0), st, 22 + Math.cos(a) * 1.0, 0.15, 8 + Math.sin(a) * 1.0, { cast: true }); }
+      rt.spring = new THREE.Mesh(new THREE.CircleGeometry(0.8, 18), lost ? addMat('#b48cff', 0.35) : stdMat('wlspr', { color: new THREE.Color('#3a6a8a'), emissive: new THREE.Color('#6ab4d8'), ei: 0.8, rough: 0.05 })); rt.spring.rotation.x = -Math.PI / 2; rt.spring.position.set(22, 0.05, 8); g.add(rt.spring);
+      W.addSource(era, { id: 'spring', x: 22, z: 8, y: 1, color: lost ? '#b48cff' : '#8ad8ff', i: 3, dist: 5 }); }
+    // reeds round the bog, a thorn sapling by the spring
+    if (!lost) for (let i = 0; i < 14; i++) { const x = 2 + (i * 7.3) % 20, z = 1 + (i * 5.7) % 14; if (!fogFirm(x, z)) SProp.reeds(b, F, x, z, 5); }
+    SProp.thorn(g, b, W, era, F, 21.2, 5.4, 0.6);
+    // Then: fog, lying low over everything, thinning round the cat
+    if (!lost) {
+      rt.mist = []; const r = RNG(927);
+      for (let i = 0; i < 110; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(i % 3 ? '#6a7080' : '#7a8090'), transparent: true, opacity: 0, depthWrite: false })); const s = 1.6 + r() * 1.6; m.scale.set(s, 0.22 * s, s); m.position.set(r() * R.w, 0.3 + r() * 0.7, r() * R.d); g.add(m); rt.mist.push({ m, x: m.position.x, z: m.position.z, ph: r() * 6, a: 0.3 }); }
+      rt.sloe = gNpc(W, era, 'sloe', { x: 2.6, z: 8.8, dir: 1, name: 'Sloe', hidden: !!S.ch.wlLoop, mute: true, onMeow: p => Finale.sloeHear(p) });
+      rt.sloe.safe = [2.6, 8.8];
+    }
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    W.addThing(E, { id: 'spring', x: 22, z: 8, r: 1.6, cy: 0, catLabel: 'Look', catAct: () => say(lost ? ['The spring, in the Hour: dry, with a glow down in the stones. Three hundred years from now there will be a house built round it.'] : ['A spring, coming up clean and cold out of the moor. Good water. A good place for a cottage, if anybody ever finds it.']) });
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (era === '1893' && rt.sloe && !rt.sloe.hidden) Finale.sloeStep(rt.sloe, dt);
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    const so = Game.soot, P = Game.ctl === 'soot' ? so : Game.hero;
+    if (rt.mist) for (const q of rt.mist) {
+      const dc = P ? Math.hypot(q.x - P.x, q.z - P.z) : 9, ds = rt.sloe && !rt.sloe.hidden ? Math.hypot(q.x - rt.sloe.x, q.z - rt.sloe.z) : 9;
+      const want = Math.min(0.26, Math.max(0, (Math.min(dc, ds + 0.6) - 2.4) * 0.1));
+      q.a = approach(q.a, want, 0.03); q.m.material.opacity = q.a; q.m.position.x = q.x + Math.sin(t * 0.3 + q.ph) * 0.4;
+    }
+    if (rt.marks) for (const [i, m] of rt.marks.entries()) m.position.y = 0.15 + Math.sin(t * 2 + i) * 0.04;
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= THE WELL ================= */
+ROOMS.well_bottom = {
+  id: 'well_bottom', name: 'The Well', short: 'The Well', place: 'well', map: [10, 38, 10, 7], w: 22, d: 16, wallH: 6, start: [11, 14.4],
+  times: WELL_TIMES, eras: { '1893': { light: WLIGHT['1893'], title: 'Thirteen o\'clock' }, lost: { light: WLIGHT.lost, title: 'The bottom of the Well' } },
+  doors: [{ id: 'wb-n', side: 's', x: 11, span: 2, to: 'well_office', back: 'off-s', when: () => Finale.hourHold() }],
+  floorRough: { '1893': 0.9, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { SPaint.flags(x, w, h, G, 931); },
+  sideArt(x, era, G, h) { SPaint.drystone(x, 16, h, G, 933); },
+  wall(x, era, G, Wp, Hp, yRow) { WPaint.shaft(x, Wp, Hp, yRow, G, 935); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const F = TShell.build(R, era, g, b, W, { G: SS, drift: 8 });
+    const lost = F.lost;
+    W.addSource(era, { id: 'shaft', x: 11, z: 4, y: 7, color: lost ? '#b4a8ff' : '#ffd36a', i: 7, dist: 22, big: true, shadow: true });
+    rt.motes = sloeMotes(g, R, F, 70);
+    // the light coming down the Well from the house far above, onto a round stone floor marked like a clock face
+    { const col = new THREE.Mesh(cylGeo(1.4, 1.4, 14, 20, true), addMat(lost ? '#b4a8ff' : '#ffe08a', 0.07)); col.position.set(11, 7, 4.2); g.add(col); rt.col = col;
+      const face = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.4, 48), addMat(lost ? '#b4a8ff' : '#e0ac3c', 0.35)); face.rotation.x = -Math.PI / 2; face.position.set(11, 0.03, 8.6); g.add(face);
+      for (let i = 0; i < 13; i++) { const a = i / 13 * TAU, m = new THREE.Mesh(boxGeo(0.12, 0.02, 0.5), glowMat(i === 12 ? '#ffffff' : (lost ? '#b4a8ff' : '#e0ac3c'), i === 12 ? 2 : 1)); m.position.set(11 + Math.sin(a) * 3.9, 0.04, 8.6 - Math.cos(a) * 3.9); m.rotation.y = -a; g.add(m); } }
+    rt.hour = Hour13.build(era, g, W, rt, F);
+    rt.lately = gNpc(W, era, 'lately', { x: 14.6, z: 13.2, dir: 3, name: 'Mr. Lately', hidden: true, talk: () => say(['"Go home, Juniper. Your clock is waiting to strike."'], 'Mr. Lately') });
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era;
+    rt.core = W.addThing(E, { id: 'hourcore', x: 11, z: 7, y: 1.2, r: 1.6, label: 'Look', cardR: 1.6, windR: 1.6, bloomR: 1.8, fetchR: 1.6, balloonR: 1.6, sparkR: 1.4, noReach: true,
+      when: () => { const B = Finale.bossOn(); return !!B && B.era === E && B.phase === 'stop'; },
+      act: () => say(['The Thirteenth Hour, holding its breath, with a sign up: ' + (HOUR_WANTS[(Finale.bossOn() || {}).stage] || {}).word + '.']),
+      onCard: () => Hour13.hit('card', E), onWind: () => Hour13.hit('wind', E), onBloom: () => Hour13.hit('bloom', E), onFetch: () => Hour13.hit('fetch', E), onBalloon: () => Hour13.hit('balloon', E), onSpark: () => Hour13.hit('spark', E) });
+  },
+  update(era, dt, t, W) { const rt = W.rt[era]; if (!rt) return; rt.t += dt; if (rt.hour) Hour13.update(rt.hour, era, dt, rt); },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.col) rt.col.material.opacity = 0.06 + Math.sin(t * 1.4) * 0.02;
+    if (rt.hour) Hour13.anim(rt.hour, era, t);
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ---- 40_well_story.js ---- */
+/* ===== THE STORY: the Finale, the Thirteenth Hour =====
+   Once all twelve hours are home (S.ch.home6), the cheerful ember in the Foyer fireplace goes out,
+   Soot pats the hearthstone (MIND THE CAT: it came from Sloe's cottage) and the back of the fireplace
+   opens onto the stairs down to the bottom of the house. Every step is a flag in S.ch starting with
+   wl (plus hour13 and end). Mr. Lately is the thirteenth hour, the one between twelve and one that
+   everybody skips; he asked Old Tock to count him, just once, and the twelve hours flew off in
+   fright. Down the Well, the hour he is has got loose and is trying to make tonight last for ever.
+   First Soot takes his walk: into the fog of 1692, to lead a lost girl called Sloe to a spring (he
+   is the black cat with gold eyes; he always was). Then the Thirteenth Hour, calmed with every trick
+   from every lost place, and Soot holding its hand still while Old Tock counts to thirteen. Then
+   home, the ending, and the credits. The Story hooks are wrapped once more at the end of this file. */
+
+Object.assign(NAMES, { well: 'The Well', hour13: 'The Thirteenth Hour' });
+Object.assign(KEEPSAKES, {
+  trowel: { name: 'Mason\'s Trowel', text: 'A trowel left beside a wall that was bricked up in a hurry in 1893. Somebody did not want anybody going any deeper. Somebody did.', icon: 'key' },
+  letter: { name: 'The Letter', text: '"Dear Juniper, Come at once. Bring the cat. Your great-aunt Hester." The very first letter. It was lost for a while. Everything is, down here.', icon: 'note' }
+});
+Object.assign(CLUES, {
+  thirteenth: { title: 'Mr. Lately', text: 'Mr. Lately is the thirteenth hour: the little one between twelve and one that everybody skips. He asked Old Tock to count him, just once. The twelve hours were so startled they flew off.' },
+  loop: { title: 'The cat in the fog', text: 'A year before her cottage, a black cat with gold eyes led Sloe out of the fog to a spring. It was Soot. It always was. He has done it before; he has always done it.' },
+  ninelives: { title: 'Nine lives', text: 'Mr. Lately: "Everybody knows a cat has nine lives. Nobody ever asks what he spends them ON." Every time this house came loose in time, a black cat held it together. The same cat.' }
+});
+PLACES.well = { name: NAMES.well, blurb: 'Behind the back of the Foyer fireplace: the bottom of the house. The catacombs, the Lost Property Office of every hour, a fog in 1692, and the Well, where the Thirteenth Hour goes round and round.' };
+
+const HOUR_WANTS = [
+  { k: 'card', word: 'CARD THROW', place: 'the Gaiety Theatre' },
+  { k: 'wind', word: 'WIND', place: 'the clockmaker\'s shop' },
+  { k: 'bloom', word: 'BLOOM', place: 'the moor' },
+  { k: 'flash', word: 'FLASHLIGHT', place: 'the museum' }
+];
+const TOCK_DOWN = ['"Down. DOWN. Under the fire. Something down there is ticking much too fast."', '"Thirteen. I keep almost saying it. It\'s on the tip of my tongue. I haven\'t GOT a tongue."', '"Mind the hearthstone. Mind the... no. Mind the CAT. That\'s what it says."'];
+const TOCK_END = ['"THIRTEEN! I can count to THIRTEEN! Nobody else can. I\'ve checked."', '"Mr. Lately comes for tea once a year. Between twelve and one. He never stays late. Ha! LATE! ...I\'ll be here all century."', '"You know, that cat has been sitting on my hearthstone for three hundred years. I thought it was a different cat each time. Hmm."'];
+
+const isWell = id => !!id && id.slice(0, 5) === 'well_';
+const Finale = {
+  homeGo: false, endGo: false, said: {},
+  start() {
+    this.homeGo = this.endGo = false; this.said = {};
+    TOCK_HOME.splice(0, TOCK_HOME.length, ...(S.ch.end ? TOCK_END : TOCK_DOWN));
+  },
+
+  /* ---- the Foyer fireplace: the way down ---- */
+  hearthAct() {
+    const c = S.ch, so = Game.soot;
+    if (!c.wlOpen) {
+      Script.run([
+        { look: [21, 1.4] },
+        { say: ['The cheerful ember in the fireplace, the one that never goes out, goes out.', NAMES.soot + ' jumps up onto the hearthstone. Carved into it, worn nearly smooth: MIND THE CAT.'] },
+        { say: ['"That\'s Sloe\'s hearthstone. From her cottage. They built the whole house round it."'], who: J() },
+        { do: () => { if (so) { so.say('star', 2); so.meowT = 0.5; } Snd.sfx('meow'); } }, { wait: 0.6 },
+        { do: () => { c.wlOpen = 1; Snd.sfx('creak'); Game.shake(2); Fx.puff(21, 1.0, 0.6, '#5a4a3a', 18); saveNow('story'); } },
+        { say: [NAMES.soot + ' pats the stone once with his paw, and the back of the fireplace swings open like a door. Behind it, stone steps go down and down, into the dark, a long way further than a house should go.'] },
+        { say: ['"Down, then," says Old Tock, very quietly for him. "Whatever is down there... it sounds like it\'s been waiting a long time."'], who: NAMES.tock },
+        { look: null }
+      ]);
+      return;
+    }
+    Game.tryDoor(World.room.doors[7]);
+  },
+
+  /* ---- a room was walked into ---- */
+  arrive(id, era, first, from, loading) {
+    const c = S.ch;
+    if (id === 'foyer') {
+      if (c.wlWon && !c.end) { this.endScene(); return true; }
+      return false;
+    }
+    if (!isWell(id)) return false;
+    if (id !== 'well_bottom' && Story.boss && Story.boss.hour13) Story.boss = null;
+    if (id === 'well_stair' && !c.wlIntro) {
+      c.wlIntro = 1; saveNow('story');
+      say(['Down the steps, round and round, until the house is a long way overhead: the catacombs. Old stone, and niches full of candles, and every so often something that somebody lost.', 'Six old locks between here and the bottom. Out there in the lost places, ' + J() + ' has learned a trick for every one of them.']);
+      return true;
+    }
+    if (id === 'well_office' && c.wlLoop && !c.wlNine && !loading) { this.nineLives(); return true; }
+    if (id === 'well_office' && !c.wlOffice) { c.wlOffice = 1; saveNow('story'); say(['An office, deep under the house, with pigeonholes from floor to ceiling, and something lost in every single one. A sign: LOST PROPERTY: ALL HOURS.', era === '1893' ? 'Behind the counter, a man in a bowler hat looks up from his ledger as if he has been expecting you for a very long time.' : 'Nobody behind the counter in this time. In thirteen o\'clock, perhaps.']); return true; }
+    if (id === 'well_fog' && !c.wlFog) { c.wlFog = 1; saveNow('story'); say(['Through the little round door, and out onto a moor, at night, in fog so thick ' + NAMES.soot + ' can hardly see his own whiskers.', 'Somewhere close, somebody is crying, trying not to. A girl, in a cloak, all alone in the fog.']); return true; }
+    if (id === 'well_bottom') { if (c.wlLoop && !c.wlWon) this.hourStart(!!c.wlgIntro); return true; }
+    return true;
+  },
+  onFlip(from, to, first) {
+    const id = World.room.id, B = this.bossOn();
+    if (!isWell(id)) return false;
+    if (B) { if (to === B.era && B.phase === 'fight') { B.atk = null; B.atkT = 1.8; } return true; }
+    if (!first) return true;
+    if (id === 'well_stair') say(to === '1893' ? ['The catacombs in 1893: candles lit, and fresh mortar by the far end, where somebody has been bricking up the way on.'] : ['The catacombs in the Hour: no candles, and the dark at the far end of the bottom passage is darker than dark.']);
+    else if (id === 'well_fog') Ui.toast(to === '1893' ? '1692: fog everywhere. The bog looks just like the firm ground.' : 'The Hour: no fog here. You can see the bog, and the firm way, lit up.');
+    return true;
+  },
+
+  /* ---- the Deep Stair: six locks ---- */
+  lock(L, E, rt) {
+    const c = S.ch;
+    if (c[L.k]) return false;
+    if (L.spell === 'bloom' && E !== '1893') { say(['The seed of light falls into the dry crack and fizzles. Nothing to grow from.', 'In 1893 the spring runs down there. Flip, and try again.']); return true; }
+    if (L.spell === 'fetch') return () => this.lockOpen(L, rt, 'The ribbon catches the key and brings it back. It fits the grille, and the grille rolls back into the wall.');
+    const msg = { card: 'The card slices clean through the old rope, and the iron gate swings open with a groan.', balloon: 'The balloon of light ties itself round the boulder, three more pop out beside it, and the whole thing floats up into the dark.', bloom: 'Roots come up out of the crack, twisting and thickening, and knit themselves into a bridge.', wind: 'The brass key turns, and turns, and the lift-gate clanks up, chain by chain.' }[L.spell];
+    this.lockOpen(L, rt, msg);
+    return true;
+  },
+  lockOpen(L, rt, msg) {
+    S.ch[L.k] = 1; saveNow('story');
+    Snd.sfx(L.spell === 'card' ? 'creak' : L.spell === 'wind' ? 'whirr' : L.spell === 'bloom' ? 'chime' : 'clunk'); Game.shake(1);
+    const n = WS_LOCKS.filter(q => S.ch[q.k]).length;
+    Ui.toast(msg + ' (' + n + ' of 6 locks)');
+  },
+  foundDoor() {
+    if (S.ch.wlDoor) return;
+    S.ch.wlDoor = 1; saveNow('story'); Snd.sfx('chime');
+    Ui.toast('In the beam of the flashlight, a doorway shows in the dark, round-topped and very old. (6 of 6 locks)');
+  },
+
+  /* ---- Mr. Lately ---- */
+  talkLately() {
+    const c = S.ch, N = 'Mr. Lately';
+    if (!c.wlLately) {
+      Script.run([
+        { say: ['"Ah. Juniper. And the cat. Do sit down. Nobody ever sits down."'], who: N },
+        { say: ['"You\'ll have worked out who I am. Or you won\'t: nobody ever does. I\'m the thirteenth hour."', '"Between twelve and one there\'s a little hour that everybody skips. Midnight, and then one o\'clock, every night, every year. That\'s me. Mr. Lately. Always just missed."'], who: N },
+        { say: ['"So it WAS you. You took Old Tock\'s hours."'], who: J() },
+        { say: ['"I ASKED him. Just once. Last Hallowe\'en, I whispered it into his works: go on, old thing, count to thirteen. And he did. And the other twelve were so startled, they flew off through every door in the house."', '"I\'ve been very sorry about that. I followed them, everywhere. I tried to keep an eye on you."'], who: N },
+        { say: ['"But that isn\'t the trouble. When he struck thirteen, the hour I AM got loose. It\'s down the Well now, going round and round, trying to make tonight last for ever. Ossery would have loved it."'], who: N },
+        { say: ['"Only one thing has ever held this house\'s times together." He looks at ' + NAMES.soot + '. ' + NAMES.soot + ' looks at the little round door in the wall.'] },
+        { say: ['"There\'s a walk he has to take first. He\'s taken it before. Or he\'s going to. Time is very muddling down here; I shouldn\'t worry about it."'], who: N },
+        { do: () => { c.wlLately = 1; S.clues.thirteenth = 1; Snd.sfx('task'); Ui.toast('Written in the Casebook.'); saveNow('story'); } },
+        { say: ['(Gold paw prints, by the little round door.)'] }
+      ]);
+      return;
+    }
+    if (c.wlNine) return say([['"The hatch, Juniper. Down you go."', '"I\'ll be along. I\'m always along. Just a bit late."'][(this.said.l = (this.said.l || 0) + 1) % 2]], N);
+    say([['"The little round door. His walk. Go on, cat."', '"Fog, I\'m afraid. There\'s always fog, the first time."'][(this.said.l = (this.said.l || 0) + 1) % 2]], N);
+  },
+  nineLives() {
+    const c = S.ch, N = 'Mr. Lately';
+    Script.run([
+      { do: () => { if (Game.era !== '1893') Game.sweepTo('1893', true); } },
+      { until: () => Game.era === '1893' && !Gfx.sweep && !Game.sweepPlan },
+      { say: ['"He did it, then," says Mr. Lately. "He found her."'], who: N },
+      { say: ['"Found WHO? Soot, where have you BEEN? You smell of bog."'], who: J() },
+      { say: ['"Nine lives. Everybody knows a cat has nine lives. Nobody ever asks what he spends them ON."'], who: N },
+      { say: ['"One in a fog in 1692, leading a lost girl to a spring. One sitting on Hester\'s paintbrushes for forty years. One on a pier, one in a clockmaker\'s window, one on a carousel. One in every photograph in a museum that isn\'t built yet."', '"Wherever this house came loose in time, there was a black cat holding it together. The same cat. Every time."'], who: N },
+      { say: ['"...Is this one his last?"'], who: J() },
+      { say: ['Mr. Lately smiles. "It\'s his favourite. That isn\'t the same thing at all."'], who: N },
+      { say: [NAMES.soot + ' yawns, enormously, as if none of this is anything to do with him.'] },
+      { do: () => { c.wlNine = 1; S.clues.ninelives = 1; Snd.sfx('chime'); saveNow('story'); } },
+      { say: ['"The Well, then. The hatch will open for you now. Go on down. I\'ll be right behind you. Well. A little behind."'], who: N }
+    ]);
+  },
+
+  /* ---- the Fog: Soot leads Sloe to the spring ---- */
+  sloeHear(p) {
+    if (Game.era !== '1893' || S.ch.wlLoop || Game.busy()) return true;
+    const so = Game.soot, d = Math.hypot(so.x - p.x, so.z - p.z);
+    p.lookT = 0;
+    if (d < 0.9) { Ui.toast('Sloe reaches down and touches ' + NAMES.soot + '\'s ears. "There you are."'); return true; }
+    const k = (d - 0.7) / d;
+    p.walkTo(p.x + (so.x - p.x) * k, p.z + (so.z - p.z) * k, 1.6);
+    if (!this.said.hear) { this.said.hear = 1; say(['"A cat? Where are you? ...I\'m coming. I\'m coming!"'], 'Sloe'); }
+    return true;
+  },
+  sloeStep(p, dt) {
+    if (S.ch.wlLoop) return;
+    const inBog = (x, z) => World.pits['1893'].some(q => q.bog && x > q.x + 0.15 && x < q.x + q.w - 0.15 && z > q.z + 0.15 && z < q.z + q.d - 0.15);
+    if (inBog(p.x, p.z)) {
+      p.x = p.safe[0]; p.z = p.safe[1]; p.wt = null; p.walking = false;
+      Snd.sfx('oops'); Fx.puff(p.x, 0.3, p.z, '#4a5a3a', 6);
+      Ui.toast('Squelch! Sloe steps back out of the bog. "Not that way!" She only walks straight to where she hears the cat: lead her round the firm way.');
+    } else p.safe = [p.x, p.z];
+    if (Math.hypot(p.x - 22, p.z - 8) < 2.0 && !Game.busy()) this.springScene(p);
+  },
+  springScene(p) {
+    const c = S.ch; if (c.wlLoop || Script.active()) return;
+    p.wt = null; p.walking = false;
+    Script.run([
+      { look: [22, 8] },
+      { say: ['The girl stops at the spring, and kneels, and puts her hands in the water. Clean, cold, good water, coming up out of firm ground.'] },
+      { say: ['"You led me here. Every time I stopped, you meowed. I\'d have been in the bog by now."', '"I\'m going to build a house here. A little one. And I\'m going to put a door in it just your size. In case you ever come back."'], who: 'Sloe' },
+      { say: ['She looks at ' + NAMES.soot + ' for a long time: a black cat with gold eyes, in the fog.', '"You\'ve got a name. I can tell. I won\'t guess it. Mind yourself, cat."'], who: 'Sloe' },
+      { do: () => { c.wlLoop = 1; S.clues.loop = 1; Snd.sfx('hour'); Fx.glitter(22, 1.2, 8, '#ffe08a'); saveNow('story'); } },
+      { say: ['And all at once, the way cats understand things, ' + NAMES.soot + ' understands: he has done this before. He has ALWAYS done this. He is the black cat with gold eyes who led Sloe out of the fog, a year before the cottage.', 'The fog lifts. Far off, a clock that hasn\'t been built yet ticks, once.'] },
+      { say: ['(Press Back to go back to ' + J() + '.)'] },
+      { look: null }
+    ]);
+  },
+  hourHold() { const B = this.bossOn(); return B && !S.ch.wlWon && B.phase !== 'calm' ? ['The great hand sweeps across the way out. "ONE MORE! ONE MORE NIGHT!"'] : true; },
+
+  /* ================= THE THIRTEENTH HOUR ================= */
+  bossOn() { const B = Story.boss; return B && B.hour13 ? B : null; },
+  hourStart(resume) {
+    const st = S.ch.wlg || 0;
+    const B = Story.boss = { hour13: true, era: st % 2 ? 'lost' : '1893', stage: st, phase: 'wait', lock: false, cam: { x: 11, z: 9, k: 0 },
+      out: 0, yaw: 0, t: 0, atkT: 2.2, atk: null, seq: 0, n: 0, stopT: 0, litT: 0, slipK: 0, hx: 11, hz2: 9, hideT: 0, hi: 0, homeK: 0, down: 0 };
+    if (resume) {
+      B.phase = st >= 4 ? (S.ch.wlCaught ? 'caught' : 'small') : 'fight';
+      if (B.phase === 'caught') { B.cx = 11; B.cz = 9; }
+      if (B.era !== Game.era) Ui.toast(B.era === '1893' ? 'The Hour is in thirteen o\'clock. Flip after it!' : 'The Hour is in the Lost time. Flip after it!');
+      return;
+    }
+    S.ch.wlgIntro = 1;
+    const H = Game.hero;
+    Script.run([
+      { do: () => { if (Game.era !== '1893') Game.sweepTo('1893', true); } },
+      { until: () => Game.era === '1893' && !Gfx.sweep && !Game.sweepPlan },
+      { look: [11, 4.4] },
+      { say: ['At the bottom of the Well: a great clock face of dark glass, hanging in the air with nothing holding it up. Thirteen marks round its edge. And one long hand, going round, and round, and round.', 'In the glass, going round with it, you can see them all: the theatre, the pier, the shop, the fair, the moor, the museum.'] },
+      { say: ['"ONE MORE. ONE MORE NIGHT. ONE MORE DANCE. NEVER STOP. NEVER, EVER STOP."'], who: NAMES.hour13 },
+      { say: ['"It isn\'t cross. It\'s STUCK. Like a song you can\'t stop humming."'], who: J() },
+      { say: ['Its hand sweeps the floor, and lost things rain down on rings. When it stops for breath it holds up a sign: show it the trick that place gave you, and it will let that place go.'] },
+      { do: () => { B.phase = 'fight'; B.atkT = 1.4; S.ch.wlg = 0; S.entry = [11, 13.6]; H.place(11, 13.2); saveNow('story'); } },
+      { look: null }
+    ]);
+  },
+  catButton() {
+    const B = this.bossOn(), so = Game.soot;
+    if (!B || World.room.id !== 'well_bottom') return false;
+    if (B.phase === 'small' && B.era === Game.era) {
+      if (Math.hypot(so.x - B.hx, so.z - B.hz2) > 6.5) { so.say('q', 1.4); Snd.sfx('meow'); Ui.toast(NAMES.soot + ' needs to be nearer the little hand. Walk closer, he\'ll follow.'); return true; }
+      B.phase = 'pounce'; B.pT = 0; B.atk = null; B.px = so.x; B.pz = so.z;
+      so.meowT = 0.5; so.say('star', 2); Snd.sfx('pounce'); Fx.ring(so.x, so.y + 0.4, so.z, '#ffe9a6');
+      Ui.toast(NAMES.soot + ' pounces on the little hand!');
+      return true;
+    }
+    so.say('q', 1.4); Snd.sfx('meow');
+    Ui.toast(NAMES.soot + '\'s tail is twitching. He\'s waiting for something small enough to pounce on.');
+    return true;
+  },
+  hourCaught(B) {
+    const c = S.ch;
+    B.lock = true;
+    Script.run([
+      { look: [11, 9] },
+      { say: ['For the first time all night, the hand stops. ' + NAMES.soot + ' has it under both paws, and he is not letting go.'] },
+      { say: ['And from far, far above, down the Well, comes a voice you know: "...TEN... ELEVEN... TWELVE..."'] },
+      { do: () => Snd.sfx('gong') }, { wait: 0.8 },
+      { say: ['"...and... and... THIRTEEN!"'], who: NAMES.tock },
+      { do: () => { Snd.sfx('chime13'); Game.shake(2); B.phase = 'home'; B.homeK = 0; } },
+      { do: () => { const L = World.rt[Game.era] && World.rt[Game.era].lately; if (L) { L.hidden = false; L.x = 13.6; L.z = 10.6; Fx.puff(L.x, 1, L.z, '#9a9ca6', 14); } } },
+      { say: ['"He counted me," says Mr. Lately, who is suddenly standing beside you, turning his bowler hat round and round in his hands. "Out loud. On purpose."'], who: 'Mr. Lately' },
+      { until: () => B.homeK >= 1 },
+      { say: ['The dark glass clock goes gold all over, and shrinks, and shrinks, to one small gold hour with XIII on it. It floats up the Well like a bubble going up through water.'] },
+      { say: ['"One hour a year. Between twelve and one, on Hallowe\'en. Just for me. That\'s all I ever wanted, really."', '"Go home, Juniper. And mind the cat."'], who: 'Mr. Lately' },
+      { do: () => { c.wlWon = 1; c.hour13 = 1; B.phase = 'calm'; Snd.sfx('hour'); Fx.confetti(11, 2, 9); saveNow('story'); } },
+      { look: null }
+    ], () => { B.lock = false; Story.boss = null; Game.ctl = 'hero'; Game.goRoom('foyer', 'foyer-well'); });
+  },
+
+  /* ---- home: the ending ---- */
+  endScene() {
+    if (this.endGo || Script.active()) return; this.endGo = true;
+    const c = S.ch, so = Game.soot, extra = [];
+    Script.run([
+      { wait: 0.8 }, { look: [5, 4] },
+      { say: ['"THIRTEEN! I counted to THIRTEEN, and NOTHING flew off! Well. Hardly anything."'], who: NAMES.tock },
+      { do: () => { for (let i = 0; i < 13; i++) setTimeout(() => Snd.sfx(i === 12 ? 'chime13' : 'gong'), i * 230); Game.shake(2); Fx.glitter(5, 3, 1.1, '#ffe08a'); } },
+      { wait: 3.4 },
+      { do: () => {
+        // for a moment, all three times stand in the Foyer at once
+        Fx.glitter(9, 1.4, 8, '#ffd9a8'); Fx.glitter(17, 1.4, 8, '#b8d4ff'); Snd.sfx('chime');
+        extra.push(World.addPerson('now', new Npc('hester', { x: 9.0, z: 8.4, dir: 1, name: NAMES.hester || 'Hester', bumps: false })));
+        extra.push(World.addPerson('now', new Npc('wren', { x: 17.0, z: 8.4, dir: 3, name: NAMES.wren, bumps: false })));
+        extra.push(World.addPerson('now', new Npc('lately', { x: 3.6, z: 3.2, dir: 1, name: 'Mr. Lately', bumps: false })));
+      } },
+      { look: [13, 8] },
+      { say: ['For one moment, at thirteen o\'clock, all three times stand in the Foyer at once.'] },
+      { say: ['"Juniper! You came! And you brought the cat. I KNEW you would."'], who: 'Hester' },
+      { say: ['"Best. Night. Of my LIFE. Again. Is it always like this in your century?"'], who: NAMES.wren },
+      { say: ['Mr. Lately takes the old chair beside Old Tock, sets his bowler hat on his knee, and closes his eyes, as if he has been on his feet for three hundred years.'] },
+      { do: () => { if (so) { so.routeTo('now', 21, 1.9); so.state = 'sniff'; so.sniffDone = () => { so.dir = 2; so.say('star', 3); }; } } },
+      { wait: 2.2 }, { look: [21, 2] },
+      { say: [NAMES.soot + ' walks to the hearth, jumps up onto the hearthstone, turns round three times, and settles down on MIND THE CAT.'] },
+      { say: ['"Thank you, Soot."'], who: J() },
+      { say: [NAMES.soot + ' looks at you, and blinks, very slowly. Which, as everyone knows, is how a cat says it.'] },
+      { do: () => { for (const p of extra) { Fx.puff(p.x, 1, p.z, '#e8dcc8', 10); p.hidden = true; } } },
+      { do: () => { c.end = 1; S.chapter = 7; S.hp = S.maxHp; TOCK_HOME.splice(0, TOCK_HOME.length, ...TOCK_END); Snd.sfx('task'); saveNow('story'); } },
+      { look: null },
+      { do: () => { Ui.credits = { t: 0, fast: false }; } },
+      { until: () => !Ui.credits },
+      { do: () => { Ui.eraCard = { big: 'The End', small: '...or is it 11:59?', t: -0.4 }; } }
+    ], () => { this.endGo = false; for (const p of extra) { const L = World.people.now, i = L ? L.indexOf(p) : -1; if (i >= 0) L.splice(i, 1); } });
+  },
+
+  /* ---- the credits: a slow scroll over the dark; tap to hurry them along ---- */
+  CREDITS: () => [
+    ['title', 'BLACKTHORN MANOR III'], ['gold', 'The Thirteenth Hour'], ['', ''],
+    ['gold', 'Dreamed up with Nora'], ['', 'Made by Jacob and Claude'], ['', ''],
+    ['gold', 'Starring'], ['', J() + ', a witch'], ['', NAMES.soot + ', a cat (mostly)'], ['', 'Old Tock, a clock'], ['', 'Mr. Lately, the thirteenth hour'], ['', ''],
+    ['gold', 'And'], ['', 'Hester, 1893'], ['', NAMES.wren + ', 2193'], ['', 'Sloe Blackthorn, 1693'], ['', 'The Great Ossery, illusionist'], ['', 'Elias Hollow, clockmaker'], ['', 'Bea Merriweather, of the fair'], ['', ''],
+    ['gold', 'Calmed, not beaten'], ['', 'The Encore'], ['', 'The Great Gull'], ['', 'The Cuckoo'], ['', 'The Galloper'], ['', 'Old Glim'], ['', 'Umbra'], ['', NAMES.hour13], ['', ''],
+    ['gold', 'The cats'], ...Object.keys(CATS).map(k => ['', CATS[k].name + (S.cats[k] ? '' : '  (still out there)')]), ['', ''],
+    ['gold', 'Twelve hours, found'], ['', 'and one, counted'], ['', ''],
+    ['', 'No cats were harmed in the making of this game.'], ['', 'One cat was extremely smug about it.'], ['', ''],
+    ['gold', 'Thank you for playing.'], ['', 'Every door in the house still opens.'], ['', 'Soot will be on the hearthstone.']
+  ],
+  drawCredits(U, v) {
+    const C = U.credits, dt = 1 / 60;
+    if (!this.credHook) { this.credHook = true; const f = () => { if (Ui.credits && Ui.credits.t > 0.6) Ui.credits.fast = true; }; addEventListener('pointerdown', f, true); addEventListener('keydown', f, true); }
+    if (In.take('act') || In.take('cast') || In.take('dash')) C.fast = true;
+    C.t += dt * (C.fast ? 6 : 1);
+    if (!C.lines) C.lines = this.CREDITS();
+    const lh = U.lineH('hud') + 10, total = C.lines.length * lh, speed = Math.max(40, v.h / 14);
+    const y0 = v.y + v.h - C.t * speed;
+    U.fill('#05040a', v.x, v.y, v.w, v.h, Math.min(0.94, C.t * 0.6));
+    if (C.t > 1) C.lines.forEach(([k, s], i) => {
+      const y = y0 + i * lh + (k === 'title' ? -12 : 0); if (y < v.y - 40 || y > v.y + v.h + 10 || !s) return;
+      U.text(U.fitLine(s, v.w - 40, k === 'title' ? 'title' : 'hud'), v.x + v.w / 2, y, k === 'title' ? 'title' : 'hud', k ? UIC.gold : UIC.text, { align: 'c' });
+    });
+    if (y0 + total < v.y - 20) U.credits = null;
+  },
+
+  catsHome() {},
+
+  /* ---- every step ---- */
+  update(dt) {
+    if (Ui.credits && Ui.credits.t > 0.6 && (In.take('act') || In.take('cast') || In.take('dash'))) Ui.credits.fast = true;
+    const B = this.bossOn();
+    if (B) B.cam.k = approach(B.cam.k, ['fight', 'stop', 'small', 'pounce', 'caught'].includes(B.phase) ? 0.5 : 0, dt * 0.8);
+  },
+
+  /* ---- the goal line and the Easy arrow ---- */
+  goal() {
+    const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
+    if (id === 'foyer') {
+      if (c.end) return 'The End! The house is yours: every door still opens. Find the cats and keepsakes you missed, or just sit with ' + NAMES.soot + '.';
+      if (c.wlWon) return 'Home.';
+      if (era !== 'now') return 'Back to now (Old Tock is in now).';
+      return c.wlOpen ? 'Down through the back of the fireplace.' : 'Old Tock keeps looking at the fireplace. Something is ticking under it. Look at the fireplace.';
+    }
+    if (!isWell(id)) return null;
+    if (c.end) return 'The End! Every door in the house still opens.';
+    if (id === 'well_stair') {
+      if (!c.wlCard) return 'An iron gate, tied with an old rope (east). Card Throw!';
+      if (!c.wlRock) return 'A boulder fallen across the passage. Something that floats things away...';
+      if (!c.wlKey) return 'A locked grille (west), and its key on a hook high on the wall. Fetch it down!';
+      if (!c.wlRoots) return era === '1893' ? 'A wide crack with the spring running below. Grow something across it: Bloom!' : 'A wide crack, dry in this time. In 1893 the spring runs down there: flip, then Bloom.';
+      if (!c.wlLift) return 'A clockwork lift-gate, run down (east). Wind its key!';
+      if (!c.wlDoor) return era === 'lost' ? 'Dark at the far end (south-west). Pick the Flashlight and shine it there.' : 'Bricked up in 1893. Flip to the Lost time, where it\'s only dark.';
+      return era === 'lost' ? 'Through the old doorway (south-west).' : 'Flip to the Lost time: the doorway is there.';
+    }
+    if (id === 'well_office') {
+      if (!c.wlLately) return era === '1893' ? 'Talk to the man behind the counter.' : 'Nobody here in this time. Flip to thirteen o\'clock.';
+      if (!c.wlLoop) return cat ? 'Through the little round door (west).' : 'Mr. Lately says ' + NAMES.soot + ' has a walk to take: the gold paw prints by the little round door, then ' + SB + '.';
+      if (!c.wlNine) return era === '1893' ? 'Talk to Mr. Lately.' : 'Flip to thirteen o\'clock.';
+      return 'Down the hatch to the Well (south).';
+    }
+    if (id === 'well_fog') {
+      if (c.wlLoop) return 'Press Back to go back to ' + J() + '.';
+      if (era === 'lost') return 'In the Hour you can see the firm way, lit up, zig-zagging round the bog. Remember it, and flip back to 1692.';
+      return 'Lead the girl to the spring (east)! She walks straight to your meow (CAST), and the bog is hidden in the fog: go round the firm way. (Flip to the Hour to see it.)';
+    }
+    if (id === 'well_bottom') {
+      if (c.wlWon) return 'Home.';
+      if (B) {
+        if (B.era !== era) return B.era === '1893' ? 'The Hour went into thirteen o\'clock! Flip after it (' + NAMES.soot + ' has to be close).' : 'The Hour went into the Lost time. Flip after it!';
+        if (B.phase === 'stop') { const w = HOUR_WANTS[B.stage]; return 'It\'s stopped, holding up a sign: ' + w.word + '! ' + (w.k === 'flash' ? 'Pick the Flashlight, switch it on, and hold the beam on it.' : 'Pick it, and CAST at the clock.'); }
+        if (B.phase === 'fight') return 'Step off the hand\'s line before it sweeps, and off the rings before the lost things land. When it stops, read its sign!';
+        if (B.phase === 'small') return 'It\'s just a little hand now, running about. Get ' + NAMES.soot + ' near it and press ' + SB + '!';
+        return '';
+      }
+      return 'The Thirteenth Hour...';
+    }
+    return null;
+  },
+  target() {
+    const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), T = (x, z) => ({ x, z });
+    if (id === 'foyer') { if (c.end || c.wlWon || era !== 'now') return null; return T(21, 2.2); }
+    if (!isWell(id)) return undefined;
+    if (c.end || c.wlWon) return null;
+    if (id === 'well_stair') {
+      if (!c.wlCard) return T(20.5, 3.0); if (!c.wlRock) return T(13.4, 6.4); if (!c.wlKey) return T(1.6, 6.4);
+      if (!c.wlRoots) return era === '1893' ? T(13.8, 10.4) : null; if (!c.wlLift) return T(18.4, 10.6);
+      return era === 'lost' ? T(2.2, 14.4) : null;
+    }
+    if (id === 'well_office') {
+      if (!c.wlLately) return era === '1893' ? T(10, 7.4) : null;
+      if (!c.wlLoop) return cat ? T(0.8, 7) : T(2.6, 8.6);
+      return T(10, 12.6);
+    }
+    if (id === 'well_fog') return c.wlLoop ? null : T(22, 8);
+    if (id === 'well_bottom' && B && B.era === era) { if (B.phase === 'stop') return T(B.cx2 || 11, Math.min(14, (B.cz2 || 7) + 3)); if (B.phase === 'small') return T(B.hx, Math.min(14, B.hz2 + 2.5)); }
+    return null;
+  }
+};
+
+/* ================= THE THIRTEENTH HOUR: a great clock face of dark glass, stuck =================
+   It hangs over the round floor (11, 4.2), its long hand sweeping a line toward Juniper; lost things
+   rain down on rings. After two attacks it comes down to catch its breath (11, 7.2), holding up a sign
+   with the trick it wants (HOUR_WANTS): Card, Wind, Bloom, then the Flashlight held on it. Each one
+   it gets, it slips into the other time. After the fourth it is only a little hand, running about,
+   and Soot pounces on it; Old Tock counts to thirteen, and it goes home. */
+const HOUR_SPOTS = [[4.0, 9.0], [18.0, 9.0], [18.0, 13.6], [4.0, 13.6], [11, 11.0]];
+const Hour13 = {
+  build(era, g, W, rt, F) {
+    const E = { era, rt, root: new THREE.Group() }; g.add(E.root);
+    E.body = new THREE.Group(); E.root.add(E.body);
+    const glass = colMat('#1a1428', { rough: 0.15, metal: 0.4, emissive: new THREE.Color('#3a2a5a'), ei: 0.7 }), rim = colMat('#c9a441', { metal: 0.8, rough: 0.25 });
+    E.face = new THREE.Mesh(cylGeo(1.5, 1.5, 0.14, 40), glass); E.face.rotation.x = Math.PI / 2; E.body.add(E.face);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.08, 8, 40), rim); E.body.add(ring);
+    for (let i = 0; i < 13; i++) { const a = i / 13 * TAU, m = new THREE.Mesh(boxGeo(0.07, 0.24, 0.04), i === 12 ? glowMat('#ffffff', 2) : glowMat('#e0ac3c', 1.2)); m.position.set(Math.sin(a) * 1.28, Math.cos(a) * 1.28, 0.1); m.rotation.z = -a; E.body.add(m); }
+    E.eyes = []; for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glowMat('#ffe08a', 1.8)); e.scale.y = 0.7; e.position.set(s * 0.38, 0.35, 0.12); E.body.add(e); E.eyes.push(e); }
+    E.hand = new THREE.Group(); E.hand.position.z = 0.14; E.body.add(E.hand);
+    { const h = new THREE.Mesh(boxGeo(0.1, 1.3, 0.05), glowMat('#ffe08a', 1.4)); h.position.y = 0.6; E.hand.add(h); const tipm = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 4), glowMat('#ffe08a', 1.4)); tipm.position.y = 1.32; E.hand.add(tipm); }
+    // the places, going round inside the glass: six little coloured lights
+    E.places = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), glowMat(['#ff9a5a', '#7fd0ff', '#e0ac3c', '#ff7ab0', '#c8f08a', '#b48cff'][i], 1.6)); E.body.add(m); E.places.push(m); }
+    // the sign it holds up when it stops
+    E.sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); E.sign.position.set(0, 2.1, 0.2); E.body.add(E.sign); E.sign.visible = false; E.signFor = -1;
+    // the little hand, running about (and Soot holding it)
+    E.small = new THREE.Group(); E.root.add(E.small); E.small.visible = false;
+    { const h = new THREE.Mesh(boxGeo(0.08, 0.06, 0.8), glowMat('#ffe08a', 1.6)); h.position.y = 0.2; E.small.add(h); const tp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), glowMat('#ffe08a', 1.6)); tp.rotation.x = Math.PI / 2; tp.position.set(0, 0.2, 0.5); E.small.add(tp); }
+    E.cat = new THREE.Group(); E.root.add(E.cat); E.cat.visible = false;
+    { const fur = colMat('#1a1520', { rough: 0.6, emissive: new THREE.Color('#4a3470'), ei: 0.4 }), eye = glowMat('#ffe14d', 1.8);
+      const bd = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), fur); bd.scale.set(1.2, 0.6, 1.0); bd.position.y = 0.25; E.cat.add(bd);
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), fur); hd.position.set(0.25, 0.35, 0.15); E.cat.add(hd);
+      for (const s of [-1, 1]) { const ea = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 4), fur); ea.position.set(0.25 + s * 0.09, 0.52, 0.12); E.cat.add(ea); const ey = new THREE.Mesh(new THREE.SphereGeometry(0.03, 5, 4), eye); ey.position.set(0.25 + s * 0.07, 0.38, 0.31); E.cat.add(ey); } }
+    E.xiii = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: canvasTex(bake(32, 32, x => { x.fillStyle = '#ffe08a'; x.beginPath(); x.arc(16, 16, 15, 0, TAU); x.fill(); x.fillStyle = '#5a3a10'; x.font = 'bold 13px monospace'; x.textAlign = 'center'; x.fillText('XIII', 16, 21); }), {}), transparent: true, depthWrite: false })); E.root.add(E.xiii); E.xiii.visible = false;
+    // the sweep line, ring marks and the falling lost things
+    E.line = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 10), addMat('#ffe08a', 0.0)); E.line.rotation.x = -Math.PI / 2; E.line.material = E.line.material.clone(); g.add(E.line);
+    E.marks = []; E.drops = [];
+    const thing = ['#c2455a', '#3f7fb8', '#f2c94c', '#6fcf97', '#e8dcc0'];
+    for (let i = 0; i < 5; i++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.7, 20), addMat('#ffb45a', 0.7)); m.rotation.x = -Math.PI / 2; m.material = m.material.clone(); m.visible = false; g.add(m); E.marks.push(m);
+      const d = new THREE.Mesh(boxGeo(0.34, 0.24, 0.3), colMat(thing[i], { rough: 0.6 })); d.visible = false; g.add(d); E.drops.push(d);
+    }
+    E.src = W.addSource(era, { id: 'hourrim', x: 11, z: 5, y: 2.4, color: '#ffd36a', i: 0, dist: 7 });
+    return E;
+  },
+  O: [11, 4.2],
+  tip(B, out) { const L = 0.4 + out * 9.0; return { x: 11 + Math.sin(B.yaw) * L, z: 4.2 + Math.cos(B.yaw) * L }; },
+  core(B) { const k = smooth(B.down || 0); return { x: 11, z: lerp(4.2, 7.2, k), y: lerp(3.2, 1.7, k) }; },
+  update(E, era, dt, rt) {
+    const B = Finale.bossOn();
+    if (rt.core) { const p = B ? this.core(B) : { x: 11, z: 7.2, y: 1.3 }; rt.core.x = p.x; rt.core.z = p.z; rt.core.y = p.y; }
+    if (!B || B.era !== era) return;
+    B.t += dt;
+    B.down = approach(B.down || 0, B.phase === 'stop' ? 1 : 0, dt * 1.2);
+    const cp = this.core(B); B.cx2 = cp.x; B.cz2 = cp.z;
+    switch (B.phase) {
+      case 'fight': if (!Game.busy()) this.fight(E, B, dt); break;
+      case 'stop': {
+        const w = HOUR_WANTS[B.stage];
+        if (w && w.k === 'flash' && B.down > 0.8) {
+          if (Magic.lightOn(cp.x, cp.z, 1.3)) { B.litT += dt; if (Math.random() < 0.2) Fx.glitter(cp.x, cp.y, cp.z, '#e8e4ff'); if (B.litT >= (Opts.easy ? 0.6 : 0.9)) { this.hit('flash', era); break; } }
+          else B.litT = Math.max(0, B.litT - dt * 0.5);
+        }
+        if (!Game.busy()) { B.stopT -= dt; if (B.stopT <= 0) { B.phase = 'fight'; B.atkT = 1.0; B.litT = 0; Snd.sfx('whoosh'); Ui.toast('"NEVER STOP!" It\'s off again. (It will stop again soon.)'); } }
+        break;
+      }
+      case 'slip':
+        B.slipK += dt / 1.6;
+        if (B.slipK >= 1) { B.era = B.slipTo; B.slipK = 0; B.atk = null; B.atkT = 2.4; B.n = 0; B.out = 0.1; B.yaw = 0; B.phase = B.stage >= 4 ? 'small' : 'fight'; B.hideT = 0; B.hi = 0; [B.hx, B.hz2] = HOUR_SPOTS[4]; }
+        break;
+      case 'small': {
+        B.hideT += dt; if (B.hideT > 2.6) { B.hideT = 0; B.hi = (B.hi + 1) % HOUR_SPOTS.length; }
+        const tg = HOUR_SPOTS[B.hi]; B.hx = approach(B.hx, tg[0], dt * 5); B.hz2 = approach(B.hz2, tg[1], dt * 5);
+        break;
+      }
+      case 'pounce':
+        B.pT += dt; if (B.pT >= 0.5) { B.phase = 'caught'; B.cx = B.hx; B.cz = B.hz2; S.ch.wlCaught = 1; saveNow('story'); Snd.sfx('purr'); Finale.hourCaught(B); }
+        break;
+      case 'home': B.homeK = Math.min(1, B.homeK + dt / 2.2); break;
+    }
+  },
+  hit(kind, era) {
+    const B = Finale.bossOn();
+    if (!B || B.era !== era || B.phase !== 'stop') return false;
+    const w = HOUR_WANTS[B.stage];
+    if (!w || (kind !== w.k)) { Snd.sfx('nope'); Ui.toast('The Hour shakes its sign at you: ' + (w ? w.word : '') + '. It wants the trick from ' + (w ? w.place : 'somewhere') + '.'); return true; }
+    const cp = this.core(B);
+    Snd.sfx('chime'); Game.hitStop(PHYS.hitStopBoss); Game.shake(2); Fx.glitter(cp.x, cp.y, cp.z, '#ffe08a');
+    B.phase = 'slip'; B.slipK = 0; B.atk = null; B.litT = 0; B.slipTo = B.era === '1893' ? 'lost' : '1893';
+    B.stage++; S.ch.wlg = B.stage; saveNow('story');
+    const lines = [
+      ['The Hour stops dead, and in the glass you see the Gaiety Theatre: the curtain coming down, and the whole audience on its feet. It lets the theatre go.', 'It shivers, and slips into the Lost time. Flip after it!'],
+      ['In the glass, every clock in the clockmaker\'s shop strikes at once, and then they all tick on, together. It lets the shop go.', 'It slips back into thirteen o\'clock. Flip after it!'],
+      ['In the glass: the moor, and heather flowering right across the bog. It lets the moor go.', 'Into the Lost time again. Flip!'],
+      ['In the beam of the flashlight the glass goes clear, and there is the museum, with every light on. It lets the museum go. And there is nothing left in it at all.', 'The great clock face folds up, smaller and smaller, until it\'s only one little hand, skittering away into thirteen o\'clock. Something small enough for a cat to pounce on.']
+    ][B.stage - 1];
+    say(lines);
+    return true;
+  },
+  fight(E, B, dt) {
+    const H = Game.hero;
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.25) + (Opts.easy ? 1.2 : 0);
+    if (!B.atk) {
+      B.out = approach(B.out, 0.1, dt * 1.5);
+      B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 4.2), -1.0, 1.0), dt * 1.2);
+      B.atkT -= dt; if (B.atkT > 0) return;
+      if (B.n >= 2) { B.n = 0; B.phase = 'stop'; B.stopT = Opts.easy ? 11 : 8; B.litT = 0; Snd.sfx('sigh'); Ui.toast('It\'s stopped for breath, holding up a sign: ' + HOUR_WANTS[B.stage].word + '!'); return; }
+      B.atk = { k: B.seq++ % 2 ? 'drops' : 'sweep', t: 0 }; B.n++; return;
+    }
+    const A = B.atk; A.t += dt;
+    if (A.k === 'sweep') {
+      if (A.yaw === undefined) { A.yaw = clamp(Math.atan2(H.x - 11, H.z - 4.2), -1.0, 1.0); B.yaw = A.yaw; Snd.sfx('tick2'); }
+      B.yaw = A.yaw;
+      if (A.t < 1.1) B.out = approach(B.out, 0.0, dt);
+      else if (A.t < 1.5) B.out = Math.min(1, (A.t - 1.1) / 0.35);
+      else B.out = approach(B.out, 0.1, dt * 1.2);
+      if (A.t >= 1.1 && A.t < 1.8 && !A.hit) {
+        const sx = Math.sin(A.yaw), sz = Math.cos(A.yaw), rx = H.x - 11, rz = H.z - 4.2;
+        const along = rx * sx + rz * sz, side = Math.abs(rx * sz - rz * sx), L = 0.4 + B.out * 9.0;
+        if (along > -0.3 && along < L + 0.6 && Math.abs(along - L) < 1.3 && side < 0.8 && H.state !== 'dash') { A.hit = true; const tp = this.tip(B, B.out); H.hurt(1, tp.x, tp.z - 0.5, Story.tip('hand', 'The great hand swept right over you! When the gold line shows, step off it.')); }
+      }
+      if (A.t >= 2.4) { B.atk = null; B.atkT = gap; }
+    } else {
+      if (!A.spots) {
+        const s = H.x < 11 ? 1 : -1;
+        A.spots = [[0, 0], [1.5 * s, -0.9], [-1.2 * s, 1.0]].map(([ox, oz]) => ({ x: clamp(H.x + ox, 1.6, 20.4), z: clamp(H.z + oz, 7.0, 14.8) }));
+        if (B.stage >= 1) A.spots.push({ x: clamp(H.x - 1.4 * s, 1.6, 20.4), z: clamp(H.z - 1.2, 7.0, 14.8) });
+        if (B.stage >= 3) A.spots.push({ x: clamp(H.x + 2.2 * s, 1.6, 20.4), z: clamp(H.z + 1.6, 7.0, 14.8) });
+        Snd.sfx('tick');
+      }
+      if (A.t >= 1.3 && !A.done) {
+        A.done = true; Snd.sfx('thud');
+        for (const p of A.spots) { Fx.puff(p.x, 0.1, p.z, '#8a7a6a', 6); if (Math.hypot(H.x - p.x, H.z - p.z) < 0.7) H.hurt(1, p.x, p.z, Story.tip('lostthings', 'Lost things raining down! Step off the rings before they land.')); }
+      }
+      if (A.t >= 2.0) { B.atk = null; B.atkT = gap; }
+    }
+  },
+  anim(E, era, t) {
+    const B = Finale.bossOn(), on = !!B && B.era === era && B.phase !== 'wait';
+    const done = S.ch.wlWon;
+    E.src.i = on ? 5 : 0; if (on) { const p = this.core(B); E.src.x = p.x; E.src.z = p.z + 1.2; E.src.y = p.y; }
+    E.root.visible = on || (!B && !done && !!S.ch.wlLoop && era === '1893' && false);
+    if (!on) { E.line.visible = false; E.marks.forEach(m => m.visible = false); E.drops.forEach(d => d.visible = false); return; }
+    const big = ['fight', 'stop', 'slip', 'wait'].includes(B.phase);
+    E.body.visible = big;
+    const cp = this.core(B);
+    let sc = lerp(1.6, 1.05, smooth(B.down || 0));
+    if (B.phase === 'slip') sc *= 1 - B.slipK * 0.85;
+    if (B.phase === 'stop') sc *= 0.95 + Math.sin(t * 5) * 0.03;
+    E.body.position.set(cp.x, cp.y + Math.sin(t * 1.4) * 0.1, cp.z); E.body.scale.setScalar(sc);
+    E.hand.rotation.z = B.phase === 'stop' ? -12 / 13 * TAU : (B.phase === 'fight' ? -t * 3 : -t * 0.5);
+    E.places.forEach((m, i) => { const a = t * 0.9 + i * TAU / 6, gone = i < [0, 1, 3, 4, 6][Math.min(4, B.stage)]; m.visible = !gone; m.position.set(Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0.09); });
+    E.eyes.forEach(e => { e.scale.y = B.phase === 'stop' ? 1.1 : 0.7 + (Math.sin(t * 0.7) > 0.97 ? -0.6 : 0); });
+    const w = HOUR_WANTS[B.stage];
+    E.sign.visible = B.phase === 'stop' && !!w;
+    if (E.sign.visible && E.signFor !== B.stage) { E.signFor = B.stage; E.sign.material.map = signTex([w.word], 96, 18, '#2a1a10', '#ffe08a', '#c9a441'); E.sign.material.needsUpdate = true; }
+    E.small.visible = ['small', 'pounce'].includes(B.phase);
+    if (E.small.visible) { E.small.position.set(B.hx, 0.05, B.hz2); E.small.rotation.y = t * 5; }
+    E.cat.visible = B.phase === 'caught' || (B.phase === 'pounce' && B.pT > 0.25) || (B.phase === 'home' && B.homeK < 0.3);
+    if (E.cat.visible) { E.cat.position.set(B.phase === 'pounce' ? B.hx : B.cx, 0.05, B.phase === 'pounce' ? B.hz2 : B.cz); E.cat.rotation.y = Math.sin(t) * 0.2; }
+    E.xiii.visible = B.phase === 'home' || B.phase === 'calm';
+    if (E.xiii.visible) { const k = B.phase === 'calm' ? 1 : B.homeK; E.xiii.position.set(lerp(B.cx || 11, 11, k), 0.6 + k * k * 9, lerp(B.cz || 9, 4.2, k)); E.xiii.rotation.y = 0; E.xiii.lookAt(Gfx.camera.position); }
+    const A = B.phase === 'fight' ? B.atk : null, sh = A && A.k === 'drops' && A.spots;
+    E.marks.forEach((m, i) => { const q = sh && A.spots[i]; m.visible = !!q && A.t < 1.4; if (q) { m.position.set(q.x, 0.04, q.z); m.material.opacity = 0.4 + 0.4 * Math.abs(Math.sin(t * 10)); } });
+    E.drops.forEach((o, i) => { const q = sh && A.spots[i]; o.visible = !!q && A.t > 0.9 && A.t < 1.4; if (q && o.visible) { const k = clamp((A.t - 0.9) / 0.4, 0, 1); o.position.set(q.x, lerp(5, 0.15, k * k), q.z); o.rotation.y = t * 4 + i; } });
+    const ln = A && A.k === 'sweep' && A.yaw !== undefined;
+    E.line.visible = !!ln;
+    if (ln) { const L = 9.6; E.line.position.set(11 + Math.sin(A.yaw) * (0.4 + L / 2), 0.04, 4.2 + Math.cos(A.yaw) * (0.4 + L / 2)); E.line.rotation.z = A.yaw; E.line.material.opacity = A.t < 1.1 ? 0.25 + 0.2 * Math.abs(Math.sin(t * 9)) : Math.max(0, 0.55 - (A.t - 1.1)); }
+  }
+};
+
+/* ================= the Story's hooks, asking the Finale first ================= */
+(() => {
+  const S0 = Object.assign({}, Story);
+  Story.start = function (fresh) { S0.start.call(this, fresh); if (S.ch.home6) Finale.start(); };
+  Story.arrive = function (id, era, first, from, loading) {
+    if (S.ch.home6 && Finale.arrive(id, era, first, from, loading)) return;
+    return S0.arrive.call(this, id, era, first, from, loading);
+  };
+  Story.onFlip = function (from, to, first) { if (S.ch.home6 && Finale.onFlip(from, to, first)) return; return S0.onFlip.call(this, from, to, first); };
+  Story.update = function (dt) { S0.update.call(this, dt); if (S && S.ch.home6 && World.room) Finale.update(dt); };
+  Story.catButton = function () { if (S.ch.home6 && Finale.catButton()) return true; return S0.catButton.call(this); };
+  Story.flipBlock = function () {
+    const B = Finale.bossOn();
+    if (B && World.room.id === 'well_bottom' && B.era === Game.era && ['small', 'pounce', 'caught', 'home', 'calm'].includes(B.phase)) return 'The little hand is here, in this time. Not now!';
+    return S0.flipBlock.call(this);
+  };
+  Story.onWake = function () { const B = Finale.bossOn(); if (B) { B.atk = null; B.atkT = 3; return; } return S0.onWake.call(this); };
+  Story.chapter = function () { return S.ch.home6 ? { title: S.ch.end ? 'The End (every door still opens)' : 'The Thirteenth Hour' } : S0.chapter.call(this); };
+  Story.goal = function () { if (S && World.room && S.ch.home6) { const g = Finale.goal(); if (g) return g; } return S0.goal.call(this); };
+  Story.target = function () { if (S && World.room && S.ch.home6) { const t = Finale.target(); if (t !== undefined) return t; } return S0.target.call(this); };
 })();
 
 /* ---- 99_main.js ---- */
