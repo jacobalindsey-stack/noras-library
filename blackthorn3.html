@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '0.9.0'; // the Finale: the Thirteenth Hour
+const GAME_VERSION = '1.0.0'; // 1.0: the whole story, brighter rooms, smooth lights, dev jumps
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -693,6 +693,9 @@ const Scr = {
    depth of field and era grade there, and is scaled up by a whole number P with nearest
    filtering, so every art pixel is a crisp square. The UI is a separate canvas at full resolution. */
 const FSQ_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+// every room a step brighter than the night grades alone give (gamma above 1 lifts the middle
+// tones without lifting black)
+const MOOD_BASE = 1.22, GAMMA_LIFT = 1.2;
 const GRADES = {
   // exposure, lift (rgb), gamma, gain (rgb), saturation, vignette, contrast (an S-curve: deeper
   // blacks, brighter lights), split (cool shadows, warm lights)
@@ -900,7 +903,11 @@ const Gfx = {
 
   setGrade(u, era) {
     const g = GRADES[era] || GRADES.now;
-    u.exp = g.exp; u.lift.set(g.lift[0], g.lift[1], g.lift[2]); u.gamma = g.gamma; u.gain.set(g.gain[0], g.gain[1], g.gain[2]); u.sat = g.sat; u.vig = g.vig; u.con = g.con || 0; u.split = g.split || 0;
+    // the room's light level eases in, so a place brightening as it is put right is seen happening
+    const room = typeof World !== 'undefined' && World.room, want = room && typeof moodLevel === 'function' ? moodLevel(room.id, era) : 1;
+    const mk = this.mood || (this.mood = {}), key = (room ? room.id : '') + era;
+    mk[key] = mk[key] === undefined ? want : mk[key] + (want - mk[key]) * 0.03;
+    u.exp = g.exp * mk[key] * MOOD_BASE; u.lift.set(g.lift[0], g.lift[1], g.lift[2]); u.gamma = g.gamma * GAMMA_LIFT; u.gain.set(g.gain[0], g.gain[1], g.gain[2]); u.sat = g.sat; u.vig = g.vig; u.con = g.con || 0; u.split = g.split || 0;
   },
 
   /* one frame: renderEra(era) draws an era's dressing of the current room into a target */
@@ -2120,6 +2127,55 @@ function remembered(k, era) {
 function eraFlag(era, k) { return S && S.flags[eraKey(era, k)]; }
 function setEraFlag(era, k, v) { if (S) { S.flags[eraKey(era, k)] = v === undefined ? 1 : v; saveSoon(); } }
 
+/* ---- how much light a room gets (Jacob, Dec 18: "visually straining") ----
+   Every room is easy to see; a few are moody on purpose (cat crawls, the fog, under the pier);
+   the busy, happy places are bright. A level scales the picture's exposure: 1 is normal.
+   Places brighten as they are put right: a chapter's Lost rooms come up once its hours are home,
+   and the Foyer warms a little with every hour Old Tock gets back. */
+// Each level was measured (Dec 18): every room and time photographed at level 1, then set so the
+// picture lands in its band. Moody (about 30 of 255 on average): the cat crawls, the ghost train,
+// the vents, under the pier at night, the fog. Bright (about 56): the pier and the fair in
+// their day, the theatre lobby, the museum. Everything else about 44 (Blackthorn I is about 43).
+// A room or time not listed is 1.
+const MOOD = {
+  clock_shop: { '1893': 1.28, lost: 1.23 },
+  clock_street: { '1893': 1.15 },
+  clock_walls: { '1893': 1.23, lost: 1.23 },
+  clock_works: { '1893': 1.28, lost: 1.15 },
+  fair_gate: { '1893': 1.9, lost: 1.28 },
+  fair_ghost: { '1893': 1.3, lost: 1.23 },
+  fair_midway: { '1893': 1.9, lost: 1.23 },
+  fair_ride: { '1893': 1.58, lost: 1.28 },
+  gaiety_back: { '1893': 1.9, lost: 1.81 },
+  gaiety_flies: { '1893': 1.1, lost: 1.1 },
+  gaiety_hall: { '1893': 1.28, lost: 1.73 },
+  gaiety_lobby: { '1893': 0.86, lost: 1.51 },
+  museum_atrium: { '1893': 1.32, lost: 1.15 },
+  museum_clock: { '1893': 1.07, lost: 1.19 },
+  museum_gallery: { '1893': 1.41, lost: 1.19 },
+  museum_vents: { lost: 1.16 },
+  pier_gate: { '1893': 0.7 },
+  pier_head: { '1893': 0.7, lost: 0.83 },
+  pier_under: { '1893': 0.94, lost: 0.91 },
+  pier_walk: { '1893': 0.7, lost: 0.88 },
+  sloe_cottage: { '1893': 1.11, lost: 1.23 },
+  sloe_mere: { '1893': 1.81, lost: 1.45 },
+  sloe_moor: { '1893': 1.73, lost: 1.51 },
+  sloe_roots: { '1893': 1.3, lost: 1.23 },
+  well_bottom: { '1893': 0.94, lost: 1.11 },
+  well_office: { '1893': 1.58, lost: 1.39 },
+  well_stair: { lost: 1.23 },
+};
+const MOOD_HOME = { gaiety: 'home1', pier: 'home2', clock: 'home3', fair: 'home4', sloe: 'home5', museum: 'home6', well: 'wlWon' };
+function moodLevel(id, era) {
+  const m = MOOD[id]; let k = typeof m === 'number' ? m : (m && m[era]) || 1;
+  if (!S) return k;
+  if (id === 'foyer') return 1.5 + Math.min(12, (S.hours || []).length) * 0.025 + (S.ch && S.ch.end ? 0.08 : 0);
+  const home = MOOD_HOME[id.split('_')[0]];
+  if (era === 'lost' && home && S.ch && S.ch[home]) k *= 1.1;
+  return k;
+}
+
 /* ---- the fixed light set: shaders never recompile in play ----
    one key light with a shadow map, one hemisphere, eight point lights handed out each frame to
    the nearest sources (two of them cast shadows), and one spot light for Wren's flashlight */
@@ -2146,26 +2202,55 @@ const LightRig = {
     // less flat fill and a stronger key: shadows with some shape to them, not a grey wash
     this.key.color.set(L.key.color); this.key.intensity = L.key.i * 1.35;
     this.key.position.set(fx + L.key.dir[0] * 30, L.key.dir[1] * 30, fz + L.key.dir[2] * 30); this.key.target.position.set(fx, 0, fz);
-    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2] * 0.72;
+    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); // a room's light level also raises (or lowers) its fill: a dark room needs light in it, not just
+    // a brighter camera
+    const ml = typeof moodLevel === 'function' ? moodLevel(World.room.id, era) : 1;
+    this.hemi.intensity = L.hemi[2] * 0.85 * ml;
     Gfx.scene.fog.color.set(L.fog[0]); Gfx.scene.fog.near = L.fog[1]; Gfx.scene.fog.far = L.fog[2];
     const srcs = World.sources[era].filter(s => s.on && s.i > 0.001);
     for (const s of srcs) {
       const d = Math.hypot(s.x - fx, s.z - fz);
       s.score = s.i * (s.big ? 3 : 1) / (1 + d * 0.35) + (s.always ? 1000 : 0);
     }
-    srcs.sort((a, b) => b.score - a.score);
-    // the two that cast shadows: the strongest that ask for shadows
-    const sh = srcs.filter(s => s.shadow).slice(0, 2), rest = srcs.filter(s => !sh.includes(s));
+    /* Every lit source keeps its light wherever the player stands (Jacob, Dec 18: the Foyer's
+       pumpkins cut out as he walked, because eleven lamps were sharing eight lights by distance).
+       When a time has more lit sources than lights, the two closest sources that stand still are
+       joined into one light between them (a pair of mantel candles becomes one), until they fit.
+       Which sources join depends only on where they are, never on the player, so nothing pops.
+       Slots 0-1 cast shadows: the two nearest sources that ask for shadows; a source moving in or
+       out of those slots keeps its brightness. */
+    for (const s of srcs) { if (s._lx !== undefined && (s._lx !== s.x || s._lz !== s.z)) s._mv = t; s._lx = s.x; s._lz = s.z; }
+    let G = srcs.map(s => ({ m: [s], fixed: !s.hero && !(s._mv > t - 1), shadow: !!s.shadow, x: s.x, y: s.y, z: s.z, w: s.i }));
+    const cap = () => 6 + Math.min(2, G.filter(c => c.shadow).length);
+    while (G.length > cap()) {
+      let bi = -1, bj = -1, bd = 1e9;
+      for (let i = 0; i < G.length; i++) if (G[i].fixed) for (let j = i + 1; j < G.length; j++) if (G[j].fixed) {
+        const d = (G[i].x - G[j].x) ** 2 + (G[i].z - G[j].z) ** 2 + (G[i].y - G[j].y) ** 2; if (d < bd) { bd = d; bi = i; bj = j; }
+      }
+      if (bi < 0) break;
+      const A = G[bi], B = G[bj], w = A.w + B.w;
+      G[bi] = { m: A.m.concat(B.m), fixed: true, shadow: A.shadow || B.shadow, x: (A.x * A.w + B.x * B.w) / w, y: (A.y * A.w + B.y * B.w) / w, z: (A.z * A.w + B.z * B.w) / w, w };
+      G.splice(bj, 1);
+    }
+    for (const c of G) { c.score = 0; for (const s of c.m) c.score += s.score; }
+    G.sort((p, q) => q.score - p.score);                       // only matters if it still does not fit
+    const sh = G.filter(c => c.shadow).slice(0, 2), rest = G.filter(c => !sh.includes(c)).slice(0, 6);
     const order = [sh[0] || null, sh[1] || null].concat(rest);
     for (let i = 0; i < 8; i++) {
-      const p = this.pts[i], s = order[i];
-      if (!s) { p.intensity = 0; p.position.set(0, -50, 0); continue; }
-      let k = 1;
-      if (s.flicker) k = 1 + Math.sin(t * 11.3 + s.ph) * 0.05 * s.flicker + Math.sin(t * 23.1 + s.ph * 2) * 0.04 * s.flicker + (hash01((t * 20 | 0) + s.ph * 1000) - 0.5) * 0.06 * s.flicker;
-      p.color.set(s.color); p.intensity = s.i * k * (s.fade !== undefined ? s.fade : 1); p.distance = s.dist; p.decay = 2;
-      p.position.set(s.x, s.y, s.z);
+      const p = this.pts[i], c = order[i];
+      if (!c) { p.intensity = 0; p.position.set(0, -50, 0); continue; }
+      let I = 0, top = c.m[0], dist = 0;
+      for (const s of c.m) {
+        let k = 1;
+        if (s.flicker) k = 1 + Math.sin(t * 11.3 + s.ph) * 0.05 * s.flicker + Math.sin(t * 23.1 + s.ph * 2) * 0.04 * s.flicker + (hash01((t * 20 | 0) + s.ph * 1000) - 0.5) * 0.06 * s.flicker;
+        I += s.i * k * (s.fade !== undefined ? s.fade : 1);
+        if (s.i > top.i) top = s;
+        dist = Math.max(dist, s.dist + Math.hypot(s.x - c.x, s.z - c.z));
+      }
+      p.color.set(top.color); p.intensity = I; p.distance = dist; p.decay = 2;
+      p.position.set(c.x, c.y, c.z);
       if (i < 2) {
-        const id = s.id + era;
+        const id = c.m.map(s => s.id).join('+') + era;
         if (this.lastShadow[i] !== id) { this.lastShadow[i] = id; p.shadow.needsUpdate = true; }
       }
     }
@@ -15071,6 +15156,109 @@ const Hour13 = {
   Story.target = function () { if (S && World.room && S.ch.home6) { const t = Finale.target(); if (t !== undefined) return t; } return S0.target.call(this); };
 })();
 
+/* ---- 41_dev.js ---- */
+/* ==== 41_dev.js: the playtest jump menu (only with ?dev in the address) ====
+   noralindsey.com/blackthorn3.html?dev puts a small DEV button at the top of the screen, on the
+   title and in play. It opens a list: the start of every chapter, the Finale's boss and the
+   ending, and every room of every chapter in either time, set up as if the story had just
+   reached that chapter. Jumps play on the dev save (bm3.save.v1.dev), never Game 1-3. */
+const DEV_CH = [
+  // what each chapter leaves behind once it is done
+  { name: 'Chapter One: the Gaiety Theatre', rooms: ['gaiety_lobby', 'gaiety_hall', 'gaiety_back', 'gaiety_flies'], spell: 'card', cat: 'footlights',
+    ch: { lobby: 1, flipped: 1, barty0: 1, clerk: 1, ticket: 1, barty: 1, card: 1, footlights: 1, hat: 1, hatdown: 1, hester: 1, lately: 1, sawhat: 1, shooed: 1, vouch: 1, home1: 1, hour1: 1, hour2: 1, encoreWon: 1 } },
+  { name: 'Chapter Two: Saltwhistle Pier', rooms: ['pier_gate', 'pier_walk', 'pier_under', 'pier_head'], spell: 'fetch', cat: 'barnacle',
+    ch: { seagulls: 1, pIntro: 1, pGate: 1, pHester: 1, pBrush: 1, pChips: 1, pFortune: 1, pBarn: 1, hour3: 1, gullGrab: 1, gullWon: 1, hour4: 1, home2: 1 } },
+  { name: 'Chapter Three: the Clockmaker\'s Shop', rooms: ['clock_street', 'clock_shop', 'clock_walls', 'clock_works'], spell: 'wind', cat: 'mainspring',
+    ch: { kIntro: 1, kBell: 1, kHello: 1, kElias: 1, kElephant: 1, kGave: 1, kTick: 1, kMain: 1, kLatch: 1, kWon: 1, hour5: 1, hour6: 1, home3: 1 } },
+  { name: 'Chapter Four: Merriweather\'s Fair', rooms: ['fair_gate', 'fair_midway', 'fair_ghost', 'fair_ride'], spell: 'balloon', cat: 'candyfloss',
+    ch: { fIntro: 1, fBea: 1, fBalloon: 1, fGondola: 1, fCandy: 1, fBrake: 1, fWon: 1, hour7: 1, hour8: 1, home4: 1 } },
+  { name: 'Chapter Five: Sloe\'s Cottage', rooms: ['sloe_roots', 'sloe_cottage', 'sloe_moor', 'sloe_mere'], spell: 'bloom', cat: 'bramble',
+    ch: { slRoots: 1, slBolt: 1, slOpen: 1, slIntro: 1, slSloe: 1, slh: 3, slh0: 1, slh1: 1, slh2: 1, slBeam: 1, slBloom: 1, slBramble: 1, slBridge: 1, slWon: 1, hour9: 1, hour10: 1, slCut: 1, home5: 1 }, flags: { 'era:now:web': 1 } },
+  { name: 'Chapter Six: the Museum', rooms: ['museum_atrium', 'museum_gallery', 'museum_vents', 'museum_clock'], spell: 'flash', cat: 'curio',
+    ch: { msTockOpen: 1, msIntro: 1, msWren: 1, msGuide: 1, msGuideBack: 1, msFlash: 1, msCrates: 1, msPaws: 1, msCurio: 1, msOpen: 1, msgIntro: 1, msg: 2, msCaught: 1, msLit: 1, msWon: 1, hour11: 1, hour12: 1, msPhoto: 1, msLately: 1, home6: 1 } },
+  { name: 'The Finale: the Thirteenth Hour', rooms: ['well_stair', 'well_office', 'well_fog', 'well_bottom'] }
+];
+// the Finale, up to its boss: every lock open, Mr. Lately met, Sloe led through the fog
+const DEV_FIN = { wlOpen: 1, wlIntro: 1, wlCard: 1, wlRock: 1, wlKey: 1, wlRoots: 1, wlLift: 1, wlDoor: 1, wlOffice: 1, wlLately: 1, wlFog: 1, wlLoop: 1, wlNine: 1 };
+
+const Dev = {
+  el: null, panel: null,
+  /* a save that has just finished chapters 1..n (0 = straight after the prologue) */
+  saveAt(n) {
+    const d = newSave('dev');
+    Object.assign(d.ch, { intro: 1, thirteen: 1 }); d.hours = []; d.spells = ['spark']; d.flags.flip = 1; d.stats = d.stats || {}; d.stats.pets = 1;
+    for (let i = 0; i < n && i < 6; i++) {
+      const C = DEV_CH[i]; Object.assign(d.ch, C.ch); Object.assign(d.flags, C.flags || {});
+      d.hours.push(i * 2 + 1, i * 2 + 2); d.spells.push(C.spell); d.cats[C.cat] = 1;
+    }
+    d.ch.carry = []; d.chapter = Math.max(1, Math.min(6, n)); d.room = 'foyer'; d.era = 'now'; d.x = 18.6; d.z = 5.2;
+    return d;
+  },
+  go(d) {
+    this.close();
+    Talk.clear(); Ui.card = null; Ui.eraCard = null; Ui.credits = null;
+    S = d; Game.slot = 'dev'; Game.startPlay(false); Ui.card = null;
+    saveNow('dev');
+  },
+  jumpChapter(n) { this.go(this.saveAt(n)); },
+  jumpRoom(n, id, era) {
+    const d = this.saveAt(n); const R = ROOMS[id];
+    if (n === 0) d.ch.lobby = 1;
+    if (n === 6) Object.assign(d.ch, DEV_FIN);
+    d.room = id; d.era = era; d.x = R.start[0]; d.z = R.start[1];
+    if (R.catOnly) d.ctl = 'hero';
+    this.go(d);
+  },
+  boss() { const d = this.saveAt(6); Object.assign(d.ch, DEV_FIN); d.room = 'well_bottom'; d.era = 'lost'; d.x = 11; d.z = 14.4; this.go(d); },
+  ending() {
+    const d = this.saveAt(6); Object.assign(d.ch, DEV_FIN, { wlgIntro: 1, wlg: 1, wlCaught: 1, wlWon: 1 }); d.hours.push(13);
+    d.room = 'well_bottom'; d.era = 'lost'; d.x = 11; d.z = 14.4;
+    this.go(d);
+    // Old Tock's thirteenth hour takes them home: the ending plays as they come into the Foyer
+    setTimeout(() => { if (Game.state === 'play' && World.room.id === 'well_bottom') Game.goRoom('foyer', 'foyer-well'); }, 400);
+  },
+  open() {
+    if (this.panel) { this.close(); return; }
+    const P = this.panel = document.createElement('div');
+    P.style.cssText = 'position:fixed;inset:6% 4% 4% 4%;z-index:60;background:rgba(14,10,22,0.96);color:#f4ecd8;font:15px/1.3 system-ui,sans-serif;border:1px solid #d9a441;border-radius:10px;padding:10px 12px 16px;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y';
+    const h = (t, sz) => { const e = document.createElement('div'); e.textContent = t; e.style.cssText = 'margin:12px 0 6px;color:#d9a441;font-weight:600;font-size:' + (sz || 15) + 'px'; P.appendChild(e); return e; };
+    const row = () => { const e = document.createElement('div'); e.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px'; P.appendChild(e); return e; };
+    const btn = (r, t, f, hot) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'font:inherit;padding:9px 12px;border-radius:7px;border:1px solid ' + (hot ? '#d9a441' : '#5a4a70') + ';background:' + (hot ? '#3a2a12' : '#241a34') + ';color:#f4ecd8;min-height:40px'; b.onclick = e => { e.stopPropagation(); f(); }; r.appendChild(b); return b; };
+    const top = row(); h('Jump to (plays on the dev save; Game 1-3 are never touched)', 13).style.color = '#a89ab8';
+    top.style.justifyContent = 'space-between';
+    const tt = document.createElement('div'); tt.textContent = 'Blackthorn Manor III: dev jumps'; tt.style.cssText = 'font-weight:700;font-size:17px;align-self:center'; top.appendChild(tt);
+    btn(top, 'Close', () => this.close());
+    h('Starts');
+    const s = row();
+    btn(s, 'Prologue (new game)', () => { this.close(); S = newSave('dev'); Game.slot = 'dev'; Game.startPlay(true); }, true);
+    btn(s, 'Chapter One', () => this.jumpChapter(0), true);
+    for (let i = 1; i < 6; i++) btn(s, ['', 'Chapter Two', 'Chapter Three', 'Chapter Four', 'Chapter Five', 'Chapter Six'][i], () => this.jumpChapter(i), true);
+    btn(s, 'The Finale', () => this.jumpChapter(6), true);
+    btn(s, 'Finale boss', () => this.boss(), true);
+    btn(s, 'The ending', () => this.ending(), true);
+    DEV_CH.forEach((C, n) => {
+      h(C.name + ': rooms');
+      const r = row();
+      for (const id of C.rooms) {
+        const R = ROOMS[id]; if (!R) continue;
+        for (const era of ['1893', 'lost']) if (R.eras[era]) btn(r, (R.short || R.name || id) + (era === 'lost' ? ' (Lost)' : ' (Then)'), () => this.jumpRoom(n, id, era));
+      }
+    });
+    document.body.appendChild(P);
+  },
+  close() { if (this.panel) { this.panel.remove(); this.panel = null; } },
+  init() {
+    if (!(window.BM3 && BM3.dev)) return;
+    const b = this.el = document.createElement('button');
+    b.textContent = 'DEV';
+    b.style.cssText = 'position:fixed;top:2px;left:50%;transform:translateX(-50%);z-index:59;font:600 11px system-ui,sans-serif;padding:3px 10px;border-radius:0 0 7px 7px;border:1px solid #d9a441;border-top:0;background:rgba(58,42,18,0.85);color:#ffd98a;opacity:0.8';
+    b.onclick = e => { e.stopPropagation(); this.open(); };
+    for (const ev of ['pointerdown', 'touchstart']) b.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    document.body.appendChild(b);
+    BM3.jump = this; this.CH = DEV_CH;
+  }
+};
+
 /* ---- 99_main.js ---- */
 /* ===== MAIN: the game's states, the camera, the flip between times, playing as Soot, boot ===== */
 const NEXT_ERA = { '1893': 'now', now: 'future', future: '1893' };   // the title's own slow turn through the house's times
@@ -15655,7 +15843,7 @@ function boot() {
     bot(o) { In.bot = o; },
     problems: () => World.problems
   };
-  if (/[?&]dev\b/.test(location.search)) { BM3.dev = true; console.log('[BM3] dev mode'); }
+  if (/[?&]dev\b/.test(location.search)) { BM3.dev = true; console.log('[BM3] dev mode'); if (typeof Dev !== 'undefined') Dev.init(); }
   Loop.start(dt => Game.update(dt), (a, el) => Game.render(a, el));
 }
 
