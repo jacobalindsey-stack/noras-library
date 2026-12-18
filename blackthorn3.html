@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '0.4.0';       // Chapter Two: Saltwhistle Pier
+const GAME_VERSION = '0.5.0';       // Chapter Three: The Clockmaker's Shop
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -218,6 +218,11 @@ const NAMES = {
   pier: 'Saltwhistle Pier',     // the second lost place: a seaside pier, summer 1924
   barnacle: 'Barnacle',         // the pier's big grey harbour cat, one ear folded
   pebble: 'Pebble',             // the grey-and-white kitten hiding on the pier
+  row: "Tinker's Row",          // Chapter Three's lost street, behind the landing door
+  shop: 'Hollow & Son, Clockmakers',
+  mainspring: 'Mainspring',     // the clock shop's big brown tabby
+  pip: 'Pip',                   // the ginger kitten hiding in clock cases
+  cuckoo: 'The Cuckoo',         // the town-hall cuckoo clock, wound wrong for a hundred years
   gull: 'The Great Gull',       // the pier's boss: a gull the size of a deckchair, who steals shiny things
   marina: 'Madame Marina'       // the fortune-telling machine on the boardwalk
 };
@@ -2011,6 +2016,10 @@ const APPLY = {
   bather(F, D, H, body, topY) { for (let i = 0; i < 3; i++) fp(body, 'box', '#f4ecd8', [6.6, 0.8, 5.6], [0, topY - 2 - i * 3, 0.4], { shadow: false }); },
   bandsman(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#1d2233', [5.4, 3.0, 5.2], [0, 1.0, 0]); fp(T, 'cyl', '#e0ac3c', [5.5, 0.6, 5.3], [0, 0, 0], { glow: 0.3 }); fp(T, 'box', '#0d1020', [4.0, 0.4, 2.2], [0, -0.3, 2.9]); },
   flapper(F, D, H) { fp(H, 'sph', '#f4ecd8', [5.4, 3.4, 5.2], [0, 9.0, -0.4]); fp(H, 'cyl', '#c2455a', [5.5, 0.7, 5.3], [0, 8.4, -0.2]); },
+  lamplighter(F, D, H, body) { const T = fj(H, [0, 9.6, -0.2]); fp(T, 'cyl', '#1d1a22', [5.2, 3.4, 5.0], [0, 1.2, 0]); fp(T, 'cyl', '#1d1a22', [7.0, 0.5, 6.8], [0, -0.3, 0]); fp(body, 'cyl', '#e0ac3c', [0.5, 22, 0.5], [5.4, 9, 1.0], { glow: 0.2 }); fp(body, 'sph', '#ffe08a', [1.2, 1.2, 1.2], [5.4, 20.5, 1.0], { glow: 1.2 }); },
+  caroler(F, D, H, body, topY) { fp(H, 'hemi', '#efe6d2', [6.4, 4.0, 6.2], [0, 7.8, -0.6]); fp(body, 'box', '#f4ecd8', [3.2, 2.6, 0.6], [0, topY - 6, 3.2], { shadow: false }); },
+  caroler2(F, D, H, body, topY) { fp(body, 'cyl', '#c2455a', [5.4, 1.4, 5.2], [0, topY - 0.6, 0]); },
+  chestnut(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#4a3a2e', [5.6, 1.6, 5.4], [0, 0.4, 0]); fp(T, 'box', '#4a3a2e', [4.6, 0.4, 2.0], [0, -0.2, 2.8]); },
   bust(F, C) { for (const e of F.J.eyes) e.visible = (C.wake || 0) > 0.5; F.J.head.rotation.y = (C.wake || 0) * 0.25; }
 };
 
@@ -2020,7 +2029,9 @@ const CAT_LOOKS = {
   footlights: { fur: '#d9822b', dark: '#a85a1a', belly: '#f4dcb0', muzzle: '#f4dcb0', tip: '#f2b45a', eye: '#7fd36b', bow: '#c2455a', stripes: true, size: 1.28 },
   barnacle: { fur: '#8d909a', dark: '#5e616b', belly: '#d7d2c8', muzzle: '#d7d2c8', eye: '#ffc75a', fold: true, size: 1.34 },
   pebble: { fur: '#9a9ca6', dark: '#5e616b', chest: '#f4ecd8', paws: '#f4ecd8', muzzle: '#f4ecd8', eye: '#7fd36b', size: 0.62 },
-  ticket: { fur: '#1b1622', dark: '#0d0a14', chest: '#f4ecd8', paws: '#f4ecd8', muzzle: '#f4ecd8', eye: '#9fd0ff', tag: '#e0ac3c', size: 0.68 }
+  ticket: { fur: '#1b1622', dark: '#0d0a14', chest: '#f4ecd8', paws: '#f4ecd8', muzzle: '#f4ecd8', eye: '#9fd0ff', tag: '#e0ac3c', size: 0.68 },
+  mainspring: { fur: '#8a5a34', dark: '#4e301a', belly: '#e8d0a8', muzzle: '#e8d0a8', tip: '#b98252', eye: '#9fd36b', stripes: true, size: 1.3 },
+  pip: { fur: '#e08a3a', dark: '#a85a1a', chest: '#f4ecd8', paws: '#f4ecd8', muzzle: '#f4ecd8', eye: '#7fd0ff', stripes: true, size: 0.6 }
 };
 /* make the figure for someone, or null to keep the old sprite */
 function makeFigure(id, o) {
@@ -2795,11 +2806,12 @@ const SPELLS = {
   spark: { id: 'spark', name: 'Spark', cost: 4, icon: 'spark', word: 'Spark', text: 'A little flying flame. Lights candles and lanterns, burns cobwebs, pops Lost Minutes. Costs 4 magic.' },
   card: { id: 'card', name: 'Card Throw', cost: 0, icon: 'card', word: 'Card', text: 'Hester\'s trick: throw a playing card. Pops balloons, flips switches, cuts strings, knocks things loose. Free.' },
   fetch: { id: 'fetch', name: 'Fetch', cost: 2, icon: 'fetch', word: 'Fetch', text: 'Hester\'s painting trick, grown up: a ribbon of blue light that flies out, hooks a small thing and pulls it back to your hand. Reaches over water and gaps. Costs 2 magic.' },
+  wind: { id: 'wind', name: 'Wind', cost: 1, icon: 'wind', word: 'Wind', text: 'Elias Hollow\'s clockmaker\'s trick: a little gold key of light. Wind a clockwork thing and it remembers how to move. Costs 1 magic.' },
   flash: { id: 'flash', name: 'Flashlight', cost: 0, icon: 'flash', word: 'Light', text: 'Press to switch on and off. Uses magic while on. Things that move in the dark freeze in it.' }
 };
 const MEOW = { id: 'meow', name: 'Meow', icon: 'paw', word: 'Meow', text: 'Soot\'s meow. Lost Minutes freeze for a moment, people look round, and cats answer.' };
 const MP_MAX = 12;
-const HOOK = { card: 'onCard', spark: 'onSpark', fetch: 'onFetch' };
+const HOOK = { card: 'onCard', spark: 'onSpark', fetch: 'onFetch', wind: 'onWind' };
 
 const Magic = {
   shots: [], light: { on: false, x: 0, z: 0, dx: 0, dz: 1, k: 0 },
@@ -2848,13 +2860,13 @@ const Magic = {
     const a = this.aim(H, sp.id);
     H.castT = 0.25; H.dir = dirOf(a.ax, a.az, H.dir);
     const y = H.y + 0.75;
-    const shot = { kind: sp.id, x: H.x + a.ax * 0.3, y, z: H.z + a.az * 0.3, vx: a.ax, vz: a.az, d: 0, max: sp.id === 'card' ? 7 : sp.id === 'fetch' ? 8 : 5, speed: (sp.id === 'card' ? 360 : sp.id === 'fetch' ? 300 : 200) * PX, H, spin: 0, dead: false, fall: 0, target: a.target };
+    const shot = { kind: sp.id, x: H.x + a.ax * 0.3, y, z: H.z + a.az * 0.3, vx: a.ax, vz: a.az, d: 0, max: sp.id === 'card' ? 7 : sp.id === 'fetch' ? 8 : sp.id === 'wind' ? 6.5 : 5, speed: (sp.id === 'card' ? 360 : sp.id === 'fetch' ? 300 : sp.id === 'wind' ? 240 : 200) * PX, H, spin: 0, dead: false, fall: 0, target: a.target };
     if (shot.target && shot.target.y !== undefined) shot.ty = shot.target.y;
     shot.mesh = this.shotMesh(sp.id);
     Gfx.scene.add(shot.mesh);
     if (sp.id === 'spark') shot.src = World.addSource(Game.era, { id: 'spark' + Game.t, x: shot.x, z: shot.z, y, color: '#ffb04a', i: 5, dist: 5, always: true });
     this.shots.push(shot);
-    Snd.sfx(sp.id === 'card' ? 'card' : sp.id === 'fetch' ? 'whoosh' : 'spark');
+    Snd.sfx(sp.id === 'card' ? 'card' : sp.id === 'fetch' ? 'whoosh' : sp.id === 'wind' ? 'tick2' : 'spark');
   },
   shotMesh(kind) {
     if (kind === 'fetch') {
@@ -2864,6 +2876,15 @@ const Magic = {
       const halo = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), addMat('#56ccf2', 0.45));
       const rib = new THREE.Mesh(boxGeo(0.05, 0.05, 1), addMat('#7fdcff', 0.7)); rib.name = 'rib';
       g.add(hook); g.add(halo); g.userData.rib = rib; Gfx.scene.add(rib);
+      return g;
+    }
+    if (kind === 'wind') {
+      // a little gold winding key, spinning as it flies
+      const g = new THREE.Group(), gm = new THREE.MeshBasicMaterial({ color: 0xffe08a });
+      const bow = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.03, 5, 12), gm); bow.position.x = -0.12; g.add(bow);
+      const stem = new THREE.Mesh(boxGeo(0.22, 0.04, 0.04), gm); stem.position.x = 0.04; g.add(stem);
+      const bit = new THREE.Mesh(boxGeo(0.05, 0.09, 0.04), gm); bit.position.set(0.13, -0.05, 0); g.add(bit);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), addMat('#ffc75a', 0.4)); g.add(halo);
       return g;
     }
     if (kind === 'card') {
@@ -2905,13 +2926,14 @@ const Magic = {
       for (const t of World.things[era]) {
         const hook = t[HOOK[s.kind]]; if (!hook) continue;
         if (t.when && !t.when()) continue;
-        const r = s.kind === 'card' ? (t.cardR || 0.5) : s.kind === 'fetch' ? (t.fetchR || 0.7) : (t.sparkR || 0.6);
+        const r = s.kind === 'card' ? (t.cardR || 0.5) : s.kind === 'fetch' ? (t.fetchR || 0.7) : s.kind === 'wind' ? (t.windR || 0.8) : (t.sparkR || 0.6);
         if (Math.hypot(t.x - s.x, t.z - s.z) < r && Math.abs((t.y !== undefined ? t.y : s.y) - s.y) < 1.2) { hit = t; break; }
       }
       if (hit) {
         const used = hit[HOOK[s.kind]]();
         if (s.kind === 'fetch') { Fx.glitter(s.x, s.y, s.z, '#7fdcff'); Snd.sfx(used === false ? 'tap' : 'pop'); s.back = true; if (typeof used === 'function') s.got = used; continue; }
         if (s.kind === 'card') { Fx.puff(s.x, s.y, s.z, '#f4ecd8', 3); if (used !== false) Game.hitStop(PHYS.hitStop); s.fall = 0.001; }
+        else if (s.kind === 'wind') { Fx.glitter(s.x, s.y, s.z, '#ffe08a'); Snd.sfx(used === false ? 'tap' : 'whirr'); this.killShot(s); }
         else { Fx.sparks(s.x, s.y, s.z); this.killShot(s); }
         continue;
       }
@@ -2924,6 +2946,7 @@ const Magic = {
       const R = World.room, blocked = s.x < 0.1 || s.z < 0.1 || s.x > R.w - 0.1 || s.z > R.d - 0.1 || World.solids[era].some(o => o.tag !== 'rope' && s.x > o.x && s.x < o.x + o.w && s.z > o.z && s.z < o.z + o.d && s.y < 1.3);
       if (blocked || s.d > s.max) {
         if (s.kind === 'card') { s.fall = 0.001; if (blocked) Snd.sfx('tap'); }
+        else if (s.kind === 'wind') { Fx.glitter(s.x, s.y, s.z, '#e0ac3c'); this.killShot(s); }
         else { Fx.sparks(s.x, s.y, s.z); Snd.sfx('fizz'); this.killShot(s); }
       }
     }
@@ -2937,6 +2960,7 @@ const Magic = {
         rib.position.set((s.x + hx) / 2, (s.y + hy) / 2 + Math.sin(t * 20) * 0.02, (s.z + hz) / 2); rib.scale.set(1, 1, d); rib.lookAt(s.x, s.y, s.z);
         s.mesh.rotation.set(0, Math.atan2(dx, dz), t * 8); s.mesh.children[1].scale.setScalar(0.85 + Math.sin(t * 25) * 0.15);
       } else if (s.kind === 'card') { s.mesh.rotation.set(-Math.PI / 2 + (s.fall ? 0.2 : 0), 0, s.spin); }
+      else if (s.kind === 'wind') { s.mesh.rotation.set(0, Math.atan2(s.vx, s.vz) + Math.PI / 2, 0); s.mesh.children[0].parent.rotation.x = s.spin * 0.3; s.mesh.children[3].scale.setScalar(0.85 + Math.sin(t * 25) * 0.15); }
       else { s.mesh.children[1].scale.setScalar(0.85 + Math.sin(t * 30) * 0.15); if (((t * 30) | 0) % 2) Fx.trail(s.x, s.y, s.z); }
     }
     const L = this.light;
@@ -3477,6 +3501,7 @@ const Snd = {
     hour: (s, t, B) => { [62, 66, 69, 74, 78, 81].forEach((m, i) => s.celesta(m + 12, t + i * 0.08, 0.1, 0.35, B)); s.strings(74, t, 1.4, 0.16, B); s.osc('sine', mtof(50), t, 0.1, B, { v: 0.3, d: 1.6, s: 0.0001, r: 1.2 }); },
     whirr: (s, t, B) => s.noise(t, 0.5, B, { f: 300, f2: 1200, q: 3, v: 0.12, a: 0.1, s: 0.8 }),
     boo: (s, t, B) => s.osc('sawtooth', 160, t, 0.7, B, { v: 0.06, glide: 120, lp: 500, vib: 4, a: 0.1 }),
+    cuckoo: (s, t, B) => { s.osc('triangle', mtof(76), t, 0.22, B, { v: 0.22, lp: 2400 }); s.osc('triangle', mtof(72), t + 0.3, 0.32, B, { v: 0.22, lp: 2400 }); },
     squawk: (s, t, B) => { s.osc('sawtooth', 900, t, 0.22, B, { v: 0.1, glide: 1500, glideT: 0.05, lp: 2600, q: 6 }); s.osc('square', 1400, t + 0.18, 0.28, B, { v: 0.06, glide: 700, lp: 2200, q: 5 }); },
     laugh: (s, t, B) => { for (let i = 0; i < 4; i++) s.osc('sawtooth', 340 - i * 20, t + i * 0.12, 0.08, B, { v: 0.06, lp: 1200, glide: 300 - i * 20 }); }
   }
@@ -3492,6 +3517,10 @@ const UIC = { bg: '#120d1c', bg2: '#1d1530', edge: '#6a4a86', gold: '#e0ac3c', t
 const ICON_SRC = {
   heart: ['.XX..XX.', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '...XX...'],
   wisp: ['...X....', '..XXX...', '.XXXXX..', 'XXXOXXX.', '.XXXXX..', '..XXX...', '...X....'],
+  wind: ['.XXX...', 'X...X..', 'X.O.X..', '.XXXXXX', '....X.X', '....X..', '.......'],
+  loupe: ['..XXX..', '.XOOOX.', 'XO...OX', 'XO...OX', '.XOOOX.', '..XXX..', '...X...'],
+  chestnut: ['...X...', '..XXX..', '.XXXXX.', 'XXXOXXX', 'XXXXXXX', '.XXXXX.', '..XXX..'],
+  plate: ['XXXXXXX', 'X.....X', 'X.OOO.X', 'X.....X', 'X.OO..X', 'X.....X', 'XXXXXXX'],
   fetch: ['..XXX..', '.X...X.', 'X..X..X', 'X.X.X.X', 'X..OX.X', '.X....X', '..XXXX.'],
   rock: ['..XX', '.XOX', '.XXX', '.XOX', '.XXX', '.XOX', '.XXX', '.XOX', '.XX.'],
   spade: ['.XXX.', 'XXXXX', 'XXXXX', '.XXX.', '..O..', '..O..', '.OOO.'],
@@ -3538,7 +3567,7 @@ function iconCanvas(name, col, col2) {
   const rows = ICON_SRC[name] || ICON_SRC.q, w = Math.max(...rows.map(r => r.length)), h = rows.length;
   return IconCache[k] = bake(w, h, x => rows.forEach((r, y) => { for (let i = 0; i < r.length; i++) { if (r[i] === 'X') rect(x, col, i, y, 1, 1); else if (r[i] === 'O') rect(x, col2 || '#0d0a14', i, y, 1, 1); } }));
 }
-const ICON_COL = { paw: ['#ffe9a6', '#0d0a14'], hat: ['#2a2033', '#e0ac3c'], glass: ['#9ff0ff', '#e8d6b0'], moon: ['#cfd8ff', '#0d0a14'], fwd: ['#f4ecd8'], clock: ['#e0ac3c'], mask: ['#f4ecd8', '#0d0a14'], heart: ['#e8506a', '#fff'], wisp: ['#9ff0ff', '#ffffff'], card: ['#f4ecd8', '#c2455a'], spark: ['#ffb04a', '#fff3c0'], flash: ['#c3c5cc', '#fff4a0'], cat: ['#2a2033', '#ffe14d'], note: ['#f4ecd8', '#8a7a62'], glove: ['#f4ecd8'], mouse: ['#f0a0b8'], boot: ['#7a3e8a'], ticket: ['#e8d8a8', '#2a2b30'], ribbon: ['#e8506a'], sock: ['#2f8a7a', '#e8e0d0'], plush: ['#2a2033', '#ffe14d'], star: ['#fff3c0'], zzz: ['#cfc8e0'], q: ['#ffe14d'], lock: ['#8d909a', '#3b3d44'], map: ['#c9b37a'], fetch: ['#56ccf2', '#ffffff'], rock: ['#ff8fb0', '#ffffff'], spade: ['#c94a3a', '#b98252'], frame: ['#e0ac3c', '#7fb8e0'], cap: ['#f4ecd8', '#e8506a'], shell: ['#f4dcc8', '#e8a888'] };
+const ICON_COL = { paw: ['#ffe9a6', '#0d0a14'], hat: ['#2a2033', '#e0ac3c'], glass: ['#9ff0ff', '#e8d6b0'], moon: ['#cfd8ff', '#0d0a14'], fwd: ['#f4ecd8'], clock: ['#e0ac3c'], mask: ['#f4ecd8', '#0d0a14'], heart: ['#e8506a', '#fff'], wisp: ['#9ff0ff', '#ffffff'], card: ['#f4ecd8', '#c2455a'], spark: ['#ffb04a', '#fff3c0'], flash: ['#c3c5cc', '#fff4a0'], cat: ['#2a2033', '#ffe14d'], note: ['#f4ecd8', '#8a7a62'], glove: ['#f4ecd8'], mouse: ['#f0a0b8'], boot: ['#7a3e8a'], ticket: ['#e8d8a8', '#2a2b30'], ribbon: ['#e8506a'], sock: ['#2f8a7a', '#e8e0d0'], plush: ['#2a2033', '#ffe14d'], star: ['#fff3c0'], zzz: ['#cfc8e0'], q: ['#ffe14d'], lock: ['#8d909a', '#3b3d44'], map: ['#c9b37a'], fetch: ['#56ccf2', '#ffffff'], rock: ['#ff8fb0', '#ffffff'], spade: ['#c94a3a', '#b98252'], frame: ['#e0ac3c', '#7fb8e0'], cap: ['#f4ecd8', '#e8506a'], shell: ['#f4dcc8', '#e8a888'], wind: ['#ffe08a', '#b9822a'], loupe: ['#b9a46a', '#cfe6ff'], chestnut: ['#8a4a24', '#e8b878'], plate: ['#e0ac3c', '#5a3a10'] };
 
 const Ui = {
   cv: null, x: null, hits: [], audit: [], toasts: [], toastCur: null, toastT: 0, page: null, tab: 'goals', scrollY: 0, scrollMax: 0,
@@ -4695,7 +4724,8 @@ const NPC_NAMES = {
   footlights: NAMES.footlights, ticket: NAMES.ticket, clerk: 'The box-office clerk', stagehand: 'A stagehand', pomfrey: 'Mrs. Pomfrey',
   hester: 'Hester', minute: 'A Lost Minute', tock: 'Old Tock',
   hester43: 'Hester', attendant: 'The pier attendant', chippy: 'The chip-shop man', bather: 'A bather', bandsman: 'A bandsman', flapper: 'A day-tripper',
-  barnacle: NAMES.barnacle, pebble: NAMES.pebble
+  barnacle: NAMES.barnacle, pebble: NAMES.pebble,
+  lamplighter: 'The lamplighter', caroler: 'A carol singer', caroler2: 'A carol singer', chestnut: 'The chestnut seller', mainspring: NAMES.mainspring, pip: NAMES.pip
 };
 /* cats, painted like Soot: side view (dir 2) faces right, front (0), back (1) */
 function paintCat(o, dir, f, P) {
@@ -4820,6 +4850,18 @@ Object.assign(NPCS, {
     extra(x, dir, o) { const { r, cx, Hd } = o; r('#f4ecd8', cx - 6, Hd - 1, 12, 2); r('#f4ecd8', cx - 4, Hd - 3, 8, 2); r('#c2455a', cx - 4, Hd, 8, 1); } },
   barnacle: { w: 24, h: 17, custom(x, dir, f, o) { paintCat(o, dir, f, { big: true, fur: '#8d909a', dark: '#5e616b', light: '#b9bcc6', belly: '#d7d2c8', eye: '#ffc75a' }); } },
   pebble: { w: 14, h: 11, custom(x, dir, f, o) { paintCat(o, dir, f, { fur: '#9a9ca6', dark: '#5e616b', light: '#c9cbd2', chest: '#f4ecd8', paws: '#f4ecd8', eye: '#7fd36b' }); } },
+
+  /* ---- Chapter Three: Tinker's Row, December 1892 ---- */
+  lamplighter: { w: 24, h: 36, skin: '#e8b890', hair: '#5c3524', coat: '#2e4a3a', coatD: '#1e3226', shirt: '#efe6d2', legs: '#2a2630', shoe: '#120e14', tash: true,
+    extra(x, dir, o) { const { r, cx, Hd, T } = o; r('#1d1a22', cx - 6, Hd - 1, 12, 2); r('#1d1a22', cx - 4, Hd - 4, 8, 3); if (dir !== 1) r('#e0ac3c', cx + 7, T - 14, 2, 26); } },
+  caroler: { w: 24, h: 35, skin: '#f0d0b0', hair: '#7a3e1a', coat: '#8e1f33', coatD: '#5a1424', shirt: '#efe6d2', legs: '#8e1f33', shoe: '#1d1614', skirt: true,
+    extra(x, dir, o) { const { r, cx, Hd, T } = o; r('#efe6d2', cx - 7, Hd - 2, 14, 3); r('#2e4a3a', cx - 6, Hd, 12, 1); if (dir !== 1) r('#f4ecd8', cx - 3, T + 4, 6, 4); } },
+  caroler2: { w: 22, h: 30, skin: '#f0d0b0', hair: '#e0c070', coat: '#2a3a6a', coatD: '#1a2448', shirt: '#efe6d2', legs: '#3a3030', shoe: '#1d1614',
+    extra(x, dir, o) { const { r, cx, T } = o; r('#c2455a', cx - 6, T - 1, 12, 2); r('#f4ecd8', cx - 6, T - 1, 2, 2); r('#c2455a', cx + 3, T + 1, 2, 5); } },
+  chestnut: { w: 24, h: 35, skin: '#e8b890', hair: '#3a2a20', coat: '#5c4632', coatD: '#3d2e20', shirt: '#efe6d2', legs: '#3a3030', shoe: '#1d1614', apron: '#c9b896', tash: true,
+    extra(x, dir, o) { const { r, cx, Hd } = o; r('#4a3a2e', cx - 6, Hd - 1, 12, 3); r('#4a3a2e', cx - 7, Hd + 1, 9, 1); } },
+  mainspring: { w: 24, h: 17, custom(x, dir, f, o) { paintCat(o, dir, f, { big: true, fur: '#8a5a34', dark: '#4e301a', light: '#b98252', belly: '#e8d0a8', eye: '#9fd36b' }); } },
+  pip: { w: 14, h: 11, custom(x, dir, f, o) { paintCat(o, dir, f, { fur: '#e08a3a', dark: '#a85a1a', light: '#f2b45a', chest: '#f4ecd8', paws: '#f4ecd8', eye: '#7fd0ff' }); } },
 
   /* ---- creatures ---- */
   lizard: { w: 20, h: 12, custom(x, dir, f, o) {
@@ -5501,7 +5543,7 @@ ROOMS.foyer = {
     { id: 'foyer-w', side: 'w', z: 8.5, to: 'gaiety_lobby', back: 'lobby-s', when: () => S.ch.thirteen ? true : FOYER_DOOR_SAY.now.w },
     { id: 'foyer-e', side: 'e', z: 8.5, to: 'pier_gate', back: 'gate-s', shut: era => !(era === 'now' && S && S.ch.home1), when: era => era === 'now' && S.ch.home1 ? true : FOYER_DOOR_SAY[era].e },
     { id: 'foyer-s', side: 's', x: 13, to: 'porch', sealed: true, say: era => FOYER_DOOR_SAY[era].s },
-    { id: 'foyer-n', side: 'n', x: 13, to: 'landing', sealed: true, edge: 0.6, say: era => FOYER_DOOR_SAY[era].n }
+    { id: 'foyer-n', side: 'n', x: 13, span: 2.6, to: 'clock_street', back: 'row-s', edge: 0.6, shut: era => !(era === 'now' && S && S.ch.home2), when: era => era === 'now' && S.ch.home2 ? true : FOYER_DOOR_SAY[era].n }
   ],
   eras: {
     '1893': { light: { key: { color: '#ffd9a8', i: 0.55, dir: [0.35, 1, 0.8] }, hemi: ['#ffd6a0', '#2a1a10', 0.55], fog: ['#120a08', 40, 90] }, title: 'Hallowe\'en Night, 1893' },
@@ -5633,7 +5675,25 @@ ROOMS.foyer = {
       say(D.e);
     } });
     W.addThing(era, { id: 'door-s', x: 13, z: 17.5, r: 1.3, label: 'Look', act: () => say(D.s) });
-    if (era !== 'future') W.addThing(era, { id: 'door-n', x: 13, z: 0.7, r: 1.4, label: 'Look', act: () => say(D.n) });
+    const Nd = this.doors[3];
+    if (era !== 'future') W.addThing(era, { id: 'door-n', x: 13, z: 0.7, r: 1.4, get label() { return era === 'now' && !W.forTitle && S && S.ch.home2 ? 'Go' : 'Look'; }, act: () => {
+      if (era === 'now' && !W.forTitle && S.ch.home2) return Game.tryDoor(Nd);
+      say(D.n);
+    } });
+    // the landing doors at the top of the stair: painted on the wall, and (now) a pair that can swing open onto the dark
+    if (era === 'now' && !W.forTitle) {
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(2.95, 2.55), new THREE.MeshBasicMaterial({ color: 0x07050c })); dark.position.set(13, 1.25 + 1.275, 0.015); g.add(dark);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.0), addMat('#ffd9a0', 0.16)); glow.rotation.x = -Math.PI / 2; glow.position.set(13, 1.27, 0.6); g.add(glow);
+      const dm = stdMat('landdoor', { map: tex('landdoort', 16, 26, x => { Paint.wood(x, 16, 26, FOY_STYLE.now.wood, 63, true); rect(x, FOY_STYLE.now.wood[0], 2, 2, 12, 10); rect(x, FOY_STYLE.now.wood[0], 2, 14, 12, 10); rect(x, FOY_STYLE.now.wood[2], 2, 2, 12, 1); rect(x, FOY_STYLE.now.wood[2], 2, 14, 12, 1); }, {}), rough: 0.6 });
+      rt.nLeaves = [];
+      for (const s of [-1, 1]) {
+        const h = new THREE.Group(); h.position.set(13 + s * 1.475, 1.25, 0.06); g.add(h);
+        const m = new THREE.Mesh(boxGeo(1.45, 2.55, 0.08), dm); m.position.set(-s * 0.725, 1.275, 0); m.castShadow = true; h.add(m);
+        const k = new THREE.Mesh(boxGeo(0.1, 0.1, 0.1), colMat(FOY_STYLE.now.brass, { metal: 0.6, rough: 0.3 })); k.position.set(-s * 1.3, 1.2, 0.08); h.add(k);
+        rt.nLeaves.push({ h, s });
+      }
+      rt.nDark = dark; rt.nGlow = glow;
+    }
 
     // ---- lights every era shares in shape ----
     W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: era === 'now' ? '#d8b8ff' : era === 'future' ? '#bfe0ff' : '#ffe2c0', i: era === '1893' ? 0.8 : 1.6, dist: 5, always: true, hero: true });
@@ -5801,6 +5861,8 @@ ROOMS.foyer = {
     if (S.cats.footlights && S.ch.home1) rt.homeCats.push(W.addPerson(E, new Npc('footlights', { x: 25.4, z: 11.2, y: 0.55, dir: 3, cat: true, name: NAMES.footlights, catSay: CATS.footlights.home })));
     if (S.cats.barnacle && S.ch.home2) rt.homeCats.push(W.addPerson(E, new Npc('barnacle', { x: 21.2, z: 2.6, dir: 0, cat: true, name: NAMES.barnacle, catSay: CATS.barnacle.home })));
     if (S.cats.pebble && S.ch.home2) rt.homeCats.push(W.addPerson(E, new Npc('pebble', { x: 4.1, z: 16.3, y: 0.16, dir: 3, cat: true, name: NAMES.pebble, catSay: CATS.pebble.home })));
+    if (S.cats.mainspring && S.ch.home3) rt.homeCats.push(W.addPerson(E, new Npc('mainspring', { x: 7.6, z: 2.4, dir: 0, cat: true, name: NAMES.mainspring, catSay: CATS.mainspring.home })));
+    if (S.cats.pip && S.ch.home3) rt.homeCats.push(W.addPerson(E, new Npc('pip', { x: 8.6, z: 2.8, dir: 3, cat: true, name: NAMES.pip, catSay: CATS.pip.home })));
     if (S.cats.ticket) rt.homeCats.push(W.addPerson(E, new Npc('ticket', { x: 3, z: 16.25, y: 0.16, dir: 2, cat: true, name: NAMES.ticket, catSay: CATS.ticket.home })));
   },
   checkCandles() {
@@ -5894,6 +5956,7 @@ ROOMS.foyer = {
   update(era, dt, t, W) {
     const rt = W.rt[era]; if (!rt) return;
     { const q = this.doors[1], L = q.leaf && q.leaf[era]; if (L && L.parent) { rt.eOpen = approach(rt.eOpen || 0, q.shut(era) ? 0 : 1, dt * 1.5); L.rotation.y = -smooth(rt.eOpen) * 1.5; } }
+    if (rt.nLeaves) { rt.nOpen = approach(rt.nOpen || 0, this.doors[3].shut(era) ? 0 : 1, dt * 1.5); const k = smooth(rt.nOpen); for (const { h, s } of rt.nLeaves) h.rotation.y = s * k * 1.35; rt.nDark.visible = k > 0.01; rt.nGlow.visible = k > 0.01; rt.nGlow.material.opacity = 0.16 * k; }
     rt.t += dt;
     if (era === '1893') {
       const dim = eraFlag('1893', 'gas');
@@ -6134,7 +6197,7 @@ function floorPieces(b, mat, w, d, holes, y) {
 const TShell = {
   build(R, era, g, b, W, o) {
     o = o || {};
-    const G = GS[era], w = R.w, d = R.d, wh = R.wallH, lost = G.lost;
+    const G = (o.G || GS)[era], w = R.w, d = R.d, wh = R.wallH, lost = G.lost;
     // floor
     const fk = 'gfloor:' + R.id + era;
     const ft = TexCache[fk] || (TexCache[fk] = canvasTex(bake(w * 16, d * 16, x => { R.floor(x, era, G, w * 16, d * 16); GPaint.dust(x, w * 16, d * 16, G, w + d); }), {}));
@@ -9177,6 +9240,1214 @@ const Gull = {
   Story.goal = function () { if (S && World.room && S.ch.home1) { const g = Pier.goal(); if (g) return g; } return S0.goal.call(this); };
   Story.target = function () { if (S && World.room && S.ch.home1) { const t = Pier.target(); if (t !== undefined) return t; } return S0.target.call(this); };
   Story.flapOk = function () { return 'Not yet. ' + NAMES.soot + '\'s tail says: not yet.'; };
+})();
+
+/* ---- 27_clock_art.js ---- */
+/* ===== THE CLOCKMAKER'S SHOP: the art =====
+   Tinker's Row and Hollow & Son, Clockmakers, in two times. Then (the '1893' slot, here a snowy night
+   in December 1892): gaslight, a hundred clocks ticking, snow on the cobbles. Lost (the Thirteenth
+   Hour): the Row was pulled down for the railway in 1902, so the shops stand open to the Hour's sky,
+   every clock has stopped, and the snow falls up. The rooms reuse the theatre's shell (TShell) with
+   this palette; the rooms themselves are in 28_clock.js. */
+
+const KS = {
+  '1893': Object.assign({}, GS['1893'], {
+    plaster: '#3e5a48', plasterD: '#2c4434', wood: ['#3a2416', '#5e3a22', '#8a5a34'], board: ['#5e3a22', '#7a4e2e', '#a06e44'],
+    brick: ['#4a2a22', '#6e3e30', '#8e5644'], velvet: '#2e4a3a', velvetD: '#1e3226', velvetH: '#4e7a5e',
+    cobble: ['#4a4a56', '#6a6a78', '#8a8a98'], snow: '#e8eef8', glass: '#ffd890', paint: ['#2e4a3a', '#7a2a2a', '#2a3a6a'], brass: '#d9a441'
+  }),
+  lost: Object.assign({}, GS.lost, {
+    plaster: '#4e4a5e', plasterD: '#3a3648', wood: ['#3e3440', '#564a56', '#76687a'], board: ['#544a58', '#6a5e70', '#84788a'],
+    cobble: ['#4a4858', '#625f72', '#7e7a90'], snow: '#c8c4e8', brick: ['#4e4250', '#62546a', '#7a6c84'], glass: '#3a3448', paint: ['#3e4a4a', '#4e3a40', '#3a3e52'], brass: '#8e7e5e'
+  })
+};
+const KLIGHT = {
+  street: {
+    '1893': { key: { color: '#a8c0ff', i: 0.34, dir: [-0.3, 1, 0.8] }, hemi: ['#9ab0e0', '#1a1420', 0.55], fog: ['#0c1020', 110, 220] },
+    lost: { key: { color: '#b0b6e8', i: 0.6, dir: [-0.3, 1, 0.7] }, hemi: ['#9a96c4', '#1a1e34', 0.95], fog: ['#1a1a30', 110, 220] }
+  },
+  shop: {
+    '1893': { key: { color: '#ffd9a8', i: 0.42, dir: [0.3, 1, 0.8] }, hemi: ['#ffd6a0', '#2a1410', 0.55], fog: ['#120a08', 110, 220] },
+    lost: { key: { color: '#b0b6e8', i: 0.6, dir: [-0.3, 1, 0.7] }, hemi: ['#9a96c4', '#1a1e34', 0.95], fog: ['#1a1a30', 110, 220] }
+  }
+};
+const CLOCK_TIMES = ['lost', '1893'];
+const clockEras = kind => ({ '1893': { light: KLIGHT[kind]['1893'], title: 'December, 1892' }, lost: { light: KLIGHT[kind].lost, title: 'Lost in the Thirteenth Hour' } });
+
+/* ---- painters ---- */
+const KPaint = {
+  /* cobbles, with snow drifted in the cracks (Then) or a grey frost (Lost) */
+  cobbles(x, w, h, K, seed) {
+    const r = RNG(seed); rect(x, K.cobble[0], 0, 0, w, h);
+    for (let y = 0; y < h; y += 5) for (let px = ((y / 5) & 1) * 3; px < w; px += 6) { rect(x, K.cobble[1], px, y, 5, 4); rect(x, K.cobble[2], px, y, 5, 1); if (r() < 0.3) rect(x, K.cobble[2], px + 1, y + 1, 2, 1); }
+    for (let i = 0; i < w * h / 30; i++) rect(x, K.snow, r.int(0, w - 1), r.int(0, h - 1), r.int(1, 3), 1);
+    for (let i = 0; i < w / 40; i++) { const cx = r.int(0, w - 1), cy = r.int(0, h - 1); for (let k = 0; k < 6; k++) pxCircle(x, cx + r.int(-12, 12), cy + r.int(-6, 6), r.int(3, 7), K.snow); }
+  },
+  /* a shopfront: dark wood, a fascia with a name, a bay window, a door */
+  front(x, x0, x1, top, bot, K, name, kind) {
+    const W0 = K.wood;
+    rect(x, W0[0], x0, top, x1 - x0, bot - top); rect(x, W0[1], x0 + 2, top + 2, x1 - x0 - 4, bot - top - 4);
+    rect(x, K.lost ? '#24202a' : '#14100c', x0 + 4, top + 4, x1 - x0 - 8, 12); rect(x, K.lost ? K.goldD : K.gold, x0 + 4, top + 4, x1 - x0 - 8, 1); rect(x, K.lost ? K.goldD : K.gold, x0 + 4, top + 15, x1 - x0 - 8, 1);
+    const tw = name.length * 6 - 1, r = RNG(x0);
+    for (let i = 0; i < name.length; i++) { if (K.lost && name[i] !== ' ' && r() < 0.3) continue; Font.drawRaw(x, name[i], Math.round((x0 + x1) / 2 - tw / 2) + i * 6, top + 6, K.lost ? K.goldD : K.goldH); }
+    // windows: warm squares in Then, dark and cracked in the Lost time
+    const wy = top + 22, wh = bot - wy - 14;
+    for (let px = x0 + 6; px < x1 - 20; px += 26) {
+      rect(x, W0[2], px - 1, wy - 1, 22, wh + 2); rect(x, K.lost ? '#1a1822' : K.glass, px, wy, 20, wh);
+      if (!K.lost) { for (let k = 0; k < 4; k++) { rect(x, '#fff0c0', px + 2 + k * 5, wy + 3, 3, 3); } }
+      rect(x, W0[2], px + 9, wy, 2, wh); rect(x, W0[2], px, wy + Math.round(wh / 2), 20, 2);
+      if (kind === 'clocks') for (let k = 0; k < 3; k++) { pxCircle(x, px + 5 + k * 6, wy + wh - 6, 2, K.lost ? '#5e5a6c' : '#f4ecd8'); rect(x, '#2a1a10', px + 5 + k * 6, wy + wh - 7, 1, 2); }
+      if (K.lost) { rect(x, '#8a86a0', px + 3, wy + 2, 1, 6); rect(x, '#8a86a0', px + 4, wy + 7, 5, 1); }
+    }
+    rect(x, W0[0], x0, bot - 4, x1 - x0, 4);
+  },
+  /* a painted wall clock for the shop's walls (Then: with hands; Lost: stopped, no hands) */
+  clock(x, cx, cy, rr, K) {
+    pxCircle(x, cx, cy, rr + 1, K.wood[0]); pxCircle(x, cx, cy, rr, K.lost ? '#9e9aa8' : '#f4ecd8');
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; rect(x, K.lost ? '#5e5a6c' : '#2a1a10', Math.round(cx + Math.sin(a) * (rr - 2)), Math.round(cy - Math.cos(a) * (rr - 2)), 1, 1); }
+    if (!K.lost) { const a = (cx * 7 % 12) / 12 * TAU; for (let k = 0; k < rr - 2; k++) rect(x, '#2a1a10', Math.round(cx + Math.sin(a) * k), Math.round(cy - Math.cos(a) * k), 1, 1); rect(x, '#2a1a10', cx, cy - rr + 3, 1, rr - 3); }
+    pxCircle(x, cx, cy, 1, K.gold);
+  }
+};
+
+/* ---- snow: falling down in Then, drifting UP in the Lost time ---- */
+function clockSnow(g, R, lost, n) {
+  const N = n || 140, pos = new Float32Array(N * 3), seed = [], r = RNG(R.w * 31 + R.d);
+  for (let i = 0; i < N; i++) seed.push([r() * (R.w + 4) - 2, r() * (R.d + 4) - 2, r(), 0.35 + r() * 0.4]);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.Points(geo, new THREE.PointsMaterial({ color: lost ? 0xc8c0ff : 0xf4f8ff, size: lost ? 0.09 : 0.1, transparent: true, opacity: lost ? 0.6 : 0.85, depthWrite: false }));
+  m.frustumCulled = false; g.add(m);
+  const top = R.wallH + 4;
+  return {
+    m, anim(t) {
+      for (let i = 0; i < N; i++) {
+        const s = seed[i], k = (t * s[3] * 0.08 + s[2]) % 1, y = lost ? k * top : (1 - k) * top;
+        pos[i * 3] = s[0] + Math.sin(t * 0.7 + i) * 0.3; pos[i * 3 + 1] = y; pos[i * 3 + 2] = s[1] + Math.cos(t * 0.5 + i * 1.3) * 0.2;
+      }
+      geo.attributes.position.needsUpdate = true;
+    }
+  };
+}
+
+/* ---- fittings ---- */
+const KProp = {
+  wood(K) { return stdMat('kwood' + (K.lost ? 'L' : 'T'), { map: tex('kwoodt' + (K.lost ? 'L' : 'T'), 16, 16, x => Paint.wood(x, 16, 16, K.wood, 451)), rough: 0.55 }); },
+  brass(K) { return colMat(K.brass, { metal: K.lost ? 0.2 : 0.65, rough: 0.35 }); },
+  face(K, key) {
+    return stdMat('kface' + key + (K.lost ? 'L' : 'T'), { map: tex('kfacet' + key + (K.lost ? 'L' : 'T'), 16, 16, x => {
+      pxCircle(x, 8, 8, 7, K.lost ? '#5e5440' : '#c9973a'); pxCircle(x, 8, 8, 6, K.lost ? '#a8a2b4' : '#f4ecd8');
+      for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; rect(x, '#2a1a10', Math.round(8 + Math.sin(a) * 5), Math.round(8 - Math.cos(a) * 5), 1, 1); }
+      if (!K.lost) { rect(x, '#2a1a10', 8, 4, 1, 4); rect(x, '#2a1a10', 8, 8, 3, 1); }
+    }, {}), rough: 0.6, emissive: new THREE.Color(K.lost ? '#000000' : '#2a1a08'), ei: 1 });
+  },
+  /* a tall-case (grandfather) clock: a pendulum that swings in Then and hangs still in the Lost time */
+  tallClock(g, b, W, era, K, x, z, o) {
+    o = o || {};
+    const h = o.h || 2.6, w = o.w || 0.8, wd = KProp.wood(K), br = KProp.brass(K), face = o.face === false ? null : KProp.face(K, 'tall');
+    b.add(boxGeo(w + 0.12, 0.3, 0.6), wd, x, 0.15, z, { cast: true });
+    b.add(boxGeo(w, h - 0.9, 0.5), wd, x, 0.3 + (h - 0.9) / 2, z, { cast: true });
+    b.add(boxGeo(w + 0.12, 0.9, 0.58), wd, x, h - 0.45 + 0.3, z, { cast: true });
+    b.add(new THREE.ConeGeometry(w * 0.62, 0.35, 4), wd, x, h + 0.92, z, { ry: Math.PI / 4, cast: true });
+    if (face) { const f = new THREE.Mesh(new THREE.CircleGeometry(w * 0.36, 16), face); f.position.set(x, h - 0.15 + 0.3, z + 0.3); g.add(f); }
+    b.add(boxGeo(w * 0.5, h - 1.4, 0.02), colMat(K.lost ? '#14121a' : '#1a100a'), x, 0.6 + (h - 1.4) / 2, z + 0.26);
+    const pend = new THREE.Group(); pend.position.set(x, h - 0.65, z + 0.28); g.add(pend);
+    { const rod = new THREE.Mesh(boxGeo(0.03, h - 1.5, 0.02), br); rod.position.y = -(h - 1.5) / 2; pend.add(rod); const bob = new THREE.Mesh(cylGeo(0.13, 0.13, 0.03, 12), br); bob.rotation.x = Math.PI / 2; bob.position.y = -(h - 1.45); pend.add(bob); }
+    const s = W.addSolid(era, x - w / 2 - 0.06, z - 0.3, w + 0.12, 0.6, 'clock');
+    return { pend, s, ph: (x * 1.7 + z) % TAU };
+  },
+  /* a little bracket clock on a shelf or counter */
+  bracket(g, b, K, x, y, z) {
+    const wd = KProp.wood(K); b.add(boxGeo(0.45, 0.55, 0.3), wd, x, y + 0.27, z, { cast: true }); b.add(new THREE.SphereGeometry(0.16, 8, 5, 0, TAU, 0, Math.PI / 2), wd, x, y + 0.55, z);
+    const f = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), KProp.face(K, 'br')); f.position.set(x, y + 0.32, z + 0.16); g.add(f);
+  },
+  /* a counter or bench: a box you can't walk through, which a cat can jump onto */
+  counter(b, W, era, K, x, z, w, d, h) {
+    const wd = KProp.wood(K); b.add(boxGeo(w, h, d), wd, x + w / 2, h / 2, z + d / 2, { cast: true }); b.add(boxGeo(w + 0.12, 0.07, d + 0.12), colMat(K.wood[2], { rough: 0.5 }), x + w / 2, h + 0.03, z + d / 2, { cast: true });
+    const o = W.addSolid(era, x, z, w, d, 'counter'); o.perch = h + 0.06; return o;
+  },
+  /* shelves along a wall, crowded with clocks */
+  clockShelf(g, b, W, era, K, x, z, w) {
+    const wd = KProp.wood(K);
+    b.add(boxGeo(w, 2.4, 0.5), colMat(K.wood[0], { rough: 0.8 }), x + w / 2, 1.2, z + 0.25, { cast: true });
+    for (const y of [0.7, 1.45, 2.2]) { b.add(boxGeo(w, 0.06, 0.55), wd, x + w / 2, y, z + 0.3); for (let k = 0.35; k < w - 0.2; k += 0.6) KProp.bracket(g, b, K, x + k, y + 0.03, z + 0.32); }
+    W.addSolid(era, x, z, w, 0.6, 'shelf');
+  },
+  /* a street gas lamp (lit in Then) */
+  lamp(g, b, W, era, K, x, z) { return PProp.lamp(g, b, W, era, { iron: '#1d1a22', lamp: '#ffe2a0', lost: K.lost }, x, z, { h: 3.2 }); },
+  /* the chestnut brazier: a glowing iron pot on legs (cold in the Lost time) */
+  brazier(g, b, W, era, K, x, z) {
+    const iron = colMat('#2a2630', { metal: 0.4, rough: 0.5 });
+    b.add(cylGeo(0.4, 0.3, 0.5, 10), iron, x, 0.75, z, { cast: true });
+    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; b.add(boxGeo(0.05, 0.6, 0.05), iron, x + Math.cos(a) * 0.28, 0.3, z + Math.sin(a) * 0.28, { cast: true }); }
+    const coals = new THREE.Mesh(new THREE.CircleGeometry(0.34, 12), K.lost ? colMat('#2a2630') : glowMat('#ff7a2a', 1.6)); coals.rotation.x = -Math.PI / 2; coals.position.set(x, 1.0, z); g.add(coals);
+    if (!K.lost) W.addSource(era, { id: 'brazier', x, z, y: 1.2, color: '#ff9a4a', i: 6, dist: 6, flicker: 1 });
+    W.addSolid(era, x - 0.4, z - 0.4, 0.8, 0.8, 'brazier');
+  },
+  /* a heap of fallen clock weights: brass cylinders and pine-cone weights */
+  weights(b, W, era, K, x, z, w, d) {
+    const br = KProp.brass(K), r = RNG(x * 13 + z);
+    for (let i = 0; i < 14; i++) { const px = x + r() * w, pz = z + r() * d; b.add(cylGeo(0.12, 0.12, 0.5, 8), br, px, 0.15 + r() * 0.4, pz, { rx: Math.PI / 2 * (r() < 0.6 ? 1 : 0), ry: r() * 3, cast: true }); }
+    W.addSolid(era, x, z, w, d, 'weights');
+  }
+};
+
+/* ---- a soft glow on the floor (the way home) ---- */
+function clockGlow(g, x, z, col, op) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), addMat(col, op || 0.12)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); g.add(m); return m; }
+
+/* ---- 28_clock.js ---- */
+/* ===== THE CLOCKMAKER'S SHOP: the rooms =====
+   Behind the Foyer's landing door once Chapter Two is done: Tinker's Row (the street), Hollow & Son
+   (the shop), inside the walls (cats only) and the workshop, where Old Tock was made. Then is a snowy
+   night in December 1892; Lost is the Row as the Thirteenth Hour keeps it. The story's steps live in
+   29_clock_story.js (the Clock object); these rooms read S.ch for what has happened. */
+
+/* Pip the kitten: one clock case per room in the Lost time; he bolts when you come close */
+function kPipSpot(W, n, x, z) {
+  if (S.cats.pip || (S.ch.kp || 0) !== n) return;
+  const p = gNpc(W, 'lost', 'pip', { x, z, dir: 2, cat: true, name: NAMES.pip, bumps: false, catSay: ['"Mip!" A ginger scrap of a kitten bolts.'] });
+  p.kp = n;
+  W.addThing('lost', { id: 'pip' + n, x, z, r: 1.6, hidden: true, pipSpot: p });
+}
+/* a door leaf on a hinge that swings open (opens toward the viewer) */
+function kLeaf(g, K, x, w, key) {
+  const h = new THREE.Group(); h.position.set(x, 0, 0.1); g.add(h);
+  const m = new THREE.Mesh(boxGeo(w, 2.4, 0.08), stdMat('kdoor' + key, { map: tex('kdoort' + key, 16, 28, c => { Paint.wood(c, 16, 28, K.wood, 471, true); rect(c, K.wood[0], 2, 2, 12, 11); rect(c, K.lost ? '#1a1822' : K.glass, 3, 3, 10, 9); rect(c, K.wood[0], 7, 3, 2, 9); rect(c, K.wood[0], 2, 15, 12, 11); rect(c, K.wood[2], 2, 15, 12, 1); }, {}), rough: 0.6 }));
+  m.position.set(w / 2, 1.2, 0); m.castShadow = true; h.add(m);
+  const k = new THREE.Mesh(boxGeo(0.08, 0.08, 0.12), colMat(K.brass, { metal: 0.6, rough: 0.3 })); k.position.set(w - 0.15, 1.1, 0.08); h.add(k);
+  return h;
+}
+
+/* ================= TINKER'S ROW ================= */
+ROOMS.clock_street = {
+  id: 'clock_street', name: NAMES.row, short: NAMES.row, place: 'clock', map: [4, 18, 12, 8], w: 24, d: 14, wallH: 5, start: [12, 12.4],
+  times: CLOCK_TIMES, eras: clockEras('street'),
+  doors: [
+    { id: 'row-s', side: 's', x: 12, span: 2, to: 'foyer', back: 'foyer-n' },
+    { id: 'row-n', side: 'n', x: 12, span: 1.4, to: 'clock_shop', back: 'shop-s', noPanel: true, edge: 0.9,
+      when: era => era === 'lost' ? ['Fallen clock weights are heaped against the shop door, hundreds of them. There\'s no getting through in this time.'] : S.ch.kBell ? true : ['Locked. A card in the window: CLOSED. RING FOR ATTENTION.', 'The bell hangs on its bracket over the door, but the pull-cord has snapped off.'] }
+  ],
+  floorRough: { '1893': 0.85, lost: 0.9 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { KPaint.cobbles(x, w, h, G, 501); rect(x, shade(G.cobble[0], -0.15), 0, 0, w, 14); rect(x, G.cobble[2], 0, 14, w, 2); },
+  sideArt(x, era, G, h) { GPaint.brick(x, 16, h, G, 503); },
+  wall(x, era, G, Wp, Hp, yRow) {
+    GPaint.brick(x, Wp, Hp, G, 505);
+    // upstairs windows: lit in Then
+    for (let tx = 1.5; tx < 24; tx += 3) { const px = Math.round(tx * 16), py = yRow(4.6); rect(x, G.wood[0], px - 1, py - 1, 14, 18); rect(x, G.lost ? '#1a1822' : (tx > 7 && tx < 17 ? '#ffd890' : '#e8b870'), px, py, 12, 16); rect(x, G.wood[0], px + 5, py, 2, 16); rect(x, G.wood[0], px, py + 7, 12, 2); }
+    const top = yRow(3.3), bot = Hp;
+    KPaint.front(x, 2, 110, top, bot, G, 'BOOTMAKER', 'boots');
+    KPaint.front(x, 114, 270, top, bot, G, 'HOLLOW & SON  CLOCKS', 'clocks');
+    KPaint.front(x, 274, 382, top, bot, G, 'TEA ROOMS', 'tea');
+    // the shop door's frame (the door itself is a real leaf)
+    rect(x, G.wood[0], 178, yRow(2.6), 28, Hp - yRow(2.6)); rect(x, '#0a0710', 180, yRow(2.5), 24, Hp - yRow(2.5));
+    if (G.lost) { const r = RNG(507); for (let i = 0; i < 9; i++) { const px = r.int(0, Wp - 20), py = r.int(yRow(4.8), yRow(3.6)); rect(x, '#0b0a1e', px, py, r.int(6, 18), r.int(3, 9)); } }
+  },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const K = TShell.build(R, era, g, b, W, { G: KS, drift: 6 });
+    const lost = K.lost, br = KProp.brass(K);
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    rt.snow = clockSnow(g, R, lost, 150);
+    // home: the landing door's purple glow at the south edge
+    rt.home = clockGlow(g, 12, R.d - 0.7, '#b48cff', 0.2);
+    W.addSource(era, { id: 'homeglow', x: 12, z: R.d - 0.6, y: 0.8, color: '#b48cff', i: 4, dist: 5 });
+    // the shop door: a real leaf in Then, swinging open once Elias answers the bell
+    if (!lost) rt.leaf = kLeaf(g, K, 11.3, 1.4, 'row');
+    // the bell on its bracket over the door
+    b.add(boxGeo(0.06, 0.06, 0.6), br, 12.9, 2.95, 0.3, { cast: true });
+    rt.bell = new THREE.Group(); rt.bell.position.set(12.9, 2.92, 0.58); g.add(rt.bell);
+    { const bm = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.28, 10, 1, true), colMat(K.brass, { metal: lost ? 0.2 : 0.75, rough: 0.3, side: THREE.DoubleSide })); bm.position.y = -0.16; bm.castShadow = true; rt.bell.add(bm); const cl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), br); cl.position.y = -0.3; rt.bell.add(cl); }
+    if (!lost) { b.add(boxGeo(0.02, 0.6, 0.02), colMat('#c9b896'), 12.9, 2.45, 0.6); }
+    // the shop's own lamp over the sign, the street lamps, the brazier
+    KProp.lamp(g, b, W, era, K, 3.6, 1.6); KProp.lamp(g, b, W, era, K, 20.4, 1.6);
+    KProp.brazier(g, b, W, era, K, 17.6, 8.6);
+    // a horse trough and a post box (it's the Row: it has everything)
+    b.add(boxGeo(2.2, 0.6, 0.8), colMat(lost ? '#3a3640' : '#5a5a66', { rough: 0.9 }), 5.6, 0.3, 6.4, { cast: true }); W.addSolid(era, 4.5, 6.0, 2.2, 0.8, 'trough');
+    b.add(cylGeo(0.3, 0.3, 1.3, 12), colMat(lost ? '#4e3a40' : '#b02a2a', { rough: 0.5 }), 8.4, 0.65, 1.8, { cast: true }); b.add(new THREE.SphereGeometry(0.31, 12, 6, 0, TAU, 0, Math.PI / 2), colMat(lost ? '#4e3a40' : '#b02a2a', { rough: 0.5 }), 8.4, 1.3, 1.8); W.addSolid(era, 8.1, 1.5, 0.6, 0.6, 'postbox');
+    if (lost) {
+      KProp.weights(b, W, era, K, 10.6, 0.15, 2.8, 1.25);
+      // a tall clock fallen in the street, its case split: somebody small lives in it
+      b.add(boxGeo(2.6, 0.55, 0.8), KProp.wood(K), 21.2, 0.28, 11.6, { cast: true }); W.addSolid(era, 19.9, 11.2, 2.6, 0.8, 'fallen');
+    } else {
+      // footprints in the snow, carols on a stand
+      for (let i = 0; i < 8; i++) b.add(boxGeo(0.14, 0.01, 0.24), colMat('#c9d0e0'), 6 + i * 0.9, 0.006, 10.5 + (i % 2) * 0.3);
+    }
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, K);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, K) {
+    const E = era, lost = K.lost;
+    W.addThing(E, { id: 'front', x: 9.0, z: 0.9, r: 1.2, label: 'Look', act: () => say(lost ? ['HOLLOW & SON, CLOCKS, says the fascia, with letters missing. In the window every clock has stopped at a different time.'] : ['HOLLOW & SON, CLOCKS. The window is crammed with clocks, and every one of them says nearly ten past seven.']) });
+    W.addThing(E, { id: 'bell', x: 12.9, z: 0.9, y: 2.6, r: 1.0, cardR: 1.0, label: 'Look', when: () => lost || !S.ch.kBell,
+      act: () => say(lost ? ['A brass bell over the door, green with age. It doesn\'t ring in this time: the clapper has rusted solid.'] : [S.spells.includes('card') ? 'The shop bell, up on its bracket. The pull-cord has snapped. You could ring it with a well-aimed card.' : 'The shop bell, up on its bracket, out of reach.']),
+      onCard: () => { if (lost || S.ch.kBell) return false; Clock.rangBell(); return true; } });
+    W.addThing(E, { id: 'brazier', x: 17.6, z: 9.4, r: 1.1, label: 'Look', act: () => say(lost ? ['A chestnut brazier, stone cold. It still smells of chestnuts, faintly, a hundred years on.'] : ['Hot chestnuts, roasting. The smell could knock you over.']) });
+    W.addThing(E, { id: 'postbox', x: 8.4, z: 2.5, r: 0.9, label: 'Look', act: () => say(lost ? ['A post box. Somebody has posted a letter to "THE FUTURE". It\'s still waiting.'] : ['A post box, with a snow hat on. LAST COLLECTION: 7 P.M. You missed it.']) });
+    if (lost) {
+      W.addThing(E, { id: 'weights', x: 12, z: 1.8, r: 1.3, label: 'Look', act: () => say(['Clock weights: brass ones, iron ones, pine-cone ones. Hundreds, heaped against the door, as if every clock in the world dropped its weights here at once.', 'No way in, in this time. Maybe in another.']) });
+      W.addThing(E, { id: 'mitten', x: 3.0, z: 11.8, r: 1.0, label: 'Take', find: 'k-mitten', glint: true, reach: [3.0, 11.4], act: () => { if (S.found['k-mitten']) return say(['Frost.']); findItem('k-mitten', { keep: 'mitten' }); } });
+      W.addThing(E, { id: 'chestnut', x: 18.6, z: 9.6, r: 0.9, label: 'Take', find: 'k-chestnut', glint: true, reach: [18.8, 10.0], act: () => { if (S.found['k-chestnut']) return say(['Ash.']); findItem('k-chestnut', { keep: 'chestnut' }); } });
+      W.addThing(E, { id: 'fallen', x: 21.2, z: 12.4, r: 1.2, label: 'Look', act: () => say(['A tall clock lying in the street like a fallen tree. Its case has split, and inside it\'s lined with chip paper and a sock. Somebody small lives here.']) });
+      gMinutes(W, E, [[8, 5, [2, 3, 22, 9]], [15, 6, [2, 3, 22, 9]]]);
+      kPipSpot(W, 0, 20.6, 12.6);
+    } else {
+      rt.lamp = gNpc(W, E, 'lamplighter', { x: 3.6, z: 3.0, path: [[3.6, 3.0], [20.4, 3.0]], speed: 0.8, talk: () => Clock.talkLamplighter() });
+      gNpc(W, E, 'caroler', { x: 6.2, z: 8.4, dir: 0, say: ['"God rest ye merry, gentlemen, let nothing you dismay..." She stops. "Oh! A cat. Merry Christmas, cat."', '"We do requests. As long as the request is God Rest Ye Merry. It\'s the only one we know all the words to."'] });
+      gNpc(W, E, 'caroler2', { x: 7.4, z: 8.6, dir: 0, say: ['"I\'m on the high notes. Nobody asked me to be. I just am."'] });
+      gNpc(W, E, 'chestnut', { x: 16.6, z: 9.4, dir: 2, say: ['"Hot chestnuts! Hot as you like! ...Not for cats. Sorry, puss."', '"Old Mr. Hollow? Building something big up there. Been at it all year. A clock as tall as a door, for the big house on the hill."'] });
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (rt.leaf) { rt.open = approach(rt.open || 0, S.ch.kBell ? 1 : 0, dt * 1.2); rt.leaf.rotation.y = -smooth(rt.open) * 1.4; }
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.snow) rt.snow.anim(t);
+    if (rt.home) rt.home.material.opacity = 0.18 + Math.sin(t * 2) * 0.06;
+    if (rt.bell) rt.bell.rotation.x = (rt.ring = Math.max(0, (rt.ring || 0) - 1 / 60)) * Math.sin(t * 18) * 0.5;
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= HOLLOW & SON: THE SHOP ================= */
+ROOMS.clock_shop = {
+  id: 'clock_shop', name: NAMES.shop, short: 'The Shop', place: 'clock', map: [4, 8, 12, 10], w: 24, d: 16, wallH: 5, start: [12, 14.4],
+  times: CLOCK_TIMES, eras: clockEras('shop'),
+  doors: [
+    { id: 'shop-s', side: 's', x: 12, span: 2, to: 'clock_street', back: 'row-n' },
+    { id: 'shop-n', side: 'n', x: 12, span: 2, to: 'clock_works', back: 'works-s', edge: 0.8,
+      when: era => era === 'lost' ? (S.ch.kElephant ? true : ['A tall clock has fallen right across the workshop door. Far too heavy to shift by yourself.']) : (S.ch.kGave ? true : ['"Not the workshop, miss! Clockmaker\'s secrets. Nobody goes in there but me and the mice."']) },
+    { id: 'shop-hole', side: 'n', x: 2.2, span: 1, cat: true, noPanel: true, to: 'clock_walls', back: 'walls-out', spot: [2.2, 1.4], when: () => S.ch.kMain ? true : ['A mousehole. ' + NAMES.soot + ' sniffs it. Interesting, but he wants to know what\'s in there first.'] }
+  ],
+  floorRough: { '1893': 0.6, lost: 0.85 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { GPaint.boards(x, w, h, G, 521); rect(x, shade(G.velvet, -0.15), 72, 136, 240, 96); rect(x, G.lost ? G.goldD : G.gold, 72, 136, 240, 1); rect(x, G.lost ? G.goldD : G.gold, 72, 231, 240, 1); },
+  wall(x, era, G, Wp, Hp, yRow) {
+    GPaint.plaster(x, Wp, Hp, G, 523);
+    const fr = yRow(4.85); rect(x, G.wood[0], 0, fr, Wp, 10); rect(x, G.lost ? G.goldD : G.gold, 0, fr, Wp, 1);
+    gLetters(x, 'HOLLOW & SON', 192, fr + 2, G, 13);
+    gWainscot(x, G, Wp, Hp, yRow);
+    // clocks all over the wall, every shape and size
+    const r = RNG(525);
+    for (let i = 0; i < 22; i++) { const cx = r.int(10, Wp - 10), cy = r.int(yRow(4.4), yRow(1.6)); if (Math.abs(cx - 192) < 26 || cx < 50) continue; KPaint.clock(x, cx, cy, r.int(4, 8), G); }
+    // the mousehole by the regulator
+    const mx = Math.round(2.2 * 16); rect(x, G.wood[0], mx - 7, Hp - 12, 14, 12); rect(x, '#06040a', mx - 5, Hp - 10, 10, 10); rect(x, '#06040a', mx - 4, Hp - 11, 8, 1);
+  },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const K = TShell.build(R, era, g, b, W, { G: KS, drift: 7 });
+    const lost = K.lost;
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    rt.clocks = [];
+    // tall clocks along the north wall, the regulator by the mousehole
+    for (const x of [3.6, 5.3, 7.0, 17.0, 18.7, 20.4, 22.1]) rt.clocks.push(KProp.tallClock(g, b, W, era, K, x, 0.5, { h: x === 3.6 ? 3.0 : 2.4 + ((x * 3) % 1) * 0.4 }));
+    // the counter, with a bracket clock and the shop bell on it
+    rt.counter = KProp.counter(b, W, era, K, 14.6, 6.2, 6.0, 1.2, 1.0);
+    KProp.bracket(g, b, K, 15.4, 1.06, 6.8); KProp.bracket(g, b, K, 19.4, 1.06, 6.8);
+    // two islands of shelves crowded with clocks
+    KProp.clockShelf(g, b, W, era, K, 2.6, 7.2, 3.6); KProp.clockShelf(g, b, W, era, K, 2.6, 10.8, 3.6);
+    // the stove in the corner: warm in Then
+    { const iron = colMat('#2a2630', { metal: 0.4, rough: 0.5 });
+      b.add(cylGeo(0.5, 0.55, 1.2, 12), iron, 21.6, 0.6, 12.4, { cast: true }); b.add(cylGeo(0.1, 0.1, 3.8, 8), iron, 21.6, 3.1, 12.4);
+      const mouth = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.35), lost ? colMat('#14121a') : glowMat('#ff8a3a', 1.4)); mouth.position.set(21.6, 0.5, 12.97); g.add(mouth);
+      if (!lost) W.addSource(era, { id: 'stove', x: 21.6, z: 13.2, y: 0.8, color: '#ff9a4a', i: 8, dist: 7, flicker: 0.8 });
+      W.addSolid(era, 21.0, 11.8, 1.2, 1.2, 'stove'); }
+    // the hanging lamps
+    for (const x of [8, 16]) { const gl = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), lost ? colMat('#4a4458') : glowMat('#ffe2a0', 1.8)); gl.position.set(x, 3.6, 9); g.add(gl); b.add(boxGeo(0.03, 1.4, 0.03), colMat('#2a2630'), x, 4.4, 9); if (!lost) W.addSource(era, { id: 'hang' + x, x, z: 9, y: 3.4, color: '#ffd9a0', i: 9, dist: 9, shadow: x === 8 }); }
+    if (lost) {
+      // the tall clock that fell across the workshop door; the tin elephant
+      rt.fallen = new THREE.Group(); rt.fallen.position.set(12, 0, 1.25); g.add(rt.fallen);
+      { const wd = KProp.wood(K); const c = new THREE.Mesh(boxGeo(2.9, 0.75, 0.6), wd); c.position.y = 0.38; c.castShadow = true; rt.fallen.add(c); const f = new THREE.Mesh(new THREE.CircleGeometry(0.28, 14), KProp.face(K, 'tall')); f.rotation.x = -Math.PI / 2; f.position.set(-1.0, 0.77, 0); rt.fallen.add(f); }
+      if (!S.ch.kElephant) rt.fallenSolid = W.addSolid(era, 10.5, 0.85, 3.0, 0.8, 'fallen'); else rt.fallen.position.set(15.4, 0, 2.0);
+      rt.ele = new THREE.Group(); rt.ele.position.set(8.4, 0, 2.6); g.add(rt.ele);
+      { const tin = colMat('#8a96aa', { metal: 0.7, rough: 0.35 }), red = colMat('#a83a3a', { metal: 0.4, rough: 0.4 });
+        const add = (geo, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; rt.ele.add(o); return o; };
+        add(new THREE.SphereGeometry(0.34, 12, 8), tin, 0, 0.5, 0).scale.set(1.3, 1, 1);
+        add(new THREE.SphereGeometry(0.22, 10, 8), tin, 0.42, 0.66, 0);
+        rt.trunk = add(cylGeo(0.06, 0.08, 0.4, 6), tin, 0.6, 0.45, 0, 0, 0, 0.3);
+        for (const s of [-1, 1]) add(new THREE.CircleGeometry(0.18, 10), red, 0.4, 0.68, s * 0.2, 0, s * 0.5, 0);
+        for (const [lx, lz] of [[-0.22, -0.16], [-0.22, 0.16], [0.22, -0.16], [0.22, 0.16]]) add(cylGeo(0.07, 0.07, 0.3, 6), tin, lx, 0.15, lz);
+        add(boxGeo(0.5, 0.06, 0.4), red, 0, 0.86, 0);
+        rt.eleKey = add(new THREE.TorusGeometry(0.08, 0.02, 4, 8), colMat('#e0ac3c', { metal: 0.6 }), -0.48, 0.6, 0, 0, Math.PI / 2, 0); }
+      rt.ele.rotation.y = -0.4;
+      if (S.ch.kElephant) rt.ele.position.set(14.0, 0, 2.1);
+    }
+    gDoors(R, era, W);
+    pawSpot(g, W, era, 18.2, 12.8, { start: [18.6, 13.2], when: () => era === 'lost' && !!S.ch.kTick && !S.ch.kLatch });
+    this.dress(era, g, b, W, rt, K);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, K) {
+    const E = era, lost = K.lost;
+    W.addThing(E, { id: 'regulator', x: 3.6, z: 1.3, r: 1.0, label: 'Look', act: () => say(lost ? ['The big regulator, stopped at thirteen minutes to nothing. Beside it, low down, a mousehole.'] : ['A regulator clock: the one all the others are set by. Elias trusts it more than the sun.']) });
+    W.addThing(E, { id: 'shelves', x: 4.4, z: 9.4, r: 1.3, label: 'Look', act: () => say(lost ? ['Shelves of stopped clocks. A few have no hands at all. One has thirteen numbers.'] : ['Carriage clocks, mantel clocks, a clock shaped like an owl that winks on the hour. They all tick a tiny bit differently, like a room full of people breathing.']) });
+    W.addThing(E, { id: 'stove', x: 21.6, z: 13.4, r: 1.0, label: 'Look', act: () => say(lost ? ['A cold stove. Somebody has left a saucer of milk by it. It hasn\'t gone off. Nothing goes off in the Hour.'] : ['The stove, glowing red. A cat-sized warm patch on the floor in front of it, currently cat-less.']) });
+    if (lost) {
+      W.addThing(E, { id: 'fallen', x: 12, z: 2.3, r: 1.3, label: 'Look', when: () => !S.ch.kElephant, act: () => say(['A tall clock, fallen flat across the workshop door. Far too heavy to lift.', S.ch.kElias ? 'Something with a lot of determination could push it, though.' : 'You\'d need something very strong. Or very stubborn.']) });
+      W.addThing(E, { id: 'elephant', x: 8.4, z: 2.6, r: 1.1, label: 'Look', when: () => !S.ch.kElephant,
+        act: () => say(['A clockwork elephant, tin, with a red saddle and a winding key in its side. It\'s facing the fallen clock, as if it has been waiting a hundred years to give it a shove.', S.spells.includes('wind') ? '(Pick Wind and CAST at it.)' : 'It needs winding.']),
+        onWind: () => { if (S.ch.kElephant) return false; Clock.windElephant(rt); return true; } });
+      W.addThing(E, { id: 'mouse', x: 6.6, z: 13.6, r: 1.0, label: 'Take', find: 'k-mouse', glint: true, reach: [6.6, 13.2], act: () => { if (S.found['k-mouse']) return say(['Sawdust.']); findItem('k-mouse', { keep: 'mouse' }); } });
+      rt.main = gNpc(W, E, 'mainspring', { x: 20.2, z: 13.4, dir: 2, cat: true, name: NAMES.mainspring, bumps: false, hidden: !!S.ch.home3, talk: () => Clock.talkMainspring() });
+      W.addThing(E, { id: 'hole', x: 2.2, z: 1.2, r: 1.0, label: 'Look', catLabel: 'Squeeze', act: () => say(['A mousehole by the regulator. Only a cat would fit. Possibly only a mouse.']),
+        catAct: () => { if (!S.ch.kMain) return say([NAMES.soot + ' sniffs the mousehole. Something in there ticks. He wants to know what first.']); Game.goRoom('clock_walls', 'walls-out'); } });
+      gMinutes(W, E, [[9, 10, [6.5, 8.6, 13, 12]]]);
+      kPipSpot(W, 1, 22.6, 2.4);
+    } else {
+      rt.elias = gNpc(W, E, 'elias', { x: 13.6, z: 6.8, dir: 1, name: 'Elias Hollow', hidden: !!S.ch.kGave, talk: () => Clock.talkElias() });
+      gNpc(W, E, 'mainspring', { x: 21.2, z: 13.8, dir: 3, cat: true, name: NAMES.mainspring, bumps: false, catSay: ['"Mrrr. (Warm. Busy being warm. Go away.)"'], say: ['A big brown tabby, asleep in front of the stove with all four paws in the air. "Mrrrrrr."'] });
+      gNpc(W, E, 'gent', { x: 9.6, z: 12.4, dir: 1, name: 'A customer', say: ['"I\'m here for my watch. It\'s been here since March. He says it\'s nearly ready. He said that in March."'] });
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (rt.elias) rt.elias.hidden = !!S.ch.kGave;
+    if (rt.main) rt.main.hidden = !!S.ch.home3;
+    if (rt.fallenSolid && S.ch.kElephant && !rt.ele.walk) { const L = World.solids[era], i = L.indexOf(rt.fallenSolid); if (i >= 0) L.splice(i, 1); rt.fallenSolid = null; }
+    if (rt.ele && rt.ele.walk) {
+      const w = rt.ele.walk; w.t += dt;
+      if (w.t < 2.2) { rt.ele.position.x = lerp(8.4, 11.2, w.t / 2.2); rt.ele.position.z = lerp(2.6, 2.1, w.t / 2.2); rt.ele.rotation.y = -0.25; }
+      else if (w.t < 4.6) { const k = smooth((w.t - 2.2) / 2.4); rt.ele.position.x = lerp(11.2, 14.0, k); rt.fallen.position.x = lerp(12, 15.4, k); rt.fallen.position.z = lerp(1.25, 2.0, k); if ((rt.t * 6 | 0) % 2 && Math.random() < 0.2) Fx.puff(rt.fallen.position.x - 1.4, 0.2, 1.6, '#8a86a0', 2); }
+      else { rt.ele.walk = null; }
+    }
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (era === '1893' && rt.clocks) for (const c of rt.clocks) c.pend.rotation.z = Math.sin(t * 2.6 + c.ph) * 0.22;
+    if (rt.ele && rt.ele.walk) { rt.ele.position.y = Math.abs(Math.sin(t * 9)) * 0.06; if (rt.eleKey) rt.eleKey.rotation.x = t * 6; if (rt.trunk) rt.trunk.rotation.z = 0.3 + Math.sin(t * 5) * 0.3; }
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= INSIDE THE WALLS (cats only) =================
+   Beams between the wall-spaces of the old shop. Lost: the boards between some beams have rotted
+   away ('T': a drop into the dark works). Then: the boards are whole, but long pendulums swing down
+   through some of the wall-spaces ('P') and block the way. The same shape as under the pier. */
+const WALLS_MAP = [
+  '......................',
+  '..............#######.',
+  '..............#######.',
+  '..................PPP.',
+  '..................###.',
+  '..................###.',
+  '..................TTT.',
+  '..................TTT.',
+  '..................###.',
+  '..................###.',
+  '..............#######.',
+  '#######TT####P#######.',
+  '#######TT####P#######.',
+  '#######TT####P#######.'
+];
+ROOMS.clock_walls = {
+  id: 'clock_walls', name: NAMES.shop, short: 'Inside the Walls', place: 'clock', map: [16, 8, 8, 6], w: 22, d: 14, wallH: 3, start: [1.5, 12.5],
+  times: CLOCK_TIMES, catOnly: true,
+  doors: [{ id: 'walls-out', side: 's', x: 1.5, span: 1.4, cat: true, to: 'clock_shop', back: 'shop-hole' }],
+  eras: { '1893': { light: { key: { color: '#ffc890', i: 0.3, dir: [-0.6, 1, 0.4] }, hemi: ['#d0a890', '#1a1410', 0.55], fog: ['#1a1410', 110, 220] }, title: 'Inside the walls: tick, tock' },
+    lost: { light: { key: { color: '#9fa8d8', i: 0.28, dir: [-0.3, 1, 0.6] }, hemi: ['#8a86b4', '#14162a', 0.8], fog: ['#10101e', 110, 220] }, title: 'Inside the walls: the boards have gone' } },
+  heightAt() { return 0; },
+  cell(era, x, z) { const row = WALLS_MAP[z]; if (!row) return '.'; const c = row[x] || '.'; if (c === 'T') return era === '1893' ? '#' : '.'; if (c === 'P') return '#'; return c; },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 }, K = KS[era], lost = K.lost;
+    const beamT = tex('kwbeam' + era, 16, 16, x => { Paint.wood(x, 16, 16, lost ? ['#22202a', '#34303c', '#4a4452'] : ['#3a2416', '#5e3a22', '#8a5a34'], 541); rect(x, lost ? '#2a2830' : '#2a1a10', 0, 0, 16, 1); for (let i = 0; i < 4; i++) rect(x, '#b9a46a', 2 + i * 4, 8, 1, 1); });
+    const beam = stdMat('kwbeamm' + era, { map: beamT, rough: 0.85 }), brass = KProp.brass(K);
+    for (let z = 0; z < R.d; z++) {
+      let x = 0;
+      while (x < R.w) {
+        const c = R.cell(era, x, z); let x1 = x; while (x1 < R.w && R.cell(era, x1, z) === c) x1++;
+        if (c === '.') W.pits[era].push({ x, z, w: x1 - x, d: 1 });
+        else b.add(boxGeo(x1 - x, 0.3, 1), beam, (x + x1) / 2, -0.15, z + 0.5, { cast: true });
+        x = x1;
+      }
+    }
+    // far below: the dark, and big slow gears turning in it
+    { const dark = new THREE.Mesh(new THREE.PlaneGeometry(R.w + 30, R.d + 30), new THREE.MeshBasicMaterial({ color: lost ? 0x0a0816 : 0x120a06 })); dark.rotation.x = -Math.PI / 2; dark.position.set(R.w / 2, -3, R.d / 2); g.add(dark); }
+    rt.gears = [];
+    for (const [x, z, r0] of [[5, 5, 2.2], [11, 8, 1.6], [3, 1.5, 1.2], [16, 6, 1.4], [9, 2.5, 1.0]]) {
+      const gr = new THREE.Group(); gr.position.set(x, -1.6, z); g.add(gr); rt.gears.push(gr);
+      const gm = colMat(lost ? '#4e4a3e' : '#8a6a2a', { metal: 0.6, rough: 0.4 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r0, 0.12, 4, 24), gm); ring.rotation.x = Math.PI / 2; gr.add(ring);
+      for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, t0 = new THREE.Mesh(boxGeo(0.22, 0.14, 0.3), gm); t0.position.set(Math.cos(a) * (r0 + 0.18), 0, Math.sin(a) * (r0 + 0.18)); t0.rotation.y = -a; gr.add(t0); }
+      for (let i = 0; i < 4; i++) { const sp = new THREE.Mesh(boxGeo(r0 * 2, 0.08, 0.12), gm); sp.rotation.y = i * Math.PI / 4; gr.add(sp); }
+    }
+    // laths and studs rising up the back of the wall-space
+    const lath = colMat(lost ? '#2e2a36' : '#5a3e28', { rough: 1 });
+    for (let x = 0.5; x < R.w; x += 2.5) b.add(boxGeo(0.2, 3.4, 0.2), lath, x, 1.2, 0.2, { cast: true });
+    for (let y = 0.6; y < 3; y += 0.45) b.add(boxGeo(R.w, 0.06, 0.04), lath, R.w / 2, y, 0.08);
+    // the pendulums (Then): long rods with brass bobs swinging down through the beams, and they block the way
+    rt.pends = [];
+    if (!lost) for (let z = 0; z < R.d; z++) for (let x = 0; x < R.w; x++) if (WALLS_MAP[z][x] === 'P') {
+      const p = new THREE.Group(); p.position.set(x + 0.5, 3.2, z + 0.5); g.add(p);
+      const rod = new THREE.Mesh(boxGeo(0.09, 2.7, 0.09), brass); rod.position.y = -1.35; p.add(rod);
+      const bob = new THREE.Mesh(cylGeo(0.46, 0.46, 0.12, 16), glowMat('#e0ac3c', 0.5)); bob.rotation.x = Math.PI / 2; bob.position.y = -2.75; bob.castShadow = true; p.add(bob);
+      rt.pends.push({ p, ph: x * 0.7 + z * 1.3 });
+      W.addSolid(era, x, z, 1, 1, 'pendulum');
+    }
+    // light seeping through the cracks
+    for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 1.6), addMat(lost ? '#8a86d8' : '#ffd9a0', 0.09)); m.rotation.x = -Math.PI / 2; m.position.set(2 + i * 2.5, 0.03, 4 + (i % 3) * 3); g.add(m); }
+    { const glow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 16), addMat('#ffe9a8', 0.25)); glow.rotation.x = -Math.PI / 2; glow.position.set(1.5, 0.02, 13.4); g.add(glow); }
+    W.addSource(era, { id: 'cracks', x: 11, z: 7, y: 3, color: lost ? '#9fa8ff' : '#ffd9a0', i: lost ? 6 : 7, dist: 16, big: true, shadow: true });
+    W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: lost ? '#c8c0ff' : '#ffe2c0', i: 1.8, dist: 5, always: true, hero: true });
+    // the back of the Cuckoo's clock, at the far end: a big wooden box with a brass latch
+    { const wd = KProp.wood(K); b.add(boxGeo(3.2, 2.6, 0.6), wd, 19.5, 1.3, 0.3, { cast: true }); b.add(boxGeo(3.4, 0.2, 0.8), wd, 19.5, 2.7, 0.3); W.addSolid(era, 17.9, 0, 3.2, 0.6, 'clockback');
+      rt.latch = new THREE.Group(); rt.latch.position.set(19.5, 0.6, 0.65); g.add(rt.latch);
+      const lb = new THREE.Mesh(boxGeo(0.5, 0.08, 0.08), brass); lb.position.x = 0.2; lb.castShadow = true; rt.latch.add(lb);
+      const lk = new THREE.Mesh(boxGeo(0.12, 0.2, 0.12), brass); rt.latch.add(lk);
+      if (S.ch.kLatch) rt.latch.rotation.z = 1.2; }
+    this.dress(era, g, b, W, rt, K);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, K) {
+    const E = era, lost = K.lost;
+    W.addThing(E, { id: 'gap', x: 7.5, z: 12.5, cy: 0, r: 1.3, catLabel: 'Look', catAct: () => say(lost ? ['The boards have rotted away here. Too wide a gap to pounce. In another time they might still be whole.'] : ['Boards across the gap, dusty with a hundred years of mouse traffic. Well. Not yet a hundred.']) });
+    W.addThing(E, { id: 'pend', x: 13.5, z: 12.5, cy: 0, r: 1.3, catLabel: 'Look', catAct: () => say(lost ? ['A stopped pendulum hangs in the dark, very still.'] : ['A long pendulum swings down through the wall-space: tick... tock... It is very much in the way.']) });
+    W.addThing(E, { id: 'latch', x: 19.5, z: 1.2, cy: 0, r: 1.2, catLabel: 'Swat', when: () => !S.ch.kLatch, catAct: () => Clock.swatLatch(rt) });
+    W.addThing(E, { id: 'clockback', x: 18.2, z: 1.2, cy: 0, r: 1.0, catLabel: 'Listen', catAct: () => say(lost ? ['Through the wood, something enormous is snoring. "Cuuuu... kooo... cuuuu... kooo..."'] : ['Behind the wood: a brand-new clock, ticking very proudly.']) });
+    if (lost) {
+      W.addThing(E, { id: 'carol', x: 4.6, z: 11.4, cy: 0, r: 1.0, catLabel: 'Take', find: 'k-carol', glint: true, reach: [4.6, 11.6], catAct: () => { if (S.found['k-carol']) return say(['Dust, and a mouse\'s opinion of you.']); findItem('k-carol', { keep: 'carol' }); } });
+      gMinutes(W, E, [[16, 1.5, [14, 1, 17.6, 2.9]], [19.5, 9, [18, 8, 20.9, 10.9]]]);
+    }
+  },
+  update(era, dt, t, W) { const rt = W.rt[era]; if (!rt) return; rt.t += dt; if (rt.latch && rt.latchK !== undefined) { rt.latchK = Math.min(1, rt.latchK + dt * 3); rt.latch.rotation.z = rt.latchK * 1.2; } },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    for (const p of rt.pends) p.p.rotation.x = Math.sin(t * 1.8 + p.ph) * 0.18;
+    rt.gears.forEach((gr, i) => { gr.rotation.y = (era === 'lost' ? 0.02 : 0.3) * t * (i % 2 ? 1 : -1) * (1 + i * 0.2); });
+  }
+};
+
+/* ================= THE WORKSHOP ================= */
+ROOMS.clock_works = {
+  id: 'clock_works', name: NAMES.shop, short: 'The Workshop', place: 'clock', map: [4, 0, 12, 8], w: 22, d: 16, wallH: 5, start: [11, 14.4],
+  times: CLOCK_TIMES, eras: clockEras('shop'),
+  doors: [{ id: 'works-s', side: 's', x: 11, span: 2, to: 'clock_shop', back: 'shop-n', when: () => Clock.cuckooHold() }],
+  floorRough: { '1893': 0.7, lost: 0.85 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { GPaint.boards(x, w, h, G, 561); const r = RNG(563); for (let i = 0; i < 60; i++) rect(x, G.lost ? '#5e5a6c' : '#d9a441', r.int(180, 330), r.int(40, 90), 1, 1); },
+  wall(x, era, G, Wp, Hp, yRow) {
+    GPaint.brick(x, Wp, Hp, G, 565);
+    gWainscot(x, G, Wp, Hp, yRow, 0.9);
+    // the tool rack over the bench, the window (snow outside in Then; the Hour's sky in the Lost time)
+    const ty = yRow(3.0); rect(x, G.wood[1], 236, ty, 90, 6); for (let i = 0; i < 12; i++) { const px = 240 + i * 7; rect(x, '#8a8a98', px, ty + 6, 1, 10 + (i % 3) * 3); rect(x, G.wood[0], px - 1, ty + 16 + (i % 3) * 3, 3, 3); }
+    const wx = 40, wy = yRow(4.4); rect(x, G.wood[0], wx - 2, wy - 2, 44, 34); rect(x, G.lost ? '#1a1838' : '#1a2448', wx, wy, 40, 30); rect(x, G.wood[0], wx + 19, wy, 2, 30); rect(x, G.wood[0], wx, wy + 14, 40, 2);
+    if (!G.lost) { const r = RNG(567); for (let i = 0; i < 24; i++) rect(x, '#e8eef8', wx + r.int(0, 39), wy + r.int(0, 29), 1, 1); rect(x, '#e8eef8', wx, wy + 27, 40, 3); }
+    // drawings of the great clock pinned up: a face with a cat drawn in the corner
+    rect(x, '#e8dcc0', 120, yRow(3.6), 26, 20); pxCircle(x, 133, yRow(3.6) + 10, 6, '#3a2a20'); pxCircle(x, 133, yRow(3.6) + 10, 5, '#e8dcc0'); rect(x, '#1a1520', 141, yRow(3.6) + 15, 3, 3); rect(x, '#1a1520', 141, yRow(3.6) + 14, 1, 1); rect(x, '#1a1520', 143, yRow(3.6) + 14, 1, 1);
+  },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const K = TShell.build(R, era, g, b, W, { G: KS, drift: 6 });
+    const lost = K.lost, wd = KProp.wood(K), br = KProp.brass(K);
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    // the great clock for the manor, with no face yet: Old Tock
+    rt.tock = KProp.tallClock(g, b, W, era, K, 4.0, 1.4, { h: 3.0, w: 1.1, face: false });
+    rt.tockFace = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18), KProp.face(K, 'tock')); rt.tockFace.position.set(4.0, 3.15, 1.71); g.add(rt.tockFace);
+    rt.tockFace.visible = !lost && !!S.ch.kTick;
+    { const plateM = new THREE.Mesh(boxGeo(0.5, 0.18, 0.02), colMat(lost ? '#5e5440' : '#e0ac3c', { metal: 0.6, rough: 0.3 })); plateM.position.set(4.0, 0.9, 1.7); g.add(plateM); }
+    // the winding key, lost on top of the case (Lost time)
+    if (lost) { rt.key = new THREE.Group(); rt.key.position.set(4.0, 4.05, 1.4); g.add(rt.key); const km = colMat('#e0ac3c', { metal: 0.7, rough: 0.3 }); const bow = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 5, 12), km); rt.key.add(bow); const st = new THREE.Mesh(boxGeo(0.35, 0.05, 0.05), km); st.position.x = 0.25; rt.key.add(st); rt.key.visible = !S.found['k-key']; }
+    // the workbench under the tool rack, a lathe, a stool
+    KProp.counter(b, W, era, K, 14.6, 1.6, 5.6, 1.2, 0.95);
+    b.add(boxGeo(1.0, 0.4, 0.4), colMat('#3a3a44', { metal: 0.5, rough: 0.4 }), 16.0, 1.2, 2.2, { cast: true }); b.add(cylGeo(0.14, 0.14, 0.3, 10), br, 16.6, 1.2, 2.2, { rz: Math.PI / 2 });
+    KProp.bracket(g, b, K, 18.6, 1.01, 2.2);
+    for (let i = 0; i < 6; i++) b.add(cylGeo(0.06 + i * 0.02, 0.06 + i * 0.02, 0.02, 12), br, 19.4 + (i % 3) * 0.3, 1.0, 1.9 + (i > 2 ? 0.4 : 0));
+    b.add(cylGeo(0.25, 0.25, 0.6, 10), wd, 17.2, 0.3, 3.6, { cast: true });
+    // a crate of springs, a shelf of half-made clocks along the east
+    KProp.clockShelf(g, b, W, era, K, 17.2, 13.6, 4.2);
+    b.add(boxGeo(1.2, 0.8, 0.9), wd, 2.2, 0.4, 13.4, { cast: true }); W.addSolid(era, 1.6, 12.95, 1.2, 0.9, 'crate');
+    // the lamp over the bench
+    { const gl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), lost ? colMat('#4a4458') : glowMat('#ffe2a0', 1.8)); gl.position.set(17.4, 2.8, 3.2); g.add(gl); if (!lost) W.addSource(era, { id: 'benchlamp', x: 17.4, z: 3.4, y: 2.6, color: '#ffd9a0', i: 9, dist: 9, shadow: true }); }
+    // the Cuckoo's clock on the north wall, and the bird inside it
+    rt.cuckoo = Cuckoo.build(era, g, W, rt, K);
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, K);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, K) {
+    const E = era, lost = K.lost;
+    W.addThing(E, { id: 'tock', x: 4.0, z: 2.4, r: 1.2, label: 'Look', act: () => Clock.lookTock(lost) });
+    W.addThing(E, { id: 'bench', x: 17.4, z: 3.2, r: 1.3, label: 'Look', act: () => say(lost ? ['The workbench, under a hundred years of dust. A pair of spectacles, folded, as if somebody just stepped out.'] : ['Tiny screwdrivers, tweezers, a jar of springs, a teacup gone cold. A drawing of a clock face, with a small black cat sketched in the corner.']) });
+    W.addThing(E, { id: 'cuckooclock', x: 11, z: 1.4, r: 1.3, label: 'Look', when: () => !Clock.bossOn(), act: () => say(lost ? (S.ch.kWon ? ['The great cuckoo clock, wound right at last, ticking contentedly to itself.'] : S.ch.kLatch ? ['The doors are open a crack. Something in there is muttering "cuckoo" in a very bad mood.'] : ['A great cuckoo clock for a town hall, with a little carved house on top. Its doors are shut tight. From inside: a snore, in two notes. "Cuuu... kooo."']) : ['A great cuckoo clock, carved like a little house, for the town hall. Elias is very proud of it. "Loudest cuckoo in the county," he says.']) });
+    if (lost) {
+      W.addThing(E, { id: 'key', x: 4.0, z: 1.9, y: 3.6, r: 1.4, label: 'Look', fetchR: 1.2, noReach: true, find: 'k-key', glint: () => !S.found['k-key'] && !!S.ch.kElias,
+        act: () => say(S.found['k-key'] ? ['The top of the great clock\'s case. Dust, and the shape of a key where a key used to be.'] : ['On top of the great clock\'s case, far too high to reach: a big brass winding key!', S.spells.includes('fetch') ? '(A Fetch would bring it down.)' : '']),
+        onFetch: () => { if (S.found['k-key']) return false; return () => Clock.gotKey(rt); } });
+      W.addThing(E, { id: 'plate', x: 9.0, z: 10.4, r: 1.0, label: 'Take', find: 'k-plate', glint: true, reach: [9.0, 10.0], act: () => { if (S.found['k-plate']) return say(['Sawdust.']); findItem('k-plate', { keep: 'plate' }); } });
+      kPipSpot(W, 2, 20.4, 9.4);
+      if (!S.ch.kLately && !S.ch.home3) rt.lately = gNpc(W, E, 'lately', { x: 11, z: 12.6, dir: 0, hidden: !S.ch.kWon, talk: () => Clock.talkLately() });
+    } else {
+      rt.elias = gNpc(W, E, 'elias', { x: 6.0, z: 3.4, dir: 3, name: 'Elias Hollow', hidden: !S.ch.kGave, talk: () => Clock.talkElias() });
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (rt.cuckoo) Cuckoo.update(rt.cuckoo, era, dt);
+    if (rt.elias) rt.elias.hidden = !S.ch.kGave;
+    if (rt.tockFace) rt.tockFace.visible = era === '1893' && !!S.ch.kTick;
+    if (rt.key) rt.key.visible = !S.found['k-key'];
+    if (rt.lately && rt.lately.hidden && S.ch.kWon && !S.ch.kLately && !rt.latelyShown) { rt.latelyShown = true; rt.lately.hidden = false; Fx.puff(rt.lately.x, 0.8, rt.lately.z, '#9a9ca6', 8); }
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.cuckoo) Cuckoo.anim(rt.cuckoo, era, t);
+    if (rt.tock) rt.tock.pend.rotation.z = era === '1893' && S.ch.kTick ? Math.sin(t * 2.2) * 0.2 : 0;
+    if (rt.key) { rt.key.rotation.y = t * 0.6; rt.key.position.y = 4.05 + Math.sin(t * 2) * 0.03; }
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ---- 29_clock_story.js ---- */
+/* ===== THE STORY: Chapter Three, the Clockmaker's Shop =====
+   Behind the Foyer's landing door, once Chapter Two is done. Every step is a flag in S.ch starting
+   with k (plus hour5, hour6, home3). Tinker's Row, December 1892: Elias Hollow is finishing Old Tock.
+   The Cuckoo (a great town-hall cuckoo clock) swallowed Hours V and VI, and it is run from here as
+   Story.boss, like the Gull. At the end of this file the Story hooks are wrapped again so that, once
+   Chapter Two is done, Clock is asked before Pier. */
+
+Object.assign(KEEPSAKES, {
+  mitten: { name: 'Red Mitten', text: 'A child\'s knitted mitten, red with a white star. It has been lying in the snow on Tinker\'s Row since 1892, and it is still slightly warm.', icon: 'glove' },
+  chestnut: { name: 'Roast Chestnut', text: 'One hot chestnut, rolled off the brazier a hundred and thirty years ago. The Hour kept it hot. Don\'t eat it. Or do; it\'s yours.', icon: 'chestnut' },
+  carol: { name: 'Carol Sheet', text: 'GOD REST YE MERRY, GENTLEMEN, in a careful hand, with "(high bit: Ada)" pencilled in the margin.', icon: 'note' },
+  mouse: { name: 'Clockwork Mouse', text: 'Tin, with a key in its back and one ear missing. Wind it and it runs in a circle, very fast, and then sits down, puzzled.', icon: 'mouse' },
+  loupe: { name: "Elias's Loupe", text: 'A clockmaker\'s eyeglass, brass, a bit scratched. "For the small things," Elias said. "The small things are where the clocks are."', icon: 'loupe' },
+  plate: { name: 'Brass Maker\'s Plate', text: 'MADE BY E. HOLLOW, 1892, FOR BLACKTHORN HOUSE. A spare, never fixed to anything. Now it\'s Old Tock\'s birth certificate.', icon: 'plate' }
+});
+Object.assign(CLUES, {
+  wentup: { title: 'Up the stairs', text: 'Old Tock: "FIVE and SIX went UP. Up the stairs, through the landing door. I heard ticking. Not mine. LOTS of ticking."' },
+  whereMade: { title: 'Where Old Tock was made', text: 'Behind the landing door: Hollow & Son, Clockmakers, on Tinker\'s Row, in December 1892. Elias Hollow is finishing a great clock for Blackthorn House.' },
+  grandfather: { title: '"Your grandfather, perhaps"', text: 'Elias looked hard at Soot. "I knew a cat just like you, when I was a boy. Same gold eyes. Your grandfather, perhaps." Soot did not say anything. He never does.' },
+  cuckoo: { title: 'The Cuckoo', text: 'Mainspring, the shop cat: "The big cuckoo clock swallowed them. Two warm gold things, right down the hatch. Now it won\'t come out. Knock its latch, from inside the walls."' },
+  halfway: { title: 'Halfway', text: 'Mr. Lately, in the Lost workshop: "Six. Halfway. That\'s the point where people usually start to wonder who wound the clock in the first place."' }
+});
+PLACES.clock = { name: NAMES.shop, blurb: 'Hollow & Son, Clockmakers, on Tinker\'s Row. Then: a snowy night in December 1892, a hundred clocks ticking. Lost: the Row was pulled down for the railway in 1902; every clock has stopped, and the snow falls up.' };
+CATS.mainspring = { name: NAMES.mainspring, atlas: () => npcAtlas('mainspring'), frame: 'i0', hint: 'The clockmaker had a cat. Cats are kept by the Hour, too.',
+  text: () => 'Elias Hollow\'s shop cat: a big brown tabby who knows every inch inside the walls. In 1892 he sleeps by the stove with his paws in the air. ' + (S.ch.home3 ? 'He sleeps by Old Tock now, and says the tick is "acceptable".' : 'In the Lost time he waits by the cold stove.'),
+  home: ['"Acceptable tick. Slightly fast. I\'ve told him."', '"I sat on this clock\'s drawings, you know. Before he was a clock. Paw print on the left corner. That\'s me."', '"Warm here. Warmer than the walls. I\'ll allow it."'] };
+CATS.pip = { name: NAMES.pip, atlas: () => npcAtlas('pip'), frame: 'i0', hint: 'Something very small and ginger is living in the clock cases on Tinker\'s Row, in the Lost time. Three times.',
+  text: () => 'A ginger kitten no bigger than a teacup, who lived inside broken clock cases on the Lost Row. He thinks every tick is a mouse.',
+  home: ['"Mip! (There\'s a mouse in the big clock. It goes TICK. I will get it.)"', '"Mip. (Pebble says I\'m small. Pebble is ALSO small.)"', '"Mip mip! (The pendulum! It\'s getting away! Again!)"'] };
+
+const CLOCK_KEEPS = ['mitten', 'chestnut', 'carol', 'mouse', 'loupe', 'plate'];
+TASKS.push(
+  { id: 'pip', text: () => 'Catch up with the kitten hiding in the clock cases, three times', of: 3, wisps: 10, prog: () => S.ch.kp || 0, show: () => !!S.ch.kIntro },
+  { id: 'kkeeps', text: () => 'Find four keepsakes on Tinker\'s Row', of: 4, wisps: 8, prog: () => CLOCK_KEEPS.filter(k => S.keep.includes(k)).length, show: () => !!S.ch.kIntro }
+);
+const TOCK_UP = ['"FIVE and SIX went UP. Up the stairs, through the landing door. I heard ticking. Not mine. LOTS of ticking."', '"The landing door is OPEN. I opened it. Well. It opened. I was nearby."', '"Up you go. Mind the stairs. I would, if I had legs."'];
+const TOCK_SIX = ['"FIVE! SIX! I can count to SIX! That\'s HALF! I am HALF A CLOCK!"', '"Six more. The doors are humming again. Louder this time."', '"Elias made me. Did you know? Of course you know. You were THERE. Weren\'t you? Somebody was."'];
+
+const isClock = id => !!id && id.slice(0, 6) === 'clock_';
+const Clock = {
+  homeGo: false, said: {},
+  active() { return !!(S && S.ch.home2); },
+  start() {
+    this.homeGo = false; this.said = {};
+    TOCK_HOME.splice(0, TOCK_HOME.length, ...(S.ch.home3 ? TOCK_SIX : TOCK_UP));
+  },
+
+  /* ---- a room was walked into ---- */
+  arrive(id, era, first, from, loading) {
+    const c = S.ch;
+    if (id === 'foyer') { if (c.home2 && !c.wentup) { c.wentup = 1; S.clues.wentup = 1; } if (c.hour6 && !c.home3) this.homeScene(); return true; }
+    if (!isClock(id)) return false;
+    if (id !== 'clock_works' && Story.boss && Story.boss.cuckoo) Story.boss = null;
+    if (id === 'clock_street' && !c.kIntro) { this.intro(); return true; }
+    if (id === 'clock_shop' && era === '1893' && c.kBell && !c.kHello && !loading) { this.hello(); return true; }
+    if (id === 'clock_walls' && !c.wallsIntro) { c.wallsIntro = 1; say(['Inside the walls: beams between the wall-spaces, and the dark below, where the big slow gears turn.', 'Where the boards have rotted away, flip to 1892. Where a pendulum swings across the way, flip back.']); return true; }
+    if (id === 'clock_works') {
+      if (era === '1893' && c.kGave && !c.kTick && !loading) { this.firstTick(); return true; }
+      if (c.kLatch && !c.kWon) this.cuckooStart(!!c.kcIntro);
+      else if (first && era === 'lost' && !loading && !c.kLatch) say(['The workshop. Benches, tools, drawings pinned to the bricks, and a great cuckoo clock on the north wall, carved like a little house.', 'In the corner stands a tall clock case with no face. Its shape is very, very familiar.']);
+      return true;
+    }
+    return true;
+  },
+  intro() {
+    S.ch.kIntro = 1; saveNow('story');
+    Script.run([
+      { wait: 0.6 },
+      { say: ['Up the stairs, through the landing door... and out into a street. Cobbles. Shopfronts. Snow.', 'Snow falling UP, out of the cobbles, into a sky full of slow clock numerals.'] },
+      { say: ['"A street? Upstairs? ...I\'ve stopped asking."'], who: J() },
+      { say: ['Over the middle shop, in faded gold: HOLLOW & SON, CLOCKS. ' + NAMES.soot + ' stares at it for a long time.'] }
+    ]);
+  },
+  onFlip(from, to, first) {
+    const id = World.room.id, B = this.bossOn();
+    if (!isClock(id)) return false;
+    if (B) { if (to === B.era && B.phase === 'fight') { B.atk = null; B.atkT = 1.8; } return true; }
+    if (!first) return true;
+    if (id === 'clock_street' && to === '1893') say(['December 1892. The same street on a snowy night: gas lamps, carols, hot chestnuts, and every window lit.', 'In the clockmaker\'s window, a hundred clocks all say nearly ten past seven.']);
+    else if (id === 'clock_shop' && to === 'lost') say(['The shop in the Lost time: every clock stopped, dust on the counter, snow drifting up through the floorboards.', 'A tall clock has fallen right across the workshop door.']);
+    else if (id === 'clock_walls') Ui.toast(to === '1893' ? '1892: the boards are whole. But the pendulums are swinging.' : 'The Lost time: the pendulums are still. But the boards have rotted away.');
+    return true;
+  },
+
+  /* ---- the street ---- */
+  rangBell() {
+    const rt = World.rt['1893']; if (rt) rt.ring = 1.2;
+    S.ch.kBell = 1; Snd.sfx('chime'); saveNow('story');
+    Script.run([
+      { wait: 0.8 },
+      { say: ['DING-A-LING! The card catches the bell square on, and it rings out over the whole Row. The carolers lose their place.'] },
+      { say: ['"Coming! Coming! Mind the step, I\'m coming!"'], who: 'Elias Hollow' },
+      { do: () => Snd.sfx('door') },
+      { say: ['The shop door swings open. Warm light, and the sound of a hundred clocks ticking.'] }
+    ]);
+  },
+  talkLamplighter() {
+    const L = ['"Evening, miss. Last one on the Row, then home for my tea."', '"Old Hollow\'s been at it all year, on that great clock of his. Never seen him so pleased with anything. Or so grumpy."', '"Fell asleep on my ladder once. Woke up and the snow was falling the wrong way. Never told nobody."'];
+    say([L[(this.said.lamp = (this.said.lamp || 0) + 1) % L.length]], NPC_NAMES.lamplighter);
+  },
+
+  /* ---- the shop: Elias ---- */
+  hello() {
+    S.ch.kHello = 1; saveNow('story');
+    Script.run([
+      { wait: 0.4 },
+      { say: ['A thin man in a leather apron, spectacles pushed up into white hair, a screwdriver behind each ear.'] },
+      { say: ['"Shop\'s closed, really, miss. It\'s Christmas Eve, nearly. But you rang so well. Nobody rings like that."'], who: 'Elias Hollow' },
+      { say: ['He sees ' + NAMES.soot + ', and stops.'] }
+    ]);
+  },
+  talkElias() {
+    const c = S.ch, E = 'Elias Hollow', rt = World.rt['1893'];
+    if (Game.era !== '1893') return;
+    if (c.kWon) {
+      if (!c.kLoupe) {
+        Script.run([
+          { say: ['"Five o\'clock. Six o\'clock. It strikes them now, bold as brass, and I don\'t know how you did it and I\'m not going to ask."'], who: E },
+          { say: ['"Here. My loupe. For the small things. The small things are where the clocks are."', '"Look after the big one, would you? Wherever it ends up. I\'ve a feeling it\'ll need looking after."'], who: E },
+          { do: () => { c.kLoupe = 1; findItem('k-loupe', { keep: 'loupe' }); } }
+        ]);
+        return;
+      }
+      return say([['"Merry Christmas, miss. And you, cat. Especially you."', '"I\'ll put a cat on the dial, I think. Small. In the corner. Nobody will notice."'][(this.said.e = (this.said.e || 0) + 1) % 2]], E);
+    }
+    if (!c.kElias) {
+      Script.run([
+        { say: ['"That cat. Look at him. Gold eyes, and that tail."', '"I knew a cat just like you, when I was a boy. He used to sit on my father\'s bench. Same eyes. Your grandfather, perhaps."'], who: E },
+        { say: [NAMES.soot + ' says nothing at all, very carefully.'] },
+        { say: ['"I\'m Elias. Hollow. Of Hollow & Son, except there isn\'t a son, there\'s only me and Mainspring, and he doesn\'t do much."', '"I\'m finishing a great clock for the big house on the hill. Blackthorn House. Only, I can\'t wind it. I\'ve lost the winding key. Put it down somewhere in the workshop, and it\'s gone, as if time swallowed it."'], who: E },
+        { say: ['"You want to see a trick? Every clockmaker knows it. You can\'t wind a thing that\'s far away... unless you can."', '"Turn your hand like a key. Feel for the spring. And... WIND!"'], who: E },
+        { do: () => { c.kElias = 1; S.clues.whereMade = 1; S.clues.grandfather = 1; Magic.learn('wind'); Snd.sfx('task'); saveNow('story'); } },
+        { do: () => Game.itemGet({ title: 'Wind', text: 'A little gold key of light: it flies out and winds whatever it hits. Clockwork wakes up, springs spring, and dizzy things get wound right round. Pick it with the spell arrows, then CAST.', icon: 'wind', isHelp: true }) }
+      ]);
+      return;
+    }
+    if (!c.kGave) {
+      if (S.found['k-key']) {
+        Script.run([
+          { say: ['"My KEY! Where in the world... no. Don\'t tell me. I have a feeling the answer is \'not in the world\'."'], who: E },
+          { say: ['"Come through, both of you. Let\'s see if she ticks."'], who: E },
+          { do: () => { c.kGave = 1; Snd.sfx('item'); saveNow('story'); const e = rt && rt.elias; if (e) e.walkTo(12, 2.0, 1.6); } },
+          { wait: 1.2 },
+          { do: () => { const e = rt && rt.elias; if (e) { e.wt = null; e.walking = false; e.hidden = true; } } }
+        ]);
+        return;
+      }
+      return say([['"The winding key: brass, as long as your hand. I had it this morning. I\'d swear to it."', '"Things get lost in this shop. Then they turn up, years later, on top of something. Funny, that."', '"Not the workshop, I\'m afraid, miss. Clockmaker\'s secrets."'][(this.said.k = (this.said.k || 0) + 1) % 3]], E);
+    }
+    say(['"Through there, in the workshop. Come on!"'], E);
+  },
+
+  /* ---- the Lost shop: the tin elephant ---- */
+  windElephant(rt) {
+    if (S.ch.kElephant) return;
+    S.ch.kElephant = 1; saveNow('story');
+    rt.ele.walk = { t: 0 };
+    Snd.sfx('whirr');
+    Script.run([
+      { wait: 0.4 },
+      { say: ['The gold key of light clicks into the elephant\'s side and turns, and turns. Something inside it goes TCHK-TCHK-TCHK.'] },
+      { until: () => !rt.ele.walk },
+      { do: () => { Snd.sfx('thud'); Game.shake(2); } },
+      { say: ['The little tin elephant marches across the floor, puts its head down, and shoves the whole fallen clock out of the way. Then it sits, very pleased.', 'The workshop door is clear!'] }
+    ]);
+  },
+  lookTock(lost) {
+    const c = S.ch;
+    if (lost) return say(c.home3 ? ['The empty case, where a clock stood once. It doesn\'t matter. He\'s at home.'] : ['A tall case with no face, no hands, no works. The shape of it is Old Tock\'s exact shape.', '"That\'s... that\'s HIM. Before he was him."'], c.home3 ? null : J());
+    if (!c.kTick) return say(['A great clock with no face yet, in pale new oak. A brass plate on the front: MADE BY E. HOLLOW, 1892, FOR BLACKTHORN HOUSE.']);
+    return say([['"Tick. Tick. I\'m TICKING. Have you noticed? I\'m doing it RIGHT NOW."', '"Who are you? You look like someone I haven\'t met yet."', '"I don\'t strike. I\'m trying. Nothing comes out. It\'s like a sneeze that won\'t."'][(this.said.t = (this.said.t || 0) + 1) % 3]], 'The new clock');
+  },
+  gotKey(rt) {
+    if (S.found['k-key']) return;
+    S.found['k-key'] = Date.now(); Snd.sfx('item'); saveNow('story');
+    Game.itemGet({ title: 'The Winding Key', text: 'Brass, as long as your hand, cold from a hundred years on top of a clock. Elias lost it this morning, in 1892.', icon: 'clock' });
+  },
+
+  /* ---- the workshop, in 1892: the first tick ---- */
+  firstTick() {
+    const c = S.ch, rt = World.rt['1893'], e = rt && rt.elias;
+    c.kTick = 1; saveNow('story');
+    Script.run([
+      { do: () => { if (e) { e.hidden = false; e.x = 5.2; e.z = 3.2; e.dir = 3; } } },
+      { wait: 0.5 }, { look: [4, 3] },
+      { say: ['Elias fits the key into the great clock and turns it, slowly, eight times. He puts the face on. He gives the pendulum the tiniest push.'] },
+      { do: () => { Snd.sfx('tick'); } }, { wait: 0.6 }, { do: () => Snd.sfx('tick') }, { wait: 0.6 },
+      { say: ['"...TICK? Who said that?"', '"Oh. Me."'], who: 'The new clock' },
+      { say: ['"It TALKS?"'], who: J() },
+      { say: ['"Does it? I can\'t hear a thing, I\'m a bit deaf from the cuckoos. It ticks, though! Listen to it tick!"'], who: 'Elias Hollow' },
+      { say: ['The minute hand reaches the hour. The new clock takes a deep breath, if clocks breathe...', '...and nothing. Not a bong. Not a ding.'] },
+      { say: ['"I can\'t STRIKE. I\'ve got a strike, I can FEEL it, but there\'s nothing in it. Something took my five and my six. Something next door. Something that goes cuck..."'], who: 'The new clock' },
+      { say: ['"Hm. Well. It\'s a start." Elias scratches his head. "My old cat Mainspring knows every inch of this place, inside the walls too. If anything\'s gone missing, he\'s sat on it."'], who: 'Elias Hollow' },
+      { say: ['(Mainspring sleeps by the stove in the shop. In the Lost time, he\'s awake. Cats talk to cats...)'] },
+      { look: null }
+    ]);
+  },
+
+  /* ---- Mainspring, the shop cat (Lost time, by the cold stove) ---- */
+  talkMainspring() {
+    const c = S.ch, M = NAMES.mainspring;
+    Snd.sfx('meow2');
+    if (Game.ctl !== 'soot') { say(['A big brown tabby, wide awake, sitting by the cold stove as if waiting for it to be lit. "Mrrrrrr."', c.kTick ? '(Cats talk to cats. The gold paw prints by the stove, then the ' + NAMES.soot + ' button.)' : '(He looks at you as if you\'re early.)'], M); return; }
+    if (!c.kTick) return say(['"You\'re early. Come back when the big clock ticks. Then we\'ll talk."'], M);
+    if (!c.kMain) {
+      Script.run([
+        { say: ['"Hm. You. You\'re the cat who sits on the bench. Before me. Or after. Time\'s funny in here."'], who: M },
+        { say: ['"I\'m Mainspring. I keep this shop. I know every wall-space and beam. And I\'ll tell you who took the big clock\'s hours: the CUCKOO."', '"Town-hall clock, on the workshop wall. Greedy. Swallowed two warm gold things, right down the hatch, and shut its doors. Now it won\'t come out. Snores, in two notes."'], who: M },
+        { say: ['"Inside the walls, at the far end, there\'s the back of its clock. A brass latch. Swat that, and those doors\'ll fly open. Then it\'s your girl\'s turn."', '"Mousehole. By the regulator. Mind the gaps. Mind the pendulums."'], who: M },
+        { do: () => { S.cats.mainspring = 1; c.kMain = 1; S.clues.cuckoo = 1; Snd.sfx('task'); Ui.toast(M + ' is on the Cats page now.'); saveNow('story'); } }
+      ]);
+      return;
+    }
+    const L = c.kLatch ? ['"Doors open? Good. Now your girl gets to argue with a cuckoo. Rather her than me."', '"I\'d help. I\'m busy. Being warm. In theory."'] : ['"The mousehole, by the regulator. Off you go."', '"At the far end, the brass latch. Swat it. Like a moth."'];
+    say([L[(this.said.m = (this.said.m || 0) + 1) % L.length]], M);
+  },
+  swatLatch(rt) {
+    if (S.ch.kLatch) return;
+    S.ch.kLatch = 1; rt.latchK = 0; saveNow('story');
+    Snd.sfx('clunk'); Game.shake(2); Fx.glitter(19.5, 0.8, 1, '#ffe08a');
+    Script.run([
+      { wait: 0.5 },
+      { say: [NAMES.soot + ' swats the brass latch. It flips over with a CLACK.'] },
+      { do: () => { Snd.sfx('cuckoo'); } },
+      { say: ['From the other side of the wall, very loud and very cross: "CUCK-OO?!"'] },
+      { say: ['(The Cuckoo is awake. Press the Back button to go back to ' + J() + ', then to the workshop.)'] }
+    ]);
+  },
+  talkLately() {
+    Script.run([
+      { say: ['A grey man in a grey bowler is sitting at the workbench, polishing a pocket watch with no hands.'] },
+      { say: ['"Six. Halfway. Congratulations, truly."', '"Halfway is where people usually start to wonder who wound the clock in the first place. Do you wonder?"'], who: 'Mr. Lately' },
+      { say: ['"Who ARE you?"'], who: J() },
+      { say: ['"Late. Mostly." He tips his hat. "Mind the stairs on the way down."'], who: 'Mr. Lately' },
+      { do: () => { const r = World.rt.lost, L = r && r.lately; if (L) { Fx.puff(L.x, 1, L.z, '#9a9ca6', 16); L.hidden = true; } S.clues.halfway = 1; S.ch.kLately = 1; Snd.sfx('whirr'); Ui.toast('Written in the Casebook.'); saveNow('story'); } }
+    ]);
+  },
+  cuckooHold() { const B = this.bossOn(); return B && !S.ch.kWon && B.phase !== 'calm' ? ['A shower of cogs clatters across the doorway. "CUCK-OO!" Not until you get the hours back.'] : true; },
+
+  /* ---- Pip the kitten ---- */
+  pips() {
+    if (Game.era !== 'lost' || !World.things.lost || !isClock(World.room.id)) return;
+    const P = Game.pc();
+    for (const t of World.things.lost) {
+      const p = t.pipSpot; if (!p) continue;
+      if (p.fleeing) { if (!p.walking) { p.hidden = true; p.fleeing = false; } continue; }
+      if (p.hidden || S.cats.pip || Game.busy() || this.bossOn()) continue;
+      if (Math.hypot(P.x - p.x, P.z - p.z) > 1.7) continue;
+      S.ch.kp = (S.ch.kp || 0) + 1; const n = S.ch.kp;
+      Snd.sfx('mew'); Fx.puff(p.x, 0.3, p.z, '#e08a3a', 6);
+      p.fleeing = true;
+      const out = { clock_street: [22.6, 6.4], clock_shop: [22.6, 9.0], clock_works: [21.4, 14.6] }[World.room.id] || [p.x, p.z + 3];
+      p.walkTo(out[0], out[1], 4.5);
+      if (n >= 3) {
+        S.cats.pip = 1; Tasks.done('pip');
+        say(['The ginger kitten skids to a stop, sits, and pretends he was never running. Then he pounces on ' + NAMES.soot + '\'s tail.', '"Mip!" (' + NAMES.soot + ' says he is called Pip, that he has been living in broken clocks, and that he thinks every tick is a mouse. He is coming home.)'], NAMES.pip);
+      } else Ui.toast('A tiny ginger kitten! "Mip!" He shoots off. (' + n + ' of 3) He\'ll be in another clock case somewhere on the Row.');
+      saveNow('story');
+    }
+  },
+
+  /* ================= THE CUCKOO ================= */
+  bossOn() { const B = Story.boss; return B && B.cuckoo ? B : null; },
+  cuckooStart(resume) {
+    const st = S.ch.kc || 0;
+    const B = Story.boss = { cuckoo: true, era: st === 1 ? '1893' : 'lost', stage: st, phase: 'wait', lock: false, cam: { x: 11, z: 8, k: 0 },
+      out: 0, yaw: 0, t: 0, atkT: 2.2, atk: null, seq: 0, hz: [], n: 0, dizzyT: 0, slipK: 0, jamK: S.ch.kJam ? 1 : 0, strike: 0 };
+    if (resume) {
+      if (st >= 2) B.phase = S.ch.kJam ? 'jammed' : 'hide';
+      else B.phase = 'fight';
+      if (B.era !== Game.era) Ui.toast(B.era === '1893' ? 'The Cuckoo is in 1892. Flip after it!' : 'The Cuckoo is in the Lost time. Flip after it!');
+      return;
+    }
+    S.ch.kcIntro = 1;
+    const H = Game.hero;
+    Script.run([
+      { do: () => { if (Game.era !== 'lost') Game.sweepTo('lost', true); } },
+      { until: () => Game.era === 'lost' && !Gfx.sweep && !Game.sweepPlan },
+      { look: [11, 3] },
+      { do: () => { Snd.sfx('creak'); B.out = 0.3; } },
+      { say: ['The little doors of the great cuckoo clock creak open. Out comes a wooden bird the size of a dog, on a long folding arm, glaring.'] },
+      { do: () => { Snd.sfx('cuckoo'); Game.shake(2); } },
+      { say: ['"CUCK-OO! CUCK-OO! MINE! Five and six! I SWALLOWED them! They\'re INSIDE me now! CUCK-OO!"'], who: NAMES.cuckoo },
+      { say: ['In its wooden belly, through the cracks, two warm gold glows. Hour V... and HOUR VI.'] },
+      { say: ['"It\'s a clock that eats time! That\'s... that\'s actually quite clever. GIVE THEM BACK!"'], who: J() },
+      { say: ['Its arm can only reach so far, and it gets dizzy. When it hangs out of its house, all wobbly, WIND it.'] },
+      { do: () => { B.phase = 'fight'; B.atkT = 1.4; S.ch.kc = 0; S.entry = [11, 13.6]; H.place(11, 13.2); saveNow('story'); } },
+      { look: null }
+    ]);
+  },
+  windCuckoo() {
+    const B = this.bossOn(); if (!B || B.phase !== 'dizzy' || B.era !== Game.era) return false;
+    Snd.sfx('whirr'); Snd.sfx('cuckoo'); Game.hitStop(PHYS.hitStopBoss); Game.shake(3);
+    Fx.glitter(11, 1.8, B.out * 6 + 1, '#ffe08a'); Fx.puff(11, 1.6, B.out * 6 + 1, '#c8a878', 10);
+    B.phase = 'slip'; B.slipK = 0; B.atk = null; B.hz.length = 0; B.slipTo = B.stage === 0 ? '1893' : 'lost';
+    B.stage++; S.ch.kc = B.stage; saveNow('story');
+    say(B.stage === 1 ? ['The gold key of light catches the Cuckoo and winds it right round, and round, and round. "CUCK-CUCK-CUCK-OOOO!"', 'It spins back into its house so fast it slips out of this time altogether. Into 1892! Flip after it!'] : ['Wound again! The brand-new Cuckoo spins like a top. "Cu-cu-cu-cu..."', 'It whirls back into the Lost time and slams its doors. Flip after it!']);
+    return true;
+  },
+  catButton() {
+    const B = this.bossOn(), so = Game.soot;
+    if (!B || World.room.id !== 'clock_works') return false;
+    if (B.phase === 'hide' && B.era === Game.era) {
+      if (Math.hypot(so.x - 11, so.z - 1) > 6.5) { so.say('q', 1.4); Snd.sfx('meow'); Ui.toast(NAMES.soot + ' needs to be nearer the cuckoo clock. Walk closer, he\'ll follow.'); return true; }
+      B.phase = 'startle'; B.stT = 0; B.atk = null; B.hz.length = 0;
+      so.meowT = 0.5; so.say('star', 2); Snd.sfx('yowl'); Fx.ring(so.x, so.y + 0.4, so.z, '#ffe9a6');
+      Ui.toast('"Mrrr-OOO!"');
+      return true;
+    }
+    so.say('q', 1.4); Snd.sfx('meow');
+    Ui.toast(B.phase === 'jammed' ? 'A weight is stuck at the top of its chain! Fetch it down.' : NAMES.soot + '\'s ears are flat. He\'s waiting for the Cuckoo to hide.');
+    return true;
+  },
+  weightDown() {
+    const B = this.bossOn(); if (!B || B.phase !== 'jammed') return;
+    S.ch.kWeight = 1; B.phase = 'strike'; B.strike = 0; B.strT = 0; B.lock = true; saveNow('story');
+    Snd.sfx('thud'); Game.shake(3); Fx.puff(12.6, 1.2, 1.2, '#8a7a5a', 10);
+    Script.run([
+      { say: ['The ribbon of light hooks the weight and yanks it down. The chain runs, the wheels spin, and deep in the cuckoo clock something goes WHIRRRR...'] },
+      { until: () => B.strike >= 6 },
+      { say: ['BONG... BONG... BONG... BONG... BONG... and BONG! The great cuckoo clock strikes five, and then, coughing, six.'] },
+      { do: () => this.calm(B) }
+    ]);
+  },
+  calm(B) {
+    Script.run([
+      { do: () => { Snd.sfx('cuckoo'); Fx.puff(11, 1.6, 3, '#c8a878', 14); } },
+      { say: ['"Cuck... cuck... HUP!" The Cuckoo hiccups, and out pop two warm gold hours, bouncing across the floor to ' + J() + '\'s feet.'] },
+      { do: () => {
+        const c = S.ch; c.kWon = 1; c.hour5 = 1; c.hour6 = 1; c.carry = [5, 6]; S.hours = (S.hours || []).filter(h => h !== 5 && h !== 6);
+        Snd.sfx('hour'); Snd.sfx('applause'); Fx.glitter(Game.hero.x, 1.4, Game.hero.z, '#ffe08a'); Fx.confetti(11, 1.8, 3); saveNow('story');
+      } },
+      { do: () => Game.itemGet({ title: 'Hours V and VI', text: 'Old Tock\'s fifth and sixth hours, warm and slightly sticky. That makes six. Halfway!', icon: 'clock' }) },
+      { until: () => !Ui.card },
+      { do: () => { B.phase = 'calm'; } },
+      { say: ['"...Cuckoo." Quietly, now. It sounds almost sorry. Then it tucks its beak under its wing and goes back in, and shuts its doors, and ticks. Properly.'] },
+      { say: ['"It wasn\'t greedy. It just wanted something to say on the hour. Everybody does."'], who: J() },
+      { look: null },
+      { do: () => { B.lock = false; Story.boss = null; saveNow('story'); } }
+    ]);
+  },
+
+  /* ---- home: hours V and VI, and Mainspring (and maybe Pip) moves in ---- */
+  homeScene() {
+    if (this.homeGo || Script.active()) return; this.homeGo = true;
+    const so = Game.soot;
+    Script.run([
+      { wait: 0.6 }, { look: [5, 4] },
+      { say: ['"Old Tock! Five and six! And... I met you. When you were new."'], who: J() },
+      { say: ['"You WHAT? ...Elias. Elias Hollow. I remember his hands. I remember a girl, and a cat, and... give them HERE."'], who: NAMES.tock },
+      { do: () => { this.flyHome(); Snd.sfx('whirr'); } }, { wait: 1.5 },
+      { do: () => { S.hours = [...new Set([...(S.hours || []), 5, 6])].sort((a, b) => a - b); S.ch.carry = []; so.carry = null; Story.redrawDial(); Snd.sfx('hour'); Fx.glitter(5, 3, 1.1, '#ffe08a'); Game.shake(2); saveNow('story'); } },
+      { wait: 0.6 },
+      { do: () => { Snd.sfx('gong'); } }, { wait: 0.7 }, { do: () => Snd.sfx('gong') }, { wait: 0.7 },
+      { say: ['"FIVE! SIX! I STRUCK! Did you hear me STRIKE? I\'m HALF! I am HALF A CLOCK!"', '"Six more. Behind my doors, all over the house. They\'re humming louder now. Something knows we\'re coming."'], who: NAMES.tock },
+      { do: () => this.catsHome() },
+      { until: () => !this.mn || !this.mn.walking || Script.t > 9 },
+      { do: () => { const f = this.mn; if (f) { f.wt = null; f.walking = false; f.x = 7.6; f.z = 2.4; f.dir = 0; Snd.sfx('patter'); } const p = this.pn; if (p) { p.wt = null; p.walking = false; p.x = 8.6; p.z = 2.8; } } },
+      { say: ['"Mrrrow."'], who: NAMES.mainspring },
+      { say: [NAMES.soot + ' translates: "Acceptable tick. Slightly fast. I\'ll keep an ear on him."' + (S.cats.pip ? ' Pip is already trying to catch the pendulum.' : '')] },
+      { do: () => { S.ch.home3 = 1; S.hp = S.maxHp; S.chapter = Math.max(S.chapter || 1, 3); TOCK_HOME.splice(0, TOCK_HOME.length, ...TOCK_SIX); Ui.eraCard = { big: 'Chapter Three', small: NAMES.shop + ': done!', t: -0.4 }; Snd.sfx('task'); saveNow('story'); } },
+      { wait: 3.2 },
+      { say: ['Six hours home. Halfway. Behind the other doors, six more are waiting.'] },
+      { look: null }
+    ], () => { this.homeGo = false; });
+  },
+  catsHome() {
+    S.cats.mainspring = 1;
+    const p = this.mn = World.addPerson('now', new Npc('mainspring', { x: 13, z: 1.6, dir: 2, cat: true, name: NAMES.mainspring, bumps: false, catSay: CATS.mainspring.home }));
+    Snd.sfx('patter'); Fx.puff(13, 0.4, 1.6, '#8a5a34', 6);
+    p.walkTo(7.6, 2.4, 2.2);
+    if (S.cats.pip) { const q = this.pn = World.addPerson('now', new Npc('pip', { x: 13.6, z: 1.8, dir: 2, cat: true, name: NAMES.pip, bumps: false, catSay: CATS.pip.home })); q.walkTo(8.6, 2.8, 3.0); } else this.pn = null;
+  },
+  flyHome() { const H = Game.hero; for (const [k, n] of [[0, 5], [1, 6]]) { const a = (n % 12) / 12 * TAU; Story.fly(n, [H.x + (k ? 0.5 : -0.3), 1.4, H.z], [5 + Math.sin(a) * 0.4, 2.98 - Math.cos(a) * 0.4, 1.1], k * 0.25, 1.3, 1.4); } },
+
+  /* ---- every step ---- */
+  update(dt) {
+    this.pips();
+    const B = this.bossOn();
+    if (B) B.cam.k = approach(B.cam.k, ['fight', 'dizzy', 'hide', 'startle', 'jammed'].includes(B.phase) ? 0.55 : 0, dt * 0.8);
+  },
+
+  /* ---- the goal line and the Easy arrow ---- */
+  goal() {
+    const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
+    if (id === 'foyer') return c.hour6 && !c.home3 ? 'Give the hours back to Old Tock.' : c.home3 ? 'Chapter Three is done! Six of Old Tock\'s twelve hours are home: halfway. More of the manor is on its way.' + (S.cats.pip ? '' : ' (A kitten is still hiding on Tinker\'s Row.)') : 'Old Tock says hours Five and Six went UP. Up the stairs, through the landing door!';
+    if (!isClock(id)) return null;
+    if (c.home3) return 'Chapter Three is done! Six hours home.' + (S.cats.pip ? '' : ' (A kitten is still hiding in the clock cases.)');
+    if (c.kWon) return 'Take Hours V and VI home: back through the shop and out onto the Row (south), to the Foyer.';
+    if (B) {
+      if (B.era !== era) return B.era === '1893' ? 'The Cuckoo slipped into 1892! Flip after it (' + NAMES.soot + ' has to be close).' : 'The Cuckoo went back to the Lost time. Flip after it!';
+      if (B.phase === 'dizzy') return 'It\'s hanging out of its house, dizzy! Pick Wind and CAST at it!';
+      if (B.phase === 'fight') return 'Step off the red line before it lunges, and off the red rings before the cogs land. When it gets dizzy, Wind it!';
+      if (B.phase === 'hide' || B.phase === 'startle') return 'It\'s hiding in its house, throwing cogs. Get ' + NAMES.soot + ' near the clock and press ' + SB + ': a cat can out-cuckoo a cuckoo!';
+      if (B.phase === 'jammed') return 'A weight is stuck at the top of its chain (right of the clock)! Fetch it down (CAST, with Fetch).';
+      return '';
+    }
+    if (!c.kBell) {
+      if (id !== 'clock_street') return 'Out to the street.';
+      return era === '1893' ? (S.spells.includes('card') ? 'The shop is locked, and the bell-pull is broken. Ring the bell over the door with a Card Throw!' : 'Ring the bell over the door.') : 'Clock weights block the shop door in this time. Flip to 1892 and see what the Row was like.';
+    }
+    if (!c.kElias) return id === 'clock_street' ? (era === '1893' ? 'The shop door is open: go in (north).' : 'Flip to 1892: the shop is open.') : era === '1893' ? 'Talk to the clockmaker at his counter.' : 'Flip to 1892 and talk to the clockmaker.';
+    if (!S.found['k-key']) {
+      if (id === 'clock_street') return 'Back into the shop (north).';
+      if (!c.kElephant) return id === 'clock_shop' ? (era === 'lost' ? 'A fallen clock blocks the workshop door. The tin elephant looks strong: Wind it (pick Wind, CAST).' : 'Elias won\'t let you into the workshop. But things get lost here, and turn up in the Lost time... Flip!') : 'Back to the shop.';
+      return id === 'clock_works' ? (era === 'lost' ? 'The winding key is on top of the great clock\'s case. Fetch it down!' : 'Flip to the Lost time: lost things turn up there.') : id === 'clock_shop' ? (era === 'lost' ? 'The workshop door is clear (north).' : 'Flip to the Lost time: the workshop door is clear there.') : 'Back into the shop.';
+    }
+    if (!c.kGave) return era === '1893' && id === 'clock_shop' ? 'Give Elias his key (talk to him).' : 'Take the key to Elias, in his shop, in 1892.';
+    if (!c.kTick) return id === 'clock_works' ? (era === '1893' ? 'Elias is in the workshop.' : 'Flip to 1892.') : 'Follow Elias into the workshop (north).';
+    if (!c.kMain) {
+      if (id !== 'clock_shop') return 'Mainspring, the shop cat, is by the stove in the shop.';
+      if (era !== 'lost') return 'Mainspring is asleep in 1892. In the Lost time he\'s awake: flip!';
+      return cat ? 'Talk to Mainspring by the cold stove (ACT).' : 'Mainspring is by the cold stove. Cats talk to cats: the gold paw prints there, then ' + SB + '.';
+    }
+    if (!c.kLatch) {
+      if (id === 'clock_walls') return 'The brass latch is at the far end, north-east. Pounce over small gaps; flip where the boards are gone or a pendulum blocks the way.';
+      if (id === 'clock_shop' && era === 'lost') return cat ? 'The mousehole by the regulator, north-west: walk into it.' : 'Be ' + NAMES.soot + ' (the gold paw prints by the stove) and squeeze through the mousehole by the regulator.';
+      return 'The mousehole, in the Lost shop.';
+    }
+    if (id === 'clock_walls') return 'The latch is open! Press Back to go back to ' + J() + '.';
+    return id === 'clock_works' ? 'The Cuckoo...' : 'To the workshop! The Cuckoo is awake.';
+  },
+  target() {
+    const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), T = (x, z) => ({ x, z });
+    if (id === 'foyer') return c.hour6 && !c.home3 ? T(5, 1.8) : !c.home3 ? T(13, 1.8) : null;
+    if (!isClock(id)) return undefined;
+    if (c.home3) return null;
+    if (c.kWon) return id === 'clock_works' ? T(11, 15.4) : id === 'clock_shop' ? T(12, 15.4) : id === 'clock_street' ? T(12, 13.4) : null;
+    if (B) {
+      if (B.era !== era) return null;
+      if (B.phase === 'dizzy') return T(11, B.out * 6 + 3);
+      if (B.phase === 'hide') return T(11, 5);
+      if (B.phase === 'jammed') return T(12.6, 4);
+      return null;
+    }
+    if (id === 'clock_street') { if (!c.kBell) return era === '1893' ? T(12.9, 4.0) : null; return era === '1893' || c.kElephant ? T(12, 1.2) : null; }
+    if (id === 'clock_shop') {
+      if (!c.kElias) return era === '1893' ? T(13.6, 7.8) : null;
+      if (!S.found['k-key']) return era === 'lost' ? (c.kElephant ? T(12, 1.2) : T(8.4, 4.4)) : null;
+      if (!c.kGave) return era === '1893' ? T(13.6, 7.8) : null;
+      if (!c.kTick) return era === '1893' ? T(12, 1.2) : null;
+      if (!c.kMain) return era === 'lost' ? (cat ? T(19.4, 13.4) : T(18.2, 12.8)) : null;
+      if (!c.kLatch) return era === 'lost' && cat ? T(2.2, 1.0) : null;
+      return T(12, 1.2);
+    }
+    if (id === 'clock_walls') return c.kLatch ? T(1.5, 13.4) : T(19.5, 1.6);
+    if (id === 'clock_works') { if (!S.found['k-key']) return era === 'lost' ? T(4.0, 4.2) : null; return null; }
+    return null;
+  }
+};
+
+/* ================= THE CUCKOO: a town-hall cuckoo clock with opinions =================
+   A carved house on the workshop's north wall (x 11), and a wooden bird the size of a dog on a
+   folding arm. The arm swings toward Juniper and lunges along a red line; cogs drop on red rings.
+   After two attacks it hangs out of its house, dizzy: Wind it. Each of the workshop's two times
+   builds its own; Story.boss says which one it is in. */
+const Cuckoo = {
+  build(era, g, W, rt, K) {
+    const E = { era, rt, root: new THREE.Group() }, lost = K.lost; g.add(E.root);
+    const wd = KProp.wood(K), dk = colMat(lost ? '#2a2228' : '#3a2416', { rough: 0.7 }), br = KProp.brass(K);
+    const add = (par, geo, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; par.add(o); return o; };
+    // the house: a box with a steep roof, carved leaves, a face, two little doors
+    const H = E.house = new THREE.Group(); H.position.set(11, 0, 0.35); E.root.add(H);
+    add(H, boxGeo(2.2, 1.9, 0.6), wd, 0, 2.75, 0);
+    for (const s of [-1, 1]) add(H, boxGeo(1.5, 0.1, 0.8), dk, s * 0.62, 3.95, 0.02, 0, 0, -s * 0.62);
+    add(H, new THREE.CircleGeometry(0.42, 18), KProp.face(K, 'cuckoo'), 0, 2.45, 0.31);
+    for (let i = 0; i < 7; i++) add(H, new THREE.ConeGeometry(0.1, 0.32, 4), colMat(lost ? '#3e4a42' : '#3e6a3a', { rough: 0.8 }), -0.9 + i * 0.3, 1.8, 0.3, 0, 0, Math.PI);
+    E.doors = [];
+    for (const s of [-1, 1]) { const d = new THREE.Group(); d.position.set(s * 0.3, 3.4, 0.31); H.add(d); add(d, boxGeo(0.3, 0.42, 0.04), dk, -s * 0.15, 0, 0); E.doors.push(d); }
+    add(H, boxGeo(0.62, 0.46, 0.02), colMat('#06040a'), 0, 3.4, 0.3);
+    // the chains and the pine-cone weights, hanging down the wall; the right one jams high
+    for (const x of [-0.5, 0.5, 1.6]) add(H, boxGeo(0.03, 2.2, 0.03), br, x, 0.75 + 1.1, 0.1);
+    add(H, cylGeo(0.13, 0.08, 0.45, 8), br, -0.5, 0.6, 0.12);
+    add(H, cylGeo(0.13, 0.08, 0.45, 8), br, 0.5, 0.9, 0.12);
+    E.weight = add(E.root, cylGeo(0.15, 0.09, 0.5, 8), colMat(lost ? '#8e7e5e' : '#d9a441', { metal: 0.6, rough: 0.3 }), 12.6, 0.5, 0.47);
+    E.pend = new THREE.Group(); E.pend.position.set(11, 1.8, 0.5); E.root.add(E.pend);
+    { const rod = add(E.pend, boxGeo(0.03, 1.1, 0.02), br, 0, -0.55, 0); const bob = add(E.pend, new THREE.ConeGeometry(0.14, 0.2, 6), colMat(lost ? '#3e4a42' : '#3e6a3a'), 0, -1.15, 0, Math.PI, 0, 0); rod.castShadow = bob.castShadow = false; }
+    // the bird on its folding arm
+    E.arm = new THREE.Group(); E.arm.position.set(11, 3.4, 0.4); E.root.add(E.arm);
+    E.segs = [];
+    for (let i = 0; i < 6; i++) { const sg = add(E.root, boxGeo(0.06, 0.06, 1), br, 0, 0, 0); E.segs.push(sg); }
+    E.bird = new THREE.Group(); E.root.add(E.bird);
+    const bw = colMat(lost ? '#6a5a50' : '#8a5a34', { rough: 0.6 }), rd = colMat(lost ? '#5a3a40' : '#b03a2a', { rough: 0.6 }), yl = colMat(lost ? '#a89a6a' : '#f2c94c', { rough: 0.5 });
+    add(E.bird, new THREE.SphereGeometry(0.42, 12, 10), bw, 0, 0, 0).scale.set(1, 0.9, 1.25);
+    add(E.bird, new THREE.SphereGeometry(0.3, 10, 8), rd, 0, -0.05, 0.25).scale.set(0.9, 0.9, 0.6);
+    E.bhead = new THREE.Group(); E.bhead.position.set(0, 0.36, 0.32); E.bird.add(E.bhead);
+    add(E.bhead, new THREE.SphereGeometry(0.26, 10, 8), bw, 0, 0, 0);
+    E.beak = [add(E.bhead, new THREE.ConeGeometry(0.08, 0.34, 6), yl, 0, 0.03, 0.32, Math.PI / 2), add(E.bhead, new THREE.ConeGeometry(0.06, 0.26, 6), yl, 0, -0.05, 0.28, Math.PI / 2)];
+    for (const s of [-1, 1]) { const e = add(E.bhead, new THREE.SphereGeometry(0.07, 8, 6), colMat('#f4ecd8'), s * 0.15, 0.08, 0.17); add(e, new THREE.SphereGeometry(0.04, 6, 4), colMat('#1a1520'), 0, 0, 0.05); add(E.bhead, boxGeo(0.14, 0.03, 0.05), colMat('#1a1520'), s * 0.15, 0.19, 0.18, 0, 0, s * 0.4); }
+    add(E.bird, new THREE.ConeGeometry(0.16, 0.5, 6), bw, 0, 0.1, -0.55, -Math.PI / 2 - 0.4).scale.set(1.3, 1, 0.5);
+    E.wings = [];
+    for (const s of [-1, 1]) { const w = add(E.bird, boxGeo(0.08, 0.36, 0.6), bw, s * 0.42, 0.05, -0.05); E.wings.push(w); }
+    // two warm hours glowing in its belly (until it coughs them up)
+    E.belly = add(E.bird, new THREE.SphereGeometry(0.1, 8, 6), glowMat('#ffe08a', 1.4), 0, -0.08, 0.42);
+    E.stars = []; for (let i = 0; i < 3; i++) { const s0 = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), glowMat('#ffe08a', 1.6)); E.root.add(s0); E.stars.push(s0); }
+    // the lunge line, cog marks, falling cogs
+    E.line = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 12), addMat('#ff6a5a', 0.0)); E.line.rotation.x = -Math.PI / 2; E.line.material = E.line.material.clone(); g.add(E.line);
+    E.marks = []; E.cogs = [];
+    const cm = colMat(lost ? '#8e7e5e' : '#d9a441', { metal: 0.6, rough: 0.35 });
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.7, 20), addMat('#ff6a5a', 0.7)); m.rotation.x = -Math.PI / 2; m.material = m.material.clone(); m.visible = false; g.add(m); E.marks.push(m);
+      const c = new THREE.Group(); c.visible = false; g.add(c); E.cogs.push(c);
+      add(c, cylGeo(0.22, 0.22, 0.07, 10), cm, 0, 0, 0, Math.PI / 2);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; add(c, boxGeo(0.08, 0.08, 0.08), cm, Math.cos(a) * 0.26, Math.sin(a) * 0.26, 0); }
+    }
+    E.src = W.addSource(era, { id: 'cuckooglow', x: 11, z: 2, y: 3, color: '#ffe08a', i: 0, dist: 6 });
+    // what the spells and ACT aim at
+    E.tBird = W.addThing(era, { id: 'cuckoo-bird', x: 11, z: 3, y: 1.4, r: 1.6, windR: 1.3, label: 'Look', when: () => { const B = Clock.bossOn(); return !!B && B.era === era && B.phase === 'dizzy'; }, act: () => say(['The Cuckoo dangles out of its house on its folding arm, cross-eyed. A Wind would spin it right round.']), onWind: () => Clock.windCuckoo() });
+    E.tWeight = W.addThing(era, { id: 'cuckoo-weight', x: 12.6, z: 1.0, y: 3.0, r: 1.6, fetchR: 1.4, label: 'Look', when: () => { const B = Clock.bossOn(); return !!B && B.era === era && B.phase === 'jammed'; }, act: () => say(['A weight has jammed at the top of its chain! Fetch it down!']), onFetch: () => { const B = Clock.bossOn(); if (!B || B.phase !== 'jammed') return false; return () => Clock.weightDown(); } });
+    return E;
+  },
+  /* where the bird's head is, for a given reach (0 = at home, 1 = full length) */
+  tip(B, out) { const L = 0.4 + out * 9.5; return { x: 11 + Math.sin(B.yaw) * L, z: 0.8 + Math.cos(B.yaw) * L, y: 3.4 - out * 2.2 }; },
+  update(E, era, dt) {
+    const B = Clock.bossOn();
+    if (!B || B.era !== era) return;
+    B.t += dt;
+    const H = Game.hero;
+    switch (B.phase) {
+      case 'fight': if (!Game.busy()) this.fight(E, B, dt); break;
+      case 'dizzy':
+        B.out = approach(B.out, 0.28, dt * 1.5); B.yaw = Math.sin(B.t * 2.4) * 0.35;
+        if (!Game.busy()) { B.dizzyT -= dt; if (B.dizzyT <= 0) { B.phase = 'fight'; B.atkT = 0.8; Snd.sfx('cuckoo'); } }
+        break;
+      case 'slip':
+        B.slipK += dt / 1.3; B.out = approach(B.out, 0, dt * 2); if (Math.random() < dt * 20) Fx.glitter(11, 3.4, 1, '#9ff0ff');
+        if (B.slipK >= 1) { B.era = B.slipTo; B.slipK = 0; B.atk = null; B.hz.length = 0; B.atkT = 2.4; B.n = 0; B.phase = B.stage >= 2 ? 'hide' : 'fight'; }
+        break;
+      case 'hide':
+        B.out = approach(B.out, 0, dt * 2);
+        if (!Game.busy()) { B.atkT -= dt; if (B.atkT <= 0 && !B.atk) B.atk = { k: 'cogs', t: 0 }; if (B.atk) this.cogs(B, B.atk, dt, H, Opts.easy ? 3.8 : 2.6); }
+        break;
+      case 'startle':
+        B.stT += dt; B.out = Math.sin(Math.min(1, B.stT / 1.0) * Math.PI) * 0.35; B.yaw = 0; B.jamK = Math.min(1, B.stT / 0.9);
+        if (B.stT > 0.25 && !B.sang) { B.sang = true; Snd.sfx('cuckoo'); }
+        if (B.stT >= 1.4) { B.phase = 'jammed'; B.sang = false; S.ch.kJam = 1; saveNow('story'); Ui.toast('"CUCK-OO?!" It shot out so fast it jammed its weight at the top of the chain! Fetch it down!'); Snd.sfx('creak'); }
+        break;
+      case 'jammed': B.out = approach(B.out, 0.1, dt); B.yaw = Math.sin(B.t * 1.2) * 0.1; break;
+      case 'strike': B.strT += dt; B.out = approach(B.out, 0.25, dt); B.yaw = 0; if (B.strike < 6 && B.strT > 0.9) { B.strT = 0; B.strike++; Snd.sfx('gong'); Snd.sfx('cuckoo'); Game.shake(1); } break;
+      case 'calm': B.out = approach(B.out, 0, dt * 0.6); B.yaw = 0; break;
+    }
+    const tp = this.tip(B, B.out);
+    E.tBird.x = tp.x; E.tBird.z = tp.z; E.tBird.y = tp.y;
+  },
+  fight(E, B, dt) {
+    const H = Game.hero;
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Opts.easy ? 1.2 : 0);
+    if (!B.atk) {
+      B.out = approach(B.out, 0.08, dt * 1.5);
+      B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 0.8), -1.0, 1.0), dt * 1.2);
+      B.atkT -= dt; if (B.atkT > 0) return;
+      if (B.n >= 2) { B.n = 0; B.phase = 'dizzy'; B.dizzyT = Opts.easy ? 8 : 5.5; Snd.sfx('whirr'); Ui.toast('It\'s dizzy, hanging out of its house! Wind it!'); return; }
+      B.atk = { k: B.seq++ % 2 ? 'cogs' : 'lunge', t: 0 }; B.n++; return;
+    }
+    const A = B.atk; A.t += dt;
+    if (A.k === 'lunge') {
+      if (A.yaw === undefined) { A.yaw = clamp(Math.atan2(H.x - 11, H.z - 0.8), -1.0, 1.0); B.yaw = A.yaw; Snd.sfx('cuckoo'); }
+      B.yaw = A.yaw;
+      if (A.t < 1.1) B.out = approach(B.out, 0.0, dt);
+      else if (A.t < 1.5) { B.out = Math.min(1, (A.t - 1.1) / 0.3); if (!A.snd) { A.snd = true; Snd.sfx('whoosh'); } }
+      else B.out = approach(B.out, 0.08, dt * 1.6);
+      if (A.t >= 1.1 && A.t < 1.7 && !A.hit) {
+        const tp = this.tip(B, B.out), sx = Math.sin(A.yaw), sz = Math.cos(A.yaw), rx = H.x - 11, rz = H.z - 0.8;
+        const along = rx * sx + rz * sz, side = Math.abs(rx * sz - rz * sx), L = 0.4 + B.out * 9.5;
+        if (along > 0 && along < L + 0.4 && side < 0.6 && H.state !== 'dash') { A.hit = true; H.hurt(1, tp.x, tp.z - 0.5, Story.tip('lunge', 'The Cuckoo lunged! When the red line shows, step off it.')); }
+      }
+      if (A.t >= 2.2) { B.atk = null; B.atkT = gap; }
+    } else this.cogs(B, A, dt, H, gap);
+  },
+  cogs(B, A, dt, H, gap) {
+    if (!A.spots) {
+      const s = H.x < 11 ? 1 : -1;
+      A.spots = [[0, 0], [1.5 * s, -0.9], [-1.2 * s, 1.0]].map(([ox, oz]) => ({ x: clamp(H.x + ox, 1.6, 20.4), z: clamp(H.z + oz, 2.0, 14.8) }));
+      if (B.stage >= 2) A.spots.push({ x: clamp(H.x - 1.4 * s, 1.6, 20.4), z: clamp(H.z - 1.2, 2.0, 14.8) });
+      Snd.sfx('cuckoo');
+    }
+    if (B.phase === 'hide') A.t += dt;
+    if (A.t >= 1.3 && !A.done) {
+      A.done = true; Snd.sfx('clunk'); Snd.sfx('thud');
+      for (const p of A.spots) { Fx.puff(p.x, 0.1, p.z, '#c8a878', 6); if (Math.hypot(H.x - p.x, H.z - p.z) < 0.7) H.hurt(1, p.x, p.z, Story.tip('cogs', 'Cogs! Step off the red rings before they land.')); }
+    }
+    if (A.t >= 2.0) { B.atk = null; B.atkT = gap; }
+  },
+  anim(E, era, t) {
+    const B = Clock.bossOn(), on = !!B && B.era === era && B.phase !== 'wait';
+    const won = S.ch.kWon;
+    const out = on ? B.out : 0, yaw = on ? B.yaw : 0;
+    E.src.i = on ? 3 : 0;
+    // the doors open while the bird is out
+    const open = on && (out > 0.02 || ['fight', 'dizzy', 'startle', 'strike'].includes(B.phase)) ? 1 : 0;
+    E.doors.forEach((d, i) => { const s = i ? 1 : -1; d.rotation.y = lerp(d.rotation.y, s * open * 1.6, 0.2); });
+    // the arm: a zig-zag of brass from the house to the bird
+    const bx = this.tip(on ? B : { yaw: 0 }, out), home = { x: 11, y: 3.4, z: 0.8 };
+    E.bird.visible = on || (era === 'lost' && !won && S.ch.kLatch);
+    E.bird.position.set(bx.x, bx.y, bx.z); E.bird.rotation.y = yaw;
+    const n = E.segs.length;
+    const px = Math.cos(yaw), pz = -Math.sin(yaw), tmp = Cuckoo._v || (Cuckoo._v = new THREE.Vector3());
+    E.segs.forEach((sg, i) => {
+      const k0 = i / n, k1 = (i + 1) / n, o0 = (i % 2 ? 0.14 : -0.14), o1 = -o0;
+      const ax = lerp(home.x, bx.x, k0) + px * o0, az = lerp(home.z, bx.z, k0) + pz * o0, ay = lerp(home.y, bx.y, k0);
+      const cx = lerp(home.x, bx.x, k1) + px * o1, cz = lerp(home.z, bx.z, k1) + pz * o1, cy = lerp(home.y, bx.y, k1);
+      sg.visible = out > 0.03 && E.bird.visible; if (!sg.visible) return;
+      sg.position.set((ax + cx) / 2, (ay + cy) / 2, (az + cz) / 2);
+      sg.scale.z = Math.max(0.05, Math.hypot(cx - ax, cy - ay, cz - az));
+      sg.lookAt(tmp.set(cx, cy, cz));
+    });
+    // the bird's moves
+    const beakOpen = on && (B.phase === 'startle' || B.phase === 'strike' || (B.atk && B.atk.t < 0.6)) ? Math.abs(Math.sin(t * 14)) * 0.5 : 0;
+    E.beak[0].rotation.x = Math.PI / 2 - beakOpen * 0.6; E.beak[1].rotation.x = Math.PI / 2 + beakOpen * 0.6;
+    E.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (on && B.phase !== 'calm' ? 0.2 + Math.abs(Math.sin(t * 10)) * 0.4 : 0); });
+    E.bhead.rotation.z = on && B.phase === 'dizzy' ? Math.sin(t * 5) * 0.4 : 0;
+    E.belly.visible = !won && !(on && B.phase === 'calm');
+    E.stars.forEach((s, i) => { s.visible = on && B.phase === 'dizzy'; if (s.visible) { const a = t * 3 + i * TAU / 3; s.position.set(bx.x + Math.cos(a) * 0.45, bx.y + 0.75, bx.z + Math.sin(a) * 0.45); s.rotation.y = t * 4; } });
+    const sc = on && B.phase === 'slip' ? Math.max(0.02, 1 - B.slipK) : 1; E.bird.scale.setScalar(sc);
+    // the jammed weight, high on its chain
+    const jk = on ? smooth(B.jamK || 0) : (S.ch.kJam && !S.ch.kWeight ? 1 : 0);
+    E.weight.position.y = on && (B.phase === 'strike' || B.phase === 'calm') ? Math.max(0.5, E.weight.position.y - 0.08) : lerp(0.5, 2.95, jk) + (jk > 0.9 ? Math.sin(t * 3) * 0.04 : 0);
+    E.pend.rotation.z = (era === '1893' || won) ? Math.sin(t * 2.8) * 0.25 : 0;
+    // the attack marks
+    const A = on && (B.phase === 'fight' || B.phase === 'hide') ? B.atk : null;
+    const cg = A && A.k === 'cogs' && A.spots;
+    E.marks.forEach((m, i) => { const p = cg && A.spots[i]; m.visible = !!p && A.t < 1.4; if (p) { m.position.set(p.x, 0.04, p.z); m.material.opacity = 0.4 + 0.4 * Math.abs(Math.sin(t * 10)); } });
+    E.cogs.forEach((o, i) => { const p = cg && A.spots[i]; o.visible = !!p && A.t > 0.9 && A.t < 1.4; if (p && o.visible) { const k = clamp((A.t - 0.9) / 0.4, 0, 1); o.position.set(p.x, lerp(6, 0.15, k * k), p.z); o.rotation.y = t * 6; } });
+    const ln = A && A.k === 'lunge' && A.yaw !== undefined;
+    E.line.visible = !!ln;
+    if (ln) { const L = 10; E.line.position.set(11 + Math.sin(A.yaw) * (0.4 + L / 2), 0.04, 0.8 + Math.cos(A.yaw) * (0.4 + L / 2)); E.line.rotation.z = A.yaw; E.line.material.opacity = A.t < 1.1 ? 0.18 + 0.15 * Math.abs(Math.sin(t * 9)) : 0.06; }
+  }
+};
+
+/* ================= the Story's hooks, asking Clock first ================= */
+(() => {
+  const S0 = Object.assign({}, Story);
+  Story.start = function (fresh) { S0.start.call(this, fresh); if (S.ch.home2) Clock.start(); if (S.ch.home2 && !S.ch.home3) Game.soot.carry = S.ch.carry && S.ch.carry.length ? 'hour' : null; };
+  Story.arrive = function (id, era, first, from, loading) {
+    if (S.ch.home2 && Clock.arrive(id, era, first, from, loading)) return;
+    return S0.arrive.call(this, id, era, first, from, loading);
+  };
+  Story.onFlip = function (from, to, first) { if (S.ch.home2 && Clock.onFlip(from, to, first)) return; return S0.onFlip.call(this, from, to, first); };
+  Story.update = function (dt) { S0.update.call(this, dt); if (S && S.ch.home2 && World.room) Clock.update(dt); };
+  Story.catButton = function () { if (S.ch.home2 && Clock.catButton()) return true; return S0.catButton.call(this); };
+  Story.flipBlock = function () {
+    const B = Clock.bossOn();
+    if (B && World.room.id === 'clock_works' && B.era === Game.era && ['hide', 'startle', 'jammed', 'strike', 'calm'].includes(B.phase)) return 'The Cuckoo is here, in this time. Not now!';
+    return S0.flipBlock.call(this);
+  };
+  Story.onWake = function () { const B = Clock.bossOn(); if (B) { B.hz.length = 0; B.atk = null; B.atkT = 3; return; } return S0.onWake.call(this); };
+  Story.chapter = function () { return S.ch.home2 ? { title: S.ch.home3 ? 'Chapter Three: ' + NAMES.shop + ' (done!)' : 'Chapter Three: ' + NAMES.shop } : S0.chapter.call(this); };
+  Story.goal = function () { if (S && World.room && S.ch.home2) { const g = Clock.goal(); if (g) return g; } return S0.goal.call(this); };
+  Story.target = function () { if (S && World.room && S.ch.home2) { const t = Clock.target(); if (t !== undefined) return t; } return S0.target.call(this); };
 })();
 
 /* ---- 99_main.js ---- */

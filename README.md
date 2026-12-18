@@ -29,7 +29,7 @@ Blackthorn Manor III (`blackthorn3.html`) is a hidden test page, not on the
 shelves: it is not in `games.js`, so only its address reaches it. **Dec 12
 2026:** Milestone 1, "The Toy House": the Grand Foyer in 1893, now and 2193,
 built `blackthorn3/index.html` from the `claude/blackthorn3-thirteenth-hour`
-branch of reimagined-chainsaw (now 4d752fc, v0.4.0). Saves under `bm3.` keys
+branch of reimagined-chainsaw (now fb44a29, v0.5.0). Saves under `bm3.` keys
 (three files, two backups each, and an IndexedDB copy). Played start to
 finish by a bot through the real controls; every screen checked at 12 sizes.
 **Dec 13 2026:** a new title: the real Foyer plays behind a pixel logo and
@@ -42,7 +42,7 @@ meets young Hester, learns Card Throw, and Soot (playable on gold paw prints)
 climbs to the flies for Hour I; the Encore, a giant marionette of props, is the
 first boss; Hour II and two new cats (Footlights, Ticket) come home. Played end
 to end by a bot on normal and Easy; screens, touch, saves and speed checked.
-Old v0.1 saves start the new prologue and keep everything they had. **Dec 17 2026 later (v0.3.0):** everyone is a little 3D toy figure instead of a flat sprite, the picture is drawn at close to the screen's own resolution and scaled smoothly (it steps down by itself if a device can't keep up), and Juniper is always Juniper. **Dec 18 2026 (v0.4.0):** Chapter Two, Saltwhistle Pier, through the Foyer's east door: four pier rooms in the Lost time and in 1924, the Fetch spell, grown-up Hester, two new cats (Barnacle and Pebble the kitten) and the Great Gull boss; Old Tock has four hours. The bot plays both chapters start to finish; saves unchanged.
+Old v0.1 saves start the new prologue and keep everything they had. **Dec 17 2026 later (v0.3.0):** everyone is a little 3D toy figure instead of a flat sprite, the picture is drawn at close to the screen's own resolution and scaled smoothly (it steps down by itself if a device can't keep up), and Juniper is always Juniper. **Dec 18 2026 (v0.4.0):** Chapter Two, Saltwhistle Pier, through the Foyer's east door: four pier rooms in the Lost time and in 1924, the Fetch spell, grown-up Hester, two new cats (Barnacle and Pebble the kitten) and the Great Gull boss; Old Tock has four hours. The bot plays both chapters start to finish; saves unchanged. **Dec 18 2026 later (v0.5.0):** Chapter Three, the Clockmaker's Shop, up the stairs through the Foyer's landing door: Tinker's Row on a snowy night in December 1892 (where the snow falls up in the Lost time), Hollow & Son's shop, inside the walls (cats only) and the workshop where Old Tock was made. Elias Hollow teaches the Wind spell, Old Tock ticks for the very first time, two new cats (Mainspring and Pip the kitten) and the Cuckoo boss; Old Tock has six hours, halfway. The bot plays all three chapters; saves unchanged.
 
 Adriatica II also lives at the old subdomain adriatica2.noralindsey.com until
 that is retired. Its folder build loads React and three.js from unpkg and its
