@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '0.7.0';       // Chapter Five: Sloe's Cottage
+const GAME_VERSION = '0.8.0';       // Chapter Six: the Museum
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -232,7 +232,11 @@ const NAMES = {
   sloe: "Sloe's Cottage",      // Chapter Five's lost place: Sloe Blackthorn's cottage on the moor, All Hallows' Eve 1693
   bramble: 'Bramble',           // the moor's big grey cat with tufted ears, who lives in the standing stones
   thimble: 'Thimble',           // the little white kitten hiding round the moor
-  glim: 'Old Glim'              // Chapter Five's boss: the bog light, who leads travellers round in circles
+  glim: 'Old Glim',             // Chapter Five's boss: the bog light, who leads travellers round in circles
+  museum: 'The Blackthorn Museum', // Chapter Six's lost place: the museum's new wing, Hallowe'en 2193 (not built yet in the Lost time)
+  curio: 'Curio',               // the museum's cream-and-chocolate cat, who has seen everything
+  pixel: 'Pixel',               // the little silver tabby kitten hiding round the building site
+  umbra: 'Umbra'                // Chapter Six's boss: every shadow in the museum, rolled into one shy one
 };
 function heroineName(h) { return h === 'juniper' ? NAMES.juniper : h === 'wren' ? NAMES.wren : NAMES.hester; }
 
@@ -2052,6 +2056,7 @@ const APPLY = {
     for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; fp(body, 'cyl', '#e0ac3c', [0.8, 0.2, 0.8], [Math.sin(a) * 3.4, topY - 3.2, Math.cos(a) * 3.1], { rot: [Math.PI / 2, 0, 0], glow: 0.3 }); }
   },
   merri(F, D, H) { topHat3(H, '#c2455a'); },
+  guard(F, D, H) { const T = fj(H, [0, 9.0, 0.4]); fp(T, 'cyl', '#2a3450', [6.6, 2.2, 6.4], [0, 0.6, 0]); fp(T, 'box', '#1a2034', [6.0, 0.5, 3.0], [0, -0.3, 3.4]); fp(T, 'sph', '#e0ac3c', [1.0, 1.0, 0.4], [0, 0.8, 3.3], { glow: 0.3 }); },
   sloe(F, D, H, body, topY) {
     // Sloe Blackthorn at nineteen: long black hair, a sprig of heather and a green shawl
     fp(H, 'sph', '#1d1418', [5.6, 3.8, 5.4], [0, 8.4, -0.8]); fp(H, 'box', '#1d1418', [5.0, 7.0, 1.6], [0, 4.0, -2.8]);
@@ -2075,7 +2080,9 @@ const CAT_LOOKS = {
   candyfloss: { fur: '#f2e4dc', dark: '#d8bcb0', belly: '#fff6f0', muzzle: '#fff6f0', tip: '#fff6f0', eye: '#7fb0ff', size: 1.36 },
   tuppence: { fur: '#3a2a22', dark: '#1a1210', chest: '#e8b870', paws: '#e8b870', muzzle: '#e8b870', tip: '#d9822b', eye: '#ffc75a', size: 0.62 },
   bramble: { fur: '#7a7e88', dark: '#4e525c', belly: '#c8c4bc', muzzle: '#c8c4bc', tip: '#a8acb6', eye: '#ffd36a', stripes: true, size: 1.4 },
-  thimble: { fur: '#f4f0ea', dark: '#c8c4bc', chest: '#ffffff', paws: '#ffffff', muzzle: '#ffffff', tip: '#9a9ca6', eye: '#7fd0ff', size: 0.58 }
+  thimble: { fur: '#f4f0ea', dark: '#c8c4bc', chest: '#ffffff', paws: '#ffffff', muzzle: '#ffffff', tip: '#9a9ca6', eye: '#7fd0ff', size: 0.58 },
+  curio: { fur: '#e8dcc8', dark: '#4a3a30', belly: '#f4ecdc', muzzle: '#4a3a30', tip: '#4a3a30', eye: '#7fb0ff', size: 1.1 },
+  pixel: { fur: '#a8acb6', dark: '#5e626c', chest: '#e8eaf0', paws: '#e8eaf0', muzzle: '#e8eaf0', tip: '#5e626c', eye: '#9fe07a', stripes: true, size: 0.56 }
 };
 /* make the figure for someone, or null to keep the old sprite */
 function makeFigure(id, o) {
@@ -4809,7 +4816,8 @@ const NPC_NAMES = {
   barnacle: NAMES.barnacle, pebble: NAMES.pebble,
   lamplighter: 'The lamplighter', caroler: 'A carol singer', caroler2: 'A carol singer', chestnut: 'The chestnut seller', mainspring: NAMES.mainspring, pip: NAMES.pip,
   bea: 'Bea', barker: 'The barker', kid51: 'A boy', stallman: 'The stallholder', hester68: 'Madame Hester', merri: 'Mr. Merriweather', candyfloss: NAMES.candyfloss, tuppence: NAMES.tuppence,
-  sloe: 'Sloe Blackthorn', shepherd: 'The shepherd', goosegirl: 'The goose girl', bramble: NAMES.bramble, thimble: NAMES.thimble
+  sloe: 'Sloe Blackthorn', shepherd: 'The shepherd', goosegirl: 'The goose girl', bramble: NAMES.bramble, thimble: NAMES.thimble,
+  visitor: 'A visitor', visitor2: 'A visitor', guard: 'The night guard', curio: NAMES.curio, pixel: NAMES.pixel
 };
 /* cats, painted like Soot: side view (dir 2) faces right, front (0), back (1) */
 function paintCat(o, dir, f, P) {
@@ -4970,6 +4978,14 @@ Object.assign(NPCS, {
     extra(x, dir, o) { const { r, cx, Hd } = o; r('#e8dcc0', cx - 6, Hd - 2, 12, 3); } },
   bramble: { w: 24, h: 17, custom(x, dir, f, o) { paintCat(o, dir, f, { big: true, fur: '#7a7e88', dark: '#4e525c', light: '#a8acb6', belly: '#c8c4bc', eye: '#ffd36a' }); } },
   thimble: { w: 14, h: 11, custom(x, dir, f, o) { paintCat(o, dir, f, { fur: '#f4f0ea', dark: '#c8c4bc', light: '#ffffff', chest: '#ffffff', paws: '#ffffff', eye: '#7fd0ff' }); } },
+  /* ---- Chapter Six: the Museum, Hallowe'en 2193 ---- */
+  visitor: { w: 22, h: 33, skin: '#8a5a3a', hair: '#1d1418', coat: '#2a9a8e', coatD: '#1a6a62', shirt: '#e8eaf0', legs: '#3a3e48', shoe: '#e8eaf0',
+    extra(x, dir, o) { const { r, cx, T } = o; r('#7ff0ff', cx - 7, T + 9, 2, 2); } },
+  visitor2: { w: 22, h: 34, skin: '#e8c0a0', hair: '#c8c0d0', coat: '#8a3a6a', coatD: '#5e2448', shirt: '#e8eaf0', legs: '#2a2b30', shoe: '#2a2b30', skirt: true },
+  guard: { w: 24, h: 35, skin: '#5e3a24', hair: '#2a2033', coat: '#2a3450', coatD: '#1a2034', shirt: '#c8ccd4', legs: '#2a3450', shoe: '#1a1520',
+    extra(x, dir, o) { const { r, cx, Hd } = o; r('#2a3450', cx - 6, Hd - 2, 12, 3); r('#e0ac3c', cx - 1, Hd - 1, 2, 1); } },
+  curio: { w: 20, h: 15, custom(x, dir, f, o) { paintCat(o, dir, f, { fur: '#e8dcc8', dark: '#4a3a30', light: '#f4ecdc', belly: '#f4ecdc', eye: '#7fb0ff' }); } },
+  pixel: { w: 14, h: 11, custom(x, dir, f, o) { paintCat(o, dir, f, { fur: '#a8acb6', dark: '#5e626c', light: '#d8dce4', chest: '#e8eaf0', paws: '#e8eaf0', eye: '#9fe07a' }); } },
 
   /* ---- creatures ---- */
   lizard: { w: 20, h: 12, custom(x, dir, f, o) {
@@ -5655,7 +5671,9 @@ ROOMS.foyer = {
     // Soot's cat-flap, beside Old Tock: once Chapter Four is done, it goes somewhere else (cats only)
     { id: 'foyer-flap', side: 'n', x: 7, span: 1.0, cat: true, edge: 0.9, to: 'sloe_roots', back: 'roots-flap', when: era => era === 'now' && S.ch.home4 && eraFlag('now', 'web') ? true : [NAMES.soot + ' sniffs the cat-flap. Not yet. His tail says: not yet.'] },
     // and the old door behind the wallpaper next to it, once Soot has drawn its bolt from the other side
-    { id: 'foyer-old', side: 'n', x: 7, span: 1.2, edge: 0.9, to: 'sloe_cottage', back: 'cot-s', when: era => era === 'now' && S.ch.slBolt ? true : era === 'now' && S.ch.home4 ? ['The wallpaper beside Old Tock bulges, as if there were a door-shaped something behind it. Something bolted.', 'Only a cat could get round the back of it: through ' + NAMES.soot + '\'s cat-flap.'] : ['Faded wallpaper: roses, and more roses.'] }
+    { id: 'foyer-old', side: 'n', x: 7, span: 1.2, edge: 0.9, to: 'sloe_cottage', back: 'cot-s', when: era => era === 'now' && S.ch.slBolt ? true : era === 'now' && S.ch.home4 ? ['The wallpaper beside Old Tock bulges, as if there were a door-shaped something behind it. Something bolted.', 'Only a cat could get round the back of it: through ' + NAMES.soot + '\'s cat-flap.'] : ['Faded wallpaper: roses, and more roses.'] },
+    // Old Tock's own case door, once Chapter Five is done: forwards, to the museum in 2193
+    { id: 'foyer-tock', side: 'n', x: 5, span: 1.0, edge: 0.9, noPanel: true, to: 'museum_atrium', back: 'atr-s', when: era => era === 'now' && S.ch.msTockOpen ? true : ['Old Tock\'s case door is shut tight.'] }
   ],
   eras: {
     '1893': { light: { key: { color: '#ffd9a8', i: 0.55, dir: [0.35, 1, 0.8] }, hemi: ['#ffd6a0', '#2a1a10', 0.55], fog: ['#120a08', 40, 90] }, title: 'Hallowe\'en Night, 1893' },
@@ -5838,8 +5856,9 @@ ROOMS.foyer = {
       future: ['(A little card on the glass: "DO NOT WIND. OLD TOCK IS SLEEPING.")', 'Zzz... tick... zzz...']
     };
     let pokes = 0;
-    W.addThing(E, { id: 'tock', x: 5, z: 1.3, r: 1.3, label: E === 'future' ? 'Look' : 'Talk', act: () => {
+    W.addThing(E, { id: 'tock', x: 5, z: 1.3, r: 1.3, get label() { return E === 'future' ? 'Look' : E === 'now' && !W.forTitle && S && S.ch.home5 && S.ch.msTockOpen ? 'Go in' : 'Talk'; }, act: () => {
       Snd.sfx('tick');
+      if (E === 'now' && S.ch.home5 && typeof Museum !== 'undefined') return Museum.tockAct();
       if (E === 'now') {
         pokes++;
         if (pokes >= 3 && !this.found('fnow-tock')) { say([NAMES.tock + ': FINE. Take it. Take it and LET ME SLEEP.'], NAMES.tock, () => findItem('fnow-tock', { wisps: 1, text: 'Old Tock coughs up a Wisp.' })); return; }
@@ -7403,6 +7422,7 @@ const Story = {
     t._story = true; const orig = t.act; let n = 0;
     t.act = () => {
       if (!S.ch.thirteen) return this.prologue();
+      if (S.ch.home5 && typeof Museum !== 'undefined') return orig();
       if (!S.found['fnow-tock'] && !S.ch.hour2) return orig();
       Snd.sfx('tick');
       const L = S.ch.home1 ? TOCK_HOME : TOCK_LOST;
@@ -12992,6 +13012,1125 @@ const Glim = {
   Story.chapter = function () { return S.ch.home4 ? { title: S.ch.home5 ? 'Chapter Five: ' + NAMES.sloe + ' (done!)' : 'Chapter Five: ' + NAMES.sloe } : S0.chapter.call(this); };
   Story.goal = function () { if (S && World.room && S.ch.home4) { const g = Sloe.goal(); if (g) return g; } return S0.goal.call(this); };
   Story.target = function () { if (S && World.room && S.ch.home4) { const t = Sloe.target(); if (t !== undefined) return t; } return S0.target.call(this); };
+})();
+
+/* ---- 36_museum_art.js ---- */
+/* ===== THE MUSEUM: the art =====
+   Behind Old Tock, once Chapter Five is done: the Blackthorn Museum's new wing. Then (the '1893' slot,
+   here Hallowe'en night, 2193): opening night, white galleries, glass cases, light strips in the floor,
+   and every light in the building gone out at thirteen o'clock, so it's flashlights and exit signs.
+   Lost (the Thirteenth Hour): the wing hasn't been built yet, so the Hour keeps it as a building site:
+   bare concrete, scaffolding, crates marked TO BE DISPLAYED, dust sheets, and the sky where the roof
+   will be. Rooms are in 37_museum.js, the story in 38_museum_story.js. */
+
+const MS = {
+  '1893': Object.assign({}, GS['1893'], {
+    plaster: '#c8ccd6', plasterD: '#a4aab8', wood: ['#20242e', '#343a48', '#4c5466'], board: ['#5a606e', '#6c7280', '#828898'],
+    brick: ['#4a4e5a', '#5e6270', '#767a88'], stone: ['#6a6e7a', '#8a8e9a', '#b0b4c0'], glass: '#9fd8ff', teal: '#2a9a8e', strip: '#7ff0ff',
+    sky: ['#05070e', '#0a0e1a', '#121828'], gold: '#e0ac3c', goldD: '#9a7a2a', rope: '#8e1e3a', exit: '#5aff8a', mote: ['#c8e8ff', '#9fd8ff', '#e8f4ff', '#b8c8e8']
+  }),
+  lost: Object.assign({}, GS.lost, {
+    plaster: '#6a6874', plasterD: '#504e5a', wood: ['#3a3640', '#4e4a56', '#665f6e'], board: ['#4a4854', '#56545e', '#64626c'],
+    brick: ['#3e3c46', '#4c4a56', '#5c5a66'], stone: ['#56545e', '#6a6874', '#84828e'], glass: '#8a86a8', teal: '#4e5a66', strip: '#8a86a8',
+    sky: ['#0b0a1e', '#13112c', '#1c1838'], gold: '#7e745e', goldD: '#5a5444', rope: '#4e4858', exit: '#6a6a7a', mote: ['#a89ab8', '#8a86a8', '#c8c0e8', '#9a96b8']
+  })
+};
+const MLIGHT = {
+  '1893': { key: { color: '#a8c0ff', i: 0.42, dir: [0.2, 1, 0.8] }, hemi: ['#7a8ab8', '#10141e', 0.62], fog: ['#05080e', 110, 220] },
+  lost: { key: { color: '#b0b6e8', i: 0.6, dir: [-0.3, 1, 0.7] }, hemi: ['#9a96c4', '#1a1e34', 0.95], fog: ['#1a1a30', 110, 220] }
+};
+const MUSEUM_TIMES = ['lost', '1893'];
+const MUSEUM_ERAS = { '1893': { light: MLIGHT['1893'], title: 'Hallowe\'en Night, 2193' }, lost: { light: MLIGHT.lost, title: 'Lost in the Thirteenth Hour' } };
+
+/* ---- painters ---- */
+const MPaint = {
+  /* the gallery floor: pale polished tiles (Lost: poured concrete, chalk marks, a cable or two) */
+  tiles(x, w, h, F, seed) {
+    const r = RNG(seed);
+    if (F.lost) {
+      rect(x, F.board[1], 0, 0, w, h);
+      for (let i = 0; i < w * h / 6; i++) rect(x, F.board[r() < 0.5 ? 0 : 2], r.int(0, w - 1), r.int(0, h - 1), r.int(1, 3), 1);
+      for (let i = 0; i < w * h / 500; i++) { const cx = r.int(0, w - 30), cy = r.int(0, h - 4); rect(x, '#8a86a0', cx, cy, r.int(14, 30), 1); rect(x, '#8a86a0', cx, cy, 1, r.int(3, 8)); }
+      for (let i = 0; i < w / 40; i++) { let cx = r.int(0, w - 1), cy = 0; while (cy < h) { rect(x, '#24222c', cx, cy, 2, 2); cy += 2; cx += r.int(-1, 1); } }
+      return;
+    }
+    rect(x, F.board[0], 0, 0, w, h);
+    for (let y = 0; y < h; y += 16) for (let px = 0; px < w; px += 16) { const c = F.board[1 + ((px + y) / 16) % 2]; rect(x, c, px + 1, y + 1, 15, 15); rect(x, shade(c, 0.08), px + 1, y + 1, 15, 1); for (let k = 0; k < 2; k++) rect(x, shade(c, -0.05), px + r.int(2, 13), y + r.int(2, 13), 2, 1); }
+  },
+  /* the walls: white plaster, a teal dado, a picture rail with paintings (Lost: bare blockwork, sky above) */
+  wall(x, Wp, Hp, yRow, F, seed, o) {
+    o = o || {};
+    const r = RNG(seed);
+    if (F.lost) {
+      rect(x, F.brick[1], 0, 0, Wp, Hp);
+      for (let y = 0; y < Hp; y += 6) for (let px = (y / 6) % 2 ? -8 : 0; px < Wp; px += 16) { const c = F.brick[r.int(0, 2)]; rect(x, c, px + 1, y + 1, 15, 5); }
+      for (let px = 0; px < Wp; px += 70) { rect(x, '#8a7a5a', px + 10, yRow(2.6), 3, yRow(0) - yRow(2.6)); rect(x, '#8a7a5a', px, yRow(1.4), 40, 2); }
+      return;
+    }
+    rect(x, F.plaster, 0, 0, Wp, Hp);
+    for (let i = 0; i < Wp * Hp / 60; i++) rect(x, shade(F.plaster, r() < 0.5 ? 0.04 : -0.04), r.int(0, Wp - 1), r.int(0, Hp - 1), r.int(1, 3), 1);
+    rect(x, F.teal, 0, yRow(0.9), Wp, yRow(0) - yRow(0.9)); rect(x, shade(F.teal, 0.2), 0, yRow(0.9), Wp, 1);
+    rect(x, F.wood[1], 0, yRow(3.0), Wp, 2);
+    if (o.art !== false) for (let px = 30; px < Wp - 60; px += 96) {
+      const fw = r.int(34, 52), fh = r.int(26, 38), fy = yRow(2.85);
+      rect(x, F.gold, px, fy, fw, fh); rect(x, shade(F.wood[0], 0.1), px + 3, fy + 3, fw - 6, fh - 6);
+      const k = r.int(0, 3), c = ['#3a5a8a', '#6a3a5a', '#3a6a4a', '#8a6a3a'][k];
+      rect(x, c, px + 4, fy + 4, fw - 8, fh - 8);
+      if (k === 0) { rect(x, '#e8d8a8', px + fw / 2 - 3, fy + 8, 6, 6); }
+      if (k === 1) for (let j = 0; j < 4; j++) rect(x, '#f4ecd8', px + 8 + j * 7, fy + fh - 12, 4, 6);
+      if (k === 2) rect(x, '#2a3a22', px + 4, fy + fh - 14, fw - 8, 10);
+      if (k === 3) { rect(x, '#1a1520', px + fw / 2 - 5, fy + fh - 14, 10, 8); rect(x, '#1a1520', px + fw / 2 - 5, fy + fh - 18, 3, 4); rect(x, '#1a1520', px + fw / 2 + 2, fy + fh - 18, 3, 4); rect(x, '#ffe14d', px + fw / 2 - 3, fy + fh - 12, 1, 1); rect(x, '#ffe14d', px + fw / 2 + 2, fy + fh - 12, 1, 1); }
+      rect(x, '#e8e4d8', px + fw / 2 - 6, fy + fh + 4, 12, 3);
+    }
+  },
+  /* the walls of the ducts: galvanised steel, rivets */
+  duct(x, Wp, Hp, yRow, F, seed) {
+    const r = RNG(seed);
+    rect(x, F.stone[1], 0, 0, Wp, Hp);
+    for (let px = 0; px < Wp; px += 24) { rect(x, F.stone[2], px, 0, 1, Hp); for (let y = 2; y < Hp; y += 8) rect(x, F.stone[0], px + 2, y, 1, 1); }
+    for (let i = 0; i < Wp * Hp / 80; i++) rect(x, F.stone[r.int(0, 2)], r.int(0, Wp - 1), r.int(0, Hp - 1), r.int(1, 4), 1);
+  }
+};
+
+/* things in the dark that glow: the motes of dust in a beam (Then) or rising seed of the Hour (Lost) */
+function museumMotes(g, R, F, n) {
+  const r = RNG(R.w * 31 + R.d), up = F.lost, list = [];
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.025, 4, 3), glowMat(F.mote[i % 4], up ? 1.6 : 0.9));
+    m.position.set(r() * R.w, r() * 4, r() * R.d); g.add(m); list.push({ m, y0: m.position.y, s: 0.1 + r() * 0.3, ph: r() * 6 });
+  }
+  return { anim(t) { for (const p of list) { const y = up ? (p.y0 + t * p.s) % 5 : 3.5 - ((p.y0 + t * p.s * 0.3) % 3.5); p.m.position.y = y; p.m.position.x += Math.sin(t * 0.7 + p.ph) * 0.002; } } };
+}
+
+/* ---- fittings ---- */
+const MProp = {
+  wood(F) { return colMat(F.wood[1], { rough: 0.8 }); },
+  white(F) { return colMat(F.lost ? F.plasterD : '#e8eaf0', { rough: 0.5 }); },
+  /* a plinth (with a perch for cats if asked) */
+  plinth(b, W, era, F, x, z, w, d, h, o) {
+    o = o || {};
+    b.add(boxGeo(w, h, d), MProp.white(F), x, h / 2, z, { cast: true });
+    b.add(boxGeo(w + 0.08, 0.06, d + 0.08), colMat(F.lost ? F.stone[0] : F.teal), x, h, z);
+    const s = W.addSolid(era, x - w / 2, z - d / 2, w, d, o.tag || 'plinth'); if (o.perch) s.perch = h; return s;
+  },
+  /* a glass case on a plinth; returns the group to put the exhibit in (on top of the plinth) */
+  showcase(g, b, W, era, F, x, z, w, d, ph, ch, o) {
+    o = o || {};
+    const s = MProp.plinth(b, W, era, F, x, z, w, d, ph, o);
+    const grp = new THREE.Group(); grp.position.set(x, ph + 0.06, z); g.add(grp);
+    if (!F.lost) {
+      const glass = new THREE.Mesh(boxGeo(w - 0.06, ch, d - 0.06), stdMat('mglass', { color: new THREE.Color(F.glass), transparent: true, opacity: 0.16, rough: 0.05, metal: 0.4, depthWrite: false }));
+      glass.position.set(x, ph + ch / 2 + 0.06, z); g.add(glass);
+      const edge = colMat('#c8ccd4', { metal: 0.6, rough: 0.3 });
+      for (const [ex, ez] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add(boxGeo(0.04, ch, 0.04), edge, x + ex * (w / 2 - 0.03), ph + ch / 2 + 0.06, z + ez * (d / 2 - 0.03));
+      b.add(boxGeo(w, 0.04, d), edge, x, ph + ch + 0.08, z);
+    } else {
+      // Lost: a dust sheet over a shape nobody has unpacked yet
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 6, 0, TAU, 0, Math.PI / 2), colMat('#8e8a9e', { rough: 1 }));
+      sh.scale.set(w * 0.9, ch * 1.4, d * 0.9); sh.position.set(x, ph, z); sh.castShadow = true; g.add(sh); grp.visible = false;
+    }
+    if (o.label) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.2), stdMat('mlab' + o.label.join('') + era, { map: signTex(o.label, 56, 16, F.lost ? '#6a6874' : '#e8e4d8', '#2a2b30', F.lost ? '#6a6874' : '#e8e4d8'), rough: 0.6 })); p.position.set(x, ph * 0.6, z + d / 2 + 0.01); g.add(p); }
+    return grp;
+  },
+  /* a packing crate, stencilled (Lost) */
+  crate(b, W, era, F, x, z, w, d, h, label, g) {
+    const wd = colMat(F.lost ? '#6e6250' : '#8a6a40', { rough: 1 }), dark = colMat(F.lost ? '#4e4436' : '#5a4428', { rough: 1 });
+    b.add(boxGeo(w, h, d), wd, x, h / 2, z, { cast: true });
+    for (const k of [-1, 1]) b.add(boxGeo(w + 0.02, 0.08, 0.06), dark, x, h / 2 + k * h * 0.32, z + d / 2);
+    if (label && g) { const p = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w * 0.9, 1.4), 0.3), stdMat('mcrate' + label.join('') + era, { map: signTex(label, 64, 14, '#8a7a5a', '#2a2420', '#8a7a5a'), rough: 1 })); p.position.set(x, h * 0.55, z + d / 2 + 0.01); g.add(p); }
+    return W.addSolid(era, x - w / 2, z - d / 2, w, d, 'crate');
+  },
+  /* scaffolding: poles, boards, a ladder (solid at the feet) */
+  scaffold(b, W, era, F, x, z, w, d, h) {
+    const pole = colMat('#8a8e9a', { metal: 0.6, rough: 0.4 }), board = colMat('#8a7048', { rough: 1 });
+    for (const [px, pz] of [[0, 0], [w, 0], [0, d], [w, d]]) b.add(cylGeo(0.05, 0.05, h, 6), pole, x + px, h / 2, z + pz, { cast: true });
+    for (let y = 1.2; y < h; y += 1.4) { b.add(boxGeo(w + 0.2, 0.06, d), board, x + w / 2, y, z + d / 2, { cast: true }); b.add(cylGeo(0.03, 0.03, w, 5), pole, x + w / 2, y + 0.5, z, { rz: Math.PI / 2 }); }
+    for (const pz of [0, d]) b.add(cylGeo(0.03, 0.03, Math.hypot(w, h), 5), pole, x + w / 2, h / 2, z + pz, { rz: Math.atan2(w, h) });
+    W.addSolid(era, x - 0.1, z - 0.1, w + 0.2, d + 0.2, 'scaffold');
+  },
+  /* a velvet rope between two brass posts */
+  rope(b, F, x0, z0, x1, z1) {
+    const brass = colMat(F.gold, { metal: 0.6, rough: 0.35 }), rope = colMat(F.rope, { rough: 0.9 });
+    for (const [x, z] of [[x0, z0], [x1, z1]]) { b.add(cylGeo(0.05, 0.08, 0.9, 8), brass, x, 0.45, z, { cast: true }); b.add(new THREE.SphereGeometry(0.07, 8, 6), brass, x, 0.92, z); }
+    const L = Math.hypot(x1 - x0, z1 - z0); b.add(cylGeo(0.03, 0.03, L, 6), rope, (x0 + x1) / 2, 0.78, (z0 + z1) / 2, { rz: Math.PI / 2, ry: -Math.atan2(z1 - z0, x1 - x0) });
+  },
+  /* light strips in the floor: dark at thirteen o'clock, but the emergency ones glow green */
+  strip(g, F, x, z, w, d, col) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), addMat(col || F.strip, F.lost ? 0.0 : 0.22)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); g.add(m); return m; },
+  /* an exit sign over a door */
+  exit(g, F, x, y, z, ry) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.3), stdMat('mexit' + F.lost, { map: signTex(['EXIT'], 32, 10, F.lost ? '#4e4c58' : '#1a5a2a', F.lost ? '#6a6a7a' : '#9affb0', F.lost ? '#4e4c58' : '#1a5a2a'), emap: signTex(['EXIT'], 32, 10, '#000', F.lost ? '#000' : '#9affb0', '#000'), emissive: 0xffffff, ei: F.lost ? 0 : 1.2 })); m.position.set(x, y, z); m.rotation.y = ry || 0; g.add(m); return m; },
+  /* a bench for visitors */
+  bench(b, W, era, F, x, z, w) { const wd = colMat(F.lost ? '#5e5a66' : '#a87a4a', { rough: 0.7 }), leg = colMat('#3a3e48', { metal: 0.5 }); b.add(boxGeo(w, 0.1, 0.5), wd, x, 0.45, z, { cast: true }); for (const k of [-1, 1]) b.add(boxGeo(0.08, 0.4, 0.4), leg, x + k * (w / 2 - 0.2), 0.2, z); const s = W.addSolid(era, x - w / 2, z - 0.25, w, 0.5, 'bench'); s.perch = 0.5; return s; },
+  /* the exhibits from the other lost places, small enough for a case */
+  hat(F) { const g = new THREE.Group(), c = colMat('#2a2033', { rough: 0.5 }); const br = new THREE.Mesh(cylGeo(0.3, 0.3, 0.03, 16), c); g.add(br); const cr = new THREE.Mesh(cylGeo(0.18, 0.2, 0.36, 16), c); cr.position.y = 0.2; g.add(cr); const bd = new THREE.Mesh(cylGeo(0.205, 0.205, 0.06, 16), colMat('#c2455a')); bd.position.y = 0.06; g.add(bd); return g; },
+  elephant(F) { const g = new THREE.Group(), tin = colMat('#8a9aa8', { metal: 0.7, rough: 0.35 }); const bd = new THREE.Mesh(boxGeo(0.5, 0.3, 0.3), tin); bd.position.y = 0.3; g.add(bd); const hd = new THREE.Mesh(boxGeo(0.22, 0.24, 0.24), tin); hd.position.set(0.32, 0.38, 0); g.add(hd); const tr = new THREE.Mesh(cylGeo(0.04, 0.06, 0.3, 6), tin); tr.position.set(0.46, 0.22, 0); g.add(tr); for (const [lx, lz] of [[-0.18, -0.1], [-0.18, 0.1], [0.16, -0.1], [0.16, 0.1]]) { const l = new THREE.Mesh(cylGeo(0.05, 0.05, 0.18, 6), tin); l.position.set(lx, 0.09, lz); g.add(l); } const key = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 4, 10), colMat('#e0ac3c', { metal: 0.6 })); key.position.set(-0.3, 0.42, 0); key.rotation.y = Math.PI / 2; g.add(key); return g; },
+  horse(F) { const g = new THREE.Group(), gold = colMat('#e8c060', { metal: 0.5, rough: 0.35 }), red = colMat('#c2455a'); const bd = new THREE.Mesh(boxGeo(0.7, 0.32, 0.26), colMat('#f4ecd8')); bd.position.y = 0.7; g.add(bd); const nk = new THREE.Mesh(boxGeo(0.18, 0.42, 0.2), colMat('#f4ecd8')); nk.position.set(0.34, 0.92, 0); nk.rotation.z = -0.4; g.add(nk); const sd = new THREE.Mesh(boxGeo(0.3, 0.06, 0.3), red); sd.position.set(0, 0.88, 0); g.add(sd); for (const lx of [-0.26, 0.26]) for (const lz of [-0.08, 0.08]) { const l = new THREE.Mesh(boxGeo(0.06, 0.45, 0.06), colMat('#f4ecd8')); l.position.set(lx, 0.32, lz); g.add(l); } const pole = new THREE.Mesh(cylGeo(0.03, 0.03, 1.8, 6), gold); pole.position.y = 0.9; g.add(pole); return g; },
+  lantern(F, lit) { const g = new THREE.Group(), iron = colMat('#2a2630', { metal: 0.5 }); const fr = new THREE.Mesh(boxGeo(0.26, 0.36, 0.26), iron); fr.position.y = 0.2; g.add(fr); const pane = new THREE.Mesh(boxGeo(0.22, 0.3, 0.22), lit ? glowMat('#c8f08a', 1.4) : colMat('#e8d8a0', { emissive: new THREE.Color('#5a4a20'), ei: 0.5 })); pane.position.y = 0.2; g.add(pane); const top = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.14, 4), iron); top.position.y = 0.45; top.rotation.y = Math.PI / 4; g.add(top); g.pane = pane; return g; },
+  pierSign(F) { const g = new THREE.Group(); const p = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.36), stdMat('mpiersign', { map: signTex(['SALTWHISTLE', 'PIER'], 64, 20, '#2a4a7a', '#f4ecd8', '#e0ac3c'), rough: 0.6 })); p.position.y = 0.3; g.add(p); return g; }
+};
+
+/* ---- 37_museum.js ---- */
+/* ===== THE MUSEUM: the rooms =====
+   Behind Old Tock's own case door, once Chapter Five is done: the Blackthorn Museum's new wing,
+   Hallowe'en night 2193, opening night, with every light gone out at thirteen o'clock. The Atrium
+   (Wren and her night tour), the Gallery of Lost Places (relics of every place Juniper has been, two
+   marble busts that only move in the dark), the Vents (cats only) and the Clock Room, where Umbra,
+   every shadow in the museum rolled into one, has Hours XI and XII. Lost: the wing not built yet.
+   The story's steps live in 38_museum_story.js (the Museum object); these rooms read S.ch (keys
+   starting ms) for what has happened. */
+
+/* Pixel the kitten: one hiding spot per room in the Lost time */
+function msKitSpot(W, n, x, z) {
+  if (S.cats.pixel || (S.ch.msk || 0) !== n) return;
+  const p = gNpc(W, 'lost', 'pixel', { x, z, dir: 2, cat: true, name: NAMES.pixel, bumps: false, catSay: ['"Mip!" A little silver kitten skids off across the concrete.'] });
+  W.addThing('lost', { id: 'mkit' + n, x, z, r: 1.6, hidden: true, kitSpot: p });
+}
+/* a marble bust that slides toward you while nobody is looking, and freezes in a beam of light */
+function msBust(g, W, era, x, z, name) {
+  const B = { home: [x, z], x, z, k: 0, still: 0, sighT: 0, rest: 0, name, bb: makeFigure('bust') || new Billboard(npcAtlas('bust'), { glow: 0.18 }) };
+  B.bb.addTo(g); B.bb.set('i0', 0);
+  return B;
+}
+function msBustStep(B, dt) {
+  const H = Game.hero;
+  if (!H || Game.ctl !== 'hero') return;
+  const lit = Magic.lightOn(B.x, B.z, 0.6), dx = H.x - B.x, dz = H.z - B.z, d = Math.hypot(dx, dz);
+  if (B.rest > 0) B.rest -= dt;
+  if (lit) { B.still += dt; B.k = 0; if (!B.seen) { B.seen = true; Snd.sfx('scrape'); } }
+  else if (B.still > 1.5 || B.sighT > 0) {
+    if (B.sighT === 0) { B.sighT = 1; Snd.sfx('sigh'); }
+    const hx = B.home[0] - B.x, hz = B.home[1] - B.z, hd = Math.hypot(hx, hz);
+    if (hd < 0.05) { B.x = B.home[0]; B.z = B.home[1]; B.still = 0; B.sighT = 0; B.k = 0; B.rest = Math.max(B.rest, 2.5); }
+    else { const s = Math.min(hd, dt * 2.2); B.x += hx / hd * s; B.z += hz / hd * s; }
+  } else if (d < 5.5 && d > 0.4 && !Game.busy() && !(B.rest > 0)) {
+    B.k = Math.min(1, B.k + dt * 0.8);
+    const s = dt * (Opts.easy ? 1.1 : 1.5) * B.k; B.x += dx / d * s; B.z += dz / d * s;
+    if (((Game.t * 4) | 0) !== ((Game.t * 4 - dt * 4) | 0)) Snd.sfx('scrape');
+  } else B.still = Math.max(0, B.still - dt);
+  if (d < 0.6 && !lit && B.k > 0.3 && !B.sighT && !(B.rest > 0)) { H.hurt(1, B.x, B.z, Story.tip('bust', 'Bonk! A bust sneaks up and bumps into you. Shine the flashlight on them and they freeze.')); B.sighT = 1; B.rest = 4; Snd.sfx('sigh'); }
+}
+
+/* ================= THE ATRIUM ================= */
+ROOMS.museum_atrium = {
+  id: 'museum_atrium', name: NAMES.museum, short: 'The Atrium', place: 'museum', map: [2, 22, 10, 7], w: 22, d: 16, wallH: 5, start: [11, 14.4],
+  times: MUSEUM_TIMES, eras: MUSEUM_ERAS,
+  doors: [
+    { id: 'atr-s', side: 's', x: 11, span: 1.6, to: 'foyer', back: 'foyer-tock' },
+    { id: 'atr-n', side: 'n', x: 11, span: 2, to: 'museum_gallery', back: 'gal-s',
+      when: era => era === 'lost' ? (S.ch.msCrates ? true : ['Packing crates, stacked to the ceiling that isn\'t there yet, right across the way in.', 'Far too heavy to shift by hand.']) : (S.ch.msWon ? true : ['A steel security shutter, right down to the floor: GALLERIES CLOSED. POWER FAULT.', 'It won\'t go up without power. In another time, maybe there\'s no shutter at all.']) }
+  ],
+  floorRough: { '1893': 0.3, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { MPaint.tiles(x, w, h, G, 861); },
+  wall(x, era, G, Wp, Hp, yRow) { MPaint.wall(x, Wp, Hp, yRow, G, 863); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const F = TShell.build(R, era, g, b, W, { G: MS, drift: 6 });
+    const lost = F.lost;
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    else { W.addSource(era, { id: 'moon', x: R.w * 0.3, z: 3, y: 8, color: '#9fb8ff', i: 4, dist: 20, big: true, shadow: true }); W.addSource(era, { id: 'exitL', x: 11, z: 14.8, y: 2.6, color: '#5aff8a', i: 2.4, dist: 6 }); }
+    rt.motes = museumMotes(g, R, F, lost ? 70 : 40);
+    rt.home = clockGlow(g, 11, R.d - 0.7, '#b48cff', 0.2);
+    W.addSource(era, { id: 'homeglow', x: 11, z: R.d - 0.6, y: 0.8, color: '#b48cff', i: 4, dist: 5 });
+    if (!lost) {
+      // the great round skylight's moonlight on the floor, a reception desk, benches, the shutter
+      { const pool = new THREE.Mesh(new THREE.CircleGeometry(3, 24), addMat('#a8c0ff', 0.08)); pool.rotation.x = -Math.PI / 2; pool.position.set(11, 0.02, 7.5); g.add(pool); }
+      { const d0 = colMat('#e8eaf0', { rough: 0.4 }), top = colMat('#2a9a8e', { rough: 0.3 }); b.add(boxGeo(4, 1.0, 1.0), d0, 4.0, 0.5, 4.2, { cast: true }); b.add(boxGeo(4.1, 0.06, 1.1), top, 4.0, 1.03, 4.2); W.addSolid(era, 2.0, 3.7, 4, 1.0, 'desk');
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.5), stdMat('mwelcome', { map: signTex(['WELCOME TO THE', 'BLACKTHORN MUSEUM'], 96, 18, '#e8eaf0', '#2a2b30', '#2a9a8e'), rough: 0.6 })); sg.position.set(4.0, 0.6, 4.71); g.add(sg); }
+      MProp.bench(b, W, era, F, 15.6, 10.4, 2.4); MProp.bench(b, W, era, F, 6.4, 10.4, 2.4);
+      rt.shutter = new THREE.Mesh(boxGeo(2.4, 3.2, 0.12), colMat('#5a606e', { metal: 0.5, rough: 0.4 })); rt.shutter.position.set(11, 1.6, 0.12); rt.shutter.castShadow = true; g.add(rt.shutter);
+      for (let i = 0; i < 10; i++) { const rib = new THREE.Mesh(boxGeo(2.4, 0.03, 0.02), colMat('#3a3e48')); rib.position.set(0, -1.5 + i * 0.32, 0.07); rt.shutter.add(rib); }
+      if (S.ch.msWon) rt.shutter.position.y = 4.6;
+      MProp.exit(g, F, 11, 3.0, 15.85, Math.PI);
+      for (const z of [6, 9]) MProp.strip(g, F, 11, z, 0.12, 2.6, '#5aff8a');
+      // the case with Juniper's own flashlight in it
+      rt.flCase = MProp.showcase(g, b, W, era, F, 17.8, 4.2, 1.2, 0.9, 0.9, 0.6, { label: ['FLASHLIGHT, c. 2026'] });
+      if (!S.ch.msFlash) { const fl = new THREE.Mesh(cylGeo(0.06, 0.08, 0.34, 8), colMat('#6a3aa8', { rough: 0.4 })); fl.rotation.z = Math.PI / 2; fl.position.y = 0.08; rt.flCase.add(fl); rt.flTorch = fl; }
+      MProp.rope(b, F, 15.6, 6.0, 19.8, 6.0);
+    } else {
+      // the building site: scaffolding up the east wall (the Audio Guide caught at the top), crates on the way in
+      MProp.scaffold(b, W, era, F, 16.0, 1.0, 3.0, 1.6, 4.4);
+      rt.guide = new THREE.Group(); rt.guide.position.set(17.5, 4.0, 1.8); g.add(rt.guide);
+      { const shell = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), colMat('#e8eaf0', { rough: 0.3, metal: 0.3 })); rt.guide.add(shell); const eye = new THREE.Mesh(new THREE.CircleGeometry(0.09, 12), glowMat('#7ff0ff', 1.8)); eye.position.z = 0.19; rt.guide.add(eye); rt.guideEye = eye; for (const k of [-1, 1]) { const ear = new THREE.Mesh(cylGeo(0.06, 0.06, 0.06, 10), colMat('#2a9a8e')); ear.rotation.z = Math.PI / 2; ear.position.x = k * 0.21; rt.guide.add(ear); } }
+      rt.guide.visible = !S.ch.msGuide;
+      rt.crates = new THREE.Group(); g.add(rt.crates);
+      { const cb = new Builder(); rt.crateSolids = [];
+        for (const [x, z, h, lab] of [[10.0, 1.4, 1.4, ['FRAGILE']], [12.0, 1.4, 1.2, ['THIS WAY UP']], [11.0, 2.6, 1.6, ['TO BE DISPLAYED']], [10.4, 1.6, 2.6, null], [12.0, 2.2, 2.2, null]]) rt.crateSolids.push(MProp.crate(cb, W, era, F, x, z, 1.2, 1.0, h, lab, rt.crates));
+        cb.finish(rt.crates);
+        rt.crateBunch = new THREE.Group(); rt.crates.add(rt.crateBunch); rt.crateBunch.visible = false;
+        for (let i = 0; i < 4; i++) { const m = FProp.balloon(['#c2455a', '#3f7fb8', '#f2c94c', '#6fcf97'][i], true); m.position.set(10.2 + i * 0.6, 3.0 + (i % 2) * 0.4, 2.0); rt.crateBunch.add(m); }
+        if (S.ch.msCrates) { rt.crates.visible = false; for (const s of rt.crateSolids) { const L = W.solids[era], i = L.indexOf(s); if (i >= 0) L.splice(i, 1); } rt.crateSolids = []; } }
+      MProp.crate(b, W, era, F, 3.4, 4.0, 1.4, 1.2, 1.2, ['RECEPTION', 'DESK'], g);
+      MProp.crate(b, W, era, F, 6.0, 11.4, 1.2, 1.2, 1.0, ['BENCH'], g);
+    }
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    if (lost) {
+      W.addThing(E, { id: 'guide', x: 17.5, z: 1.6, y: 4.0, r: 1.4, fetchR: 1.2, noReach: true, label: 'Look', glint: () => !S.ch.msGuide && !!S.ch.msWren, when: () => !S.ch.msGuide,
+        act: () => say(['A little round white robot with a glowing blue eye, wedged in the very top of the scaffolding. It is whispering to itself: "...and on your left... on your left... is anybody there?"', S.spells.includes('fetch') ? '(A Fetch would bring it down.)' : '']),
+        onFetch: () => { if (S.ch.msGuide) return false; return () => Museum.gotGuide(); } });
+      W.addThing(E, { id: 'crates', x: 11, z: 3.0, r: 1.8, label: 'Look', when: () => !S.ch.msCrates, balloonR: 1.8,
+        act: () => say(['Packing crates, stacked high across the way north. TO BE DISPLAYED. FRAGILE. THIS WAY UP.', S.ch.msFlash && S.spells.includes('balloon') ? '(Far too heavy to lift... by hand.)' : 'Far too heavy to lift by hand.']),
+        onBalloon: () => { if (S.ch.msCrates) return false; Museum.floatCrates(rt); return true; } });
+      W.addThing(E, { id: 'band', x: 7.4, z: 7.6, r: 1.0, label: 'Take', find: 'ms-band', glint: true, reach: [7.4, 8.0], act: () => { if (S.found['ms-band']) return say(['Concrete dust, and a chalk arrow saying THIS WAY.']); findItem('ms-band', { keep: 'band' }); } });
+      gMinutes(W, E, [[6, 12, [2, 9, 10, 14.6]], [16, 9, [13, 7, 20.6, 12]]]);
+      msKitSpot(W, 0, 20.4, 13.8);
+    } else {
+      rt.wren = gNpc(W, E, 'wren', { x: 12.6, z: 8.4, dir: 0, name: NAMES.wren, talk: () => Museum.talkWren() });
+      rt.guideT = new THREE.Group(); rt.guideT.position.set(13.6, 1.5, 8.0); g.add(rt.guideT);
+      { const shell = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), colMat('#e8eaf0', { rough: 0.3, metal: 0.3 })); rt.guideT.add(shell); const eye = new THREE.Mesh(new THREE.CircleGeometry(0.09, 12), glowMat('#7ff0ff', 1.8)); eye.position.z = 0.19; rt.guideT.add(eye); for (const k of [-1, 1]) { const ear = new THREE.Mesh(cylGeo(0.06, 0.06, 0.06, 10), colMat('#2a9a8e')); ear.rotation.z = Math.PI / 2; ear.position.x = k * 0.21; rt.guideT.add(ear); } }
+      rt.guideT.visible = !!S.ch.msGuideBack;
+      { let n = 0; W.addThing(E, { id: 'guidebot', x: 13.6, z: 8.4, r: 1.1, label: 'Talk', when: () => !!S.ch.msGuideBack, act: () => say([['"Welcome to the Blackthorn Museum! I am your ' + NAMES.guideShort + '. On your left: darkness. On your right: also darkness. Thank you for visiting."', '"Fun fact! This building has been haunted since 1893. By a cat. Please do not feed the cat."', '"Thank you for rescuing me! I was stuck up a building that has not been built yet. That is a first, even for me."'][(n++) % 3]], NAMES.guideShort) }); }
+      gNpc(W, E, 'visitor', { x: 7.6, z: 9.0, dir: 1, path: [[7.6, 9.0], [8.6, 12.4]], speed: 0.4, say: ['"Is this part of the tour? The lights going out? It\'s very good. Very spooky."', '"My wristband was glowing a minute ago. Now it isn\'t. I think I dropped it. In the... before? Can you drop something into before?"'] });
+      gNpc(W, E, 'visitor2', { x: 15.6, z: 12.0, dir: 3, say: ['"I came for the haunted clock. Old Tock! They say he hasn\'t ticked since 2026."', '"Somebody told me there\'s a black cat in every single photo in this museum. Every one. Since 1893."'] });
+      gNpc(W, E, 'guard', { x: 3.4, z: 6.8, dir: 0, say: ['"Power\'s out in the whole wing. At thirteen o\'clock. There isn\'t a thirteen o\'clock. I checked."', '"Thirty years I\'ve done nights here. Busts that move when you\'re not looking, I\'m used to. The SHADOW is new."'] });
+      W.addThing(E, { id: 'flcase', x: 17.8, z: 4.2, r: 1.1, label: 'Look', reach: [17.8, 5.4], act: () => say(S.ch.msFlash ? ['An empty case. The label still says FLASHLIGHT, c. 2026. Wren has stuck a note on it: "On loan to the owner."'] : ['A glass case. Inside: a purple flashlight, a bit scratched, a little sticker of a cat on the handle. FLASHLIGHT, c. 2026. LENT BY THE BLACKTHORN FAMILY.', '...That\'s YOUR flashlight. You haven\'t even bought it yet.']) });
+      W.addThing(E, { id: 'shutter', x: 11, z: 0.9, r: 1.4, label: 'Look', when: () => !S.ch.msWon, act: () => say(['GALLERIES CLOSED. POWER FAULT. The shutter is cold steel, right down to the floor.', 'In the Lost time the building isn\'t finished. Perhaps the shutter isn\'t there yet.']) });
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (rt.float) { const f = rt.float; f.t += dt; rt.crateBunch.visible = true; rt.crates.position.y = Math.max(0, f.t - 0.6) * Math.max(0, f.t - 0.6) * 0.9; if (f.t > 5) { rt.float = null; rt.crates.visible = false; } }
+    if (rt.crateSolids && rt.crateSolids.length && S.ch.msCrates) { for (const s of rt.crateSolids) { const L = World.solids[era], i = L.indexOf(s); if (i >= 0) L.splice(i, 1); } rt.crateSolids = []; }
+    if (rt.shutter && S.ch.msWon) rt.shutter.position.y = approach(rt.shutter.position.y, 4.6, dt * 1.5);
+    if (rt.guideT && S.ch.msGuideBack && !rt.guideT.visible) rt.guideT.visible = true;
+    if (rt.flTorch && S.ch.msFlash) { rt.flTorch.visible = false; }
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.home) rt.home.material.opacity = 0.18 + Math.sin(t * 2) * 0.06;
+    if (rt.guideT && rt.guideT.visible) { rt.guideT.position.y = 1.5 + Math.sin(t * 2) * 0.1; rt.guideT.rotation.y = Math.sin(t * 0.9) * 0.6; }
+    if (rt.guide && rt.guide.visible) { rt.guide.rotation.y = Math.sin(t * 1.3) * 0.5; rt.guideEye.material.emissiveIntensity = 1 + Math.abs(Math.sin(t * 3)); }
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= THE GALLERY OF LOST PLACES ================= */
+ROOMS.museum_gallery = {
+  id: 'museum_gallery', name: NAMES.museum, short: 'The Gallery', place: 'museum', map: [2, 12, 12, 9], w: 24, d: 16, wallH: 5, start: [12, 14.4],
+  times: MUSEUM_TIMES, eras: MUSEUM_ERAS,
+  doors: [
+    { id: 'gal-s', side: 's', x: 12, span: 2, to: 'museum_atrium', back: 'atr-n',
+      when: era => era === 'lost' || S.ch.msWon ? true : ['The shutter is down on this side too: GALLERIES CLOSED.', 'Back the way you came: through the Lost time, where it isn\'t built yet.'] },
+    { id: 'gal-n', side: 'n', x: 12, span: 2, to: 'museum_clock', back: 'clk-s',
+      when: era => era === 'lost' ? ['Bare blockwork, and a doorway-shaped space with nothing behind it. The Clock Room hasn\'t been built yet.'] : (S.ch.msOpen ? true : ['THE CLOCK ROOM. A heavy glass door, locked: when the power went, it locked itself.', S.ch.msCurio ? '(Curio said: the door release is above it, and only a cat fits in the vents.)' : 'The release must be somewhere on the other side.']) },
+    { id: 'gal-vent', side: 'n', x: 20.5, span: 0.8, cat: true, noPanel: true, edge: 0.9, to: 'museum_vents', back: 'vent-in', when: era => era === '1893' ? true : ['No vent here yet: just a hole in the blockwork with a plastic sheet over it, flapping.'] }
+  ],
+  floorRough: { '1893': 0.3, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { MPaint.tiles(x, w, h, G, 871); },
+  wall(x, era, G, Wp, Hp, yRow) { MPaint.wall(x, Wp, Hp, yRow, G, 873); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const F = TShell.build(R, era, g, b, W, { G: MS, drift: 6 });
+    const lost = F.lost;
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    else W.addSource(era, { id: 'exitL', x: 12, z: 14.8, y: 2.6, color: '#5aff8a', i: 2.0, dist: 6 });
+    rt.motes = museumMotes(g, R, F, lost ? 70 : 30);
+    // the cases: one relic from every lost place (Lost: crates and dust sheets with the same names on)
+    const C = [
+      [3.6, 3.0, 'hat', ['THE GREAT OSSERY\'S HAT', 'GAIETY THEATRE, 1893']], [7.6, 3.0, 'pier', ['PIER SIGN', 'SALTWHISTLE, 1924']],
+      [16.4, 3.0, 'elephant', ['TIN ELEPHANT', 'HOLLOW & SON, 1892']], [4.2, 9.4, 'horse', ['THE GALLOPER', 'MERRIWEATHER\'S, 1951']], [19.8, 9.4, 'lantern', ['A LANTERN', 'THE MOOR, 1693']]
+    ];
+    rt.cases = {};
+    for (const [x, z, k, label] of C) {
+      const big = k === 'horse', grp = MProp.showcase(g, b, W, era, F, x, z, big ? 1.6 : 1.2, big ? 1.2 : 0.9, big ? 0.5 : 0.9, big ? 1.9 : 0.7, { label });
+      if (!lost) { const m = k === 'hat' ? MProp.hat(F) : k === 'pier' ? MProp.pierSign(F) : k === 'elephant' ? MProp.elephant(F) : k === 'horse' ? MProp.horse(F) : MProp.lantern(F, true); grp.add(m); rt.cases[k] = m; }
+    }
+    if (!lost) W.addSource(era, { id: 'glimglow', x: 19.8, z: 9.4, y: 1.6, color: '#c8f08a', i: 2.2, dist: 4 });
+    // the tall case by the vent (Curio's perch), and the painting of a family with a black cat
+    const tall = MProp.plinth(b, W, era, F, 20.5, 1.4, 1.4, 1.0, 1.0, { perch: true, tag: 'tallcase' });
+    if (!lost) {
+      const vent = new THREE.Mesh(boxGeo(0.8, 0.5, 0.06), colMat('#8a8e9a', { metal: 0.6, rough: 0.4 })); vent.position.set(20.5, 1.45, 0.08); g.add(vent);
+      for (let i = 0; i < 4; i++) { const sl = new THREE.Mesh(boxGeo(0.7, 0.04, 0.04), colMat('#3a3e48')); sl.position.set(20.5, 1.27 + i * 0.12, 0.13); g.add(sl); }
+      rt.ventCover = vent;
+      MProp.rope(b, F, 9.0, 6.2, 15.0, 6.2);
+      for (const x of [6, 18]) MProp.strip(g, F, x, 12, 0.12, 4, '#5aff8a');
+      MProp.exit(g, F, 12, 3.0, 15.85, Math.PI);
+      // the glowing paw prints, painted in a paint that only shows in a torch beam
+      rt.paws = new THREE.Group(); g.add(rt.paws);
+      for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.CircleGeometry(0.12, 10), addMat('#9fffd8', 0.0)); p.material = p.material.clone(); p.rotation.x = -Math.PI / 2; p.position.set(16.0 + i * 0.7, 0.03, 4.6 - i * 0.35); rt.paws.add(p); }
+      rt.busts = [msBust(g, W, era, 8.0, 8.0, 'west'), msBust(g, W, era, 16.0, 8.0, 'east')];
+    } else {
+      for (const [x, z, lab] of [[10.0, 8.0, ['TO BE DISPLAYED', '2 BUSTS (MARBLE)']], [14.0, 8.0, ['TO BE DISPLAYED', 'GLASS: FRAGILE']], [12.0, 11.0, ['TO BE DISPLAYED', '1 CAT FLAP (?)']]]) MProp.crate(b, W, era, F, x, z, 1.4, 1.0, 1.0, lab, g);
+      MProp.scaffold(b, W, era, F, 21.0, 12.0, 2.0, 1.4, 3.0);
+    }
+    gDoors(R, era, W);
+    pawSpot(g, W, era, 17.6, 4.2, { start: [17.6, 4.0], when: () => era === '1893' && !!S.ch.msPaws && !S.ch.msOpen });
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    const P = (id, x, z, then, now) => W.addThing(E, { id, x, z: z + 0.8, r: 1.1, label: 'Look', reach: [x, z + 1.3], act: () => say(lost ? now : then) });
+    P('c-hat', 3.6, 3.0, ['THE GREAT OSSERY\'S TOP HAT, Gaiety Theatre, 1893. "Last seen in a box at the theatre, reunited with its rabbit by a young witch." A young witch? You\'re a young witch.'], ['A crate: TO BE DISPLAYED: 1 TOP HAT (RABBIT NOT INCLUDED).']);
+    P('c-pier', 7.6, 3.0, ['The sign off the end of Saltwhistle Pier. The storm took the pier in 1938, and the sea gave the sign back in 2101. "It had a gull nest in it."'], ['A crate with a long flat shape in it, and seaweed poking out of one corner.']);
+    P('c-ele', 16.4, 3.0, ['A tin elephant by Hollow & Son, 1892, with its key still in. "Wound for the last time by a visitor in the year 2026." The label doesn\'t say who.'], ['A crate: TO BE DISPLAYED: ELEPHANT (TIN). It ticks, very quietly.']);
+    P('c-horse', 4.2, 9.4, ['THE GALLOPER, the lead horse from Merriweather\'s carousel, 1951. He has a little rosette on, and looks extremely pleased with himself.'], ['A dust sheet over a horse-shaped shape. It shifts its weight from hoof to hoof.']);
+    P('c-lantern', 19.8, 9.4, ['A horn lantern from the moor, 1693. It has never once gone out. The label says DO NOT TAP THE GLASS: HE SULKS.', 'Inside, something small and green is asleep.'], ['A crate with air holes in it, and a faint green glow.']);
+    if (!lost) {
+      W.addThing(E, { id: 'tall', x: 20.5, z: 2.2, r: 1.1, label: 'Look', act: () => say(['A tall empty case, by a vent with a grille on. There\'s cat hair all over the top of it. Recent cat hair.', S.ch.msPaws ? '' : '(It\'s very dark in here. A flashlight would show more.)']) });
+      W.addThing(E, { id: 'vent', x: 20.5, z: 0.6, cy: 1.0, r: 1.0, catLabel: 'Go', when: () => !S.ch.msOpen, catAct: () => S.ch.msCurio ? Game.tryDoor(this.doors[2]) : say([NAMES.soot + ' sniffs the vent. Somebody lives up here. Better say hello to them first.']) });
+      W.addThing(E, { id: 'pawprints', x: 17.2, z: 4.2, r: 1.2, label: 'Look', when: () => !S.ch.msPaws, act: () => say(['It\'s too dark to see the floor here. The exit signs only show green on the tiles.', S.spells.includes('flash') ? '(Try the flashlight.)' : '']) });
+      W.addThing(E, { id: 'bustW', x: 8.0, z: 8.6, r: 1.0, label: 'Look', act: () => say(['"UNKNOWN GENTLEMAN, MARBLE, c. 1890." He has moved. You\'re sure he has moved.']) });
+      rt.curio = gNpc(W, E, 'curio', { x: 21.0, z: 1.2, y: 1.0, dir: 2, cat: true, name: NAMES.curio, bumps: false, hidden: !!S.ch.home6, talk: () => Museum.talkCurio() });
+    } else {
+      W.addThing(E, { id: 'tix', x: 6.8, z: 13.2, r: 1.0, label: 'Take', find: 'ms-tix', glint: true, reach: [6.8, 12.8], act: () => { if (S.found['ms-tix']) return say(['Concrete, and the print of a very small paw in it, set hard.']); findItem('ms-tix', { keep: 'museumtix' }); } });
+      gMinutes(W, E, [[6, 12, [2, 10, 10, 14.6]], [18, 6, [14, 4, 22, 9]]]);
+      msKitSpot(W, 1, 22.4, 6.2);
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (era !== '1893' || Game.era !== '1893' || !rt.busts) return;
+    for (const B of rt.busts) msBustStep(B, dt);
+    if (!S.ch.msPaws && Magic.lightOn(17.2, 4.2, 0.9)) Museum.foundPaws();
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.busts) for (const B of rt.busts) { B.bb.place(B.x, 0, B.z); B.bb.set(B.k > 0.3 ? 'i1' : 'i0', 0); }
+    if (rt.paws) { const lit = Magic.lightOn(17.2, 4.2, 1.2); rt.paws.children.forEach((p, i) => { p.material.opacity = approach(p.material.opacity, (lit || S.ch.msPaws) ? 0.55 + Math.sin(t * 3 + i) * 0.15 : 0, 0.05); }); }
+    if (rt.cases && rt.cases.lantern && rt.cases.lantern.pane) rt.cases.lantern.pane.material.emissiveIntensity = 1.1 + Math.sin(t * 1.3) * 0.4;
+    if (rt.cases && rt.cases.horse) rt.cases.horse.position.y = Math.sin(t * 1.6) * 0.04;
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ================= THE VENTS (cats only) ================= */
+const VENTS_MAP = [
+  '..................###.',
+  '..................###.',
+  '..................FFF.',
+  '..................###.',
+  '............##PP#####.',
+  '............##PP#####.',
+  '............###.......',
+  '............###.......',
+  '......................',
+  '............###.......',
+  '#####PP###F###........',
+  '#####PP###F###........'
+];
+ROOMS.museum_vents = {
+  id: 'museum_vents', name: NAMES.museum, short: 'The Vents', place: 'museum', map: [2, 2, 10, 6], w: 22, d: 12, wallH: 3, start: [1.5, 11.0],
+  times: MUSEUM_TIMES, catOnly: true,
+  doors: [{ id: 'vent-in', side: 's', x: 1.5, span: 1.4, cat: true, to: 'museum_gallery', back: 'gal-vent' }],
+  eras: { '1893': { light: { key: { color: '#b8ccff', i: 0.55, dir: [-0.6, 1, 0.4] }, hemi: ['#9aa8c8', '#1a2030', 0.95], fog: ['#080a10', 110, 220] }, title: 'Inside the vents: 2193' },
+    lost: { light: { key: { color: '#9fa8d8', i: 0.4, dir: [-0.3, 1, 0.6] }, hemi: ['#9a96c4', '#1a1e34', 0.9], fog: ['#10101e', 110, 220] }, title: 'Inside the vents: not built yet' } },
+  heightAt() { return 0; },
+  /* '#' duct; '.' a drop; 'F' a fan, spinning in 2193 and not fitted yet (a plank) in the Lost time; 'P' duct in 2193, a gap with no plank yet in the Lost time */
+  cell(era, x, z) { const row = VENTS_MAP[z]; if (!row) return '.'; const c = row[x] || '.'; if (c === 'F') return era === '1893' ? 'F' : '#'; if (c === 'P') return era === 'lost' ? 'P' : '#'; return c; },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 }, F = MS[era], lost = F.lost;
+    const steel = lost ? colMat('#8a7048', { rough: 1 }) : colMat('#aeb4c2', { metal: 0.15, rough: 0.55 }), side = colMat(lost ? '#6e6250' : '#8a90a0', { metal: lost ? 0 : 0.15, rough: 0.6 });
+    rt.fans = [];
+    for (let z = 0; z < R.d; z++) {
+      let x = 0;
+      while (x < R.w) {
+        const c = R.cell(era, x, z); let x1 = x; while (x1 < R.w && R.cell(era, x1, z) === c) x1++;
+        if (c === '.' || c === 'P') W.pits[era].push({ x, z, w: x1 - x, d: 1 });
+        else {
+          b.add(boxGeo(x1 - x, 0.12, 1), steel, (x + x1) / 2, -0.06, z + 0.5, { cast: true });
+          if (!lost) { for (let k = x; k < x1; k++) b.add(boxGeo(1, 0.5, 0.04), side, k + 0.5, 0.25, z + 0.02); b.add(boxGeo(x1 - x, 0.03, 0.05), glowMat('#7ff0ff', 1.6), (x + x1) / 2, 0.48, z + 0.05); }
+        }
+        if (c === 'F') {
+          W.addSolid(era, x, z, x1 - x, 1, 'fan');
+          for (let k = x; k < x1; k++) { const fan = new THREE.Group(); fan.position.set(k + 0.5, 0.5, z + 0.5); g.add(fan); for (let j = 0; j < 4; j++) { const bl = new THREE.Mesh(boxGeo(0.12, 0.9, 0.04), colMat('#c8ccd4', { metal: 0.6 })); bl.rotation.z = j * Math.PI / 2; bl.position.y = 0; const arm = new THREE.Group(); arm.rotation.z = j * Math.PI / 2; arm.add(bl); bl.position.y = 0.25; fan.add(arm); } rt.fans.push(fan); }
+        }
+        x = x1;
+      }
+    }
+    { const dark = new THREE.Mesh(new THREE.PlaneGeometry(R.w + 30, R.d + 30), new THREE.MeshBasicMaterial({ color: lost ? 0x0a0816 : 0x06080c })); dark.rotation.x = -Math.PI / 2; dark.position.set(R.w / 2, -3, R.d / 2); g.add(dark); }
+    // Lost: scaffold poles up out of the dark; 2193: little cable lights along the ducts
+    const r = RNG(lost ? 881 : 883);
+    rt.lights = [];
+    for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.04, 5, 4), glowMat(lost ? '#b4a8ff' : '#7ff0ff', 3)); m.position.set(r() * R.w, 0.3 + r() * 2, r() * R.d); g.add(m); rt.lights.push({ m, y: m.position.y, ph: r() * 6 }); }
+    if (lost) for (let i = 0; i < 10; i++) b.add(cylGeo(0.05, 0.05, 6, 6), colMat('#8a8e9a', { metal: 0.5 }), r() * R.w, 0, r() * R.d);
+    W.addSource(era, { id: 'cracks', x: 11, z: 6, y: 3, color: lost ? '#9fa8ff' : '#a8d8ff', i: 6, dist: 16, big: true, shadow: true });
+    W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: lost ? '#c8c0ff' : '#d0f0ff', i: 1.8, dist: 5, always: true, hero: true });
+    { const glow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 16), addMat('#ffe9a8', 0.25)); glow.rotation.x = -Math.PI / 2; glow.position.set(1.5, 0.02, 11.4); g.add(glow); }
+    // the far end: a grille looking down into the Clock Room, and the door release beside it
+    { rt.release = new THREE.Group(); rt.release.position.set(19.5, 0.0, 0.3); g.add(rt.release);
+      const box = new THREE.Mesh(boxGeo(0.8, 0.8, 0.3), colMat(lost ? '#5e5a66' : '#c8ccd4', { metal: 0.4 })); box.position.y = 0.6; rt.release.add(box);
+      rt.lever = new THREE.Mesh(boxGeo(0.12, 0.5, 0.12), colMat(lost ? '#6a6274' : '#c2455a')); rt.lever.position.set(0, 0.6, 0.2); rt.lever.rotation.x = S.ch.msOpen ? -0.9 : 0.5; rt.release.add(rt.lever);
+      if (!lost) { const grille = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.4), addMat('#a8d8ff', 0.18)); grille.rotation.x = -Math.PI / 2; grille.position.set(19.5, 0.01, 1.4); g.add(grille); } }
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    W.addThing(E, { id: 'fan', x: 10.5, z: 10.8, cy: 0, r: 1.3, catLabel: 'Look', catAct: () => say(lost ? ['A plank across the gap where a fan will go one day. ' + NAMES.soot + ' trots along it like it\'s nothing.'] : ['A fan, spinning, right across the duct. ' + NAMES.soot + ' is not putting his whiskers in that. In another time, it isn\'t fitted yet.']) });
+    W.addThing(E, { id: 'gap', x: 14.5, z: 4.8, cy: 0, r: 1.3, catLabel: 'Look', catAct: () => say(lost ? ['No duct here yet: just a drop into the dark. In 2193 it\'s finished.'] : ['Solid steel duct. It goes bonnng when you walk on it.']) });
+    W.addThing(E, { id: 'release', x: 19.5, z: 0.9, cy: 0, r: 1.2, catLabel: 'Swat', when: () => !S.ch.msOpen, catAct: () => era === '1893' ? Museum.swatRelease(rt) : say(['A box of wires with nothing connected to them yet. Nothing happens. In 2193 it might be wired up.']) });
+    if (lost) W.addThing(E, { id: 'marble', x: 4.0, z: 10.4, cy: 0, r: 1.0, catLabel: 'Take', find: 'ms-marble', glint: true, reach: [4.0, 10.6], catAct: () => { if (S.found['ms-marble']) return say(['Sawdust. ' + NAMES.soot + ' sneezes.']); findItem('ms-marble', { keep: 'marble' }); } });
+    if (lost) gMinutes(W, E, [[16, 4.5, [14, 4, 20.9, 5.9]]]);
+  },
+  update(era, dt, t, W) { const rt = W.rt[era]; if (!rt) return; rt.t += dt; if (rt.lever && rt.leverK !== undefined) { rt.leverK = Math.min(1, rt.leverK + dt * 3); rt.lever.rotation.x = 0.5 - rt.leverK * 1.4; } },
+  anim(era, t, W) { const rt = W.rt[era]; if (!rt) return; for (const f of rt.fans) f.rotation.z = t * 9; for (const l of rt.lights) l.m.position.y = l.y + Math.sin(t * 0.8 + l.ph) * 0.08; }
+};
+
+/* ================= THE CLOCK ROOM ================= */
+ROOMS.museum_clock = {
+  id: 'museum_clock', name: NAMES.museum, short: 'The Clock Room', place: 'museum', map: [2, 2, 12, 9], w: 22, d: 16, wallH: 5, start: [11, 14.4],
+  times: MUSEUM_TIMES, eras: MUSEUM_ERAS,
+  doors: [{ id: 'clk-s', side: 's', x: 11, span: 2, to: 'museum_gallery', back: 'gal-n', when: () => Museum.umbraHold() }],
+  floorRough: { '1893': 0.3, lost: 0.95 },
+  heightAt() { return 0; },
+  floor(x, era, G, w, h) { MPaint.tiles(x, w, h, G, 891); },
+  wall(x, era, G, Wp, Hp, yRow) { MPaint.wall(x, Wp, Hp, yRow, G, 893, { art: false }); },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
+    const F = TShell.build(R, era, g, b, W, { G: MS, drift: 6 });
+    const lost = F.lost, E = era;
+    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
+    else { W.addSource(era, { id: 'moon', x: 11, z: 6, y: 8, color: '#8aa0e8', i: S.ch.msWon ? 10 : 3, dist: 20, big: true, shadow: true }); W.addSource(era, { id: 'exitL', x: 11, z: 14.8, y: 2.6, color: '#5aff8a', i: 2.0, dist: 6 }); }
+    rt.motes = museumMotes(g, R, F, lost ? 70 : 30);
+    // the middle of the room: Old Tock's spot (2193: Old Tock in a great glass case; Lost: a chalk outline of where he'll stand)
+    if (!lost) {
+      const p = MProp.plinth(b, W, era, F, 11, 2.0, 2.6, 1.8, 0.3);
+      { const wd = colMat('#4a2a18', { rough: 0.6 }), face = colMat('#f4ecd8', { rough: 0.4 });
+        b.add(boxGeo(1.0, 3.0, 0.6), wd, 11, 1.8, 2.0, { cast: true }); b.add(boxGeo(1.2, 0.5, 0.7), wd, 11, 3.4, 2.0, { cast: true });
+        b.add(new THREE.CircleGeometry(0.4, 20), face, 11, 3.4, 2.36); b.add(boxGeo(0.04, 0.3, 0.02), colMat('#1a1520'), 11, 3.5, 2.38);
+        const glass = new THREE.Mesh(boxGeo(2.4, 3.8, 1.6), stdMat('mglass', { color: new THREE.Color(F.glass), transparent: true, opacity: 0.16, rough: 0.05, metal: 0.4, depthWrite: false })); glass.position.set(11, 2.2, 2.0); g.add(glass);
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.3), stdMat('mtockl', { map: signTex(['OLD TOCK, c. 1892', 'DOES NOT WORK'], 72, 14, '#e8e4d8', '#2a2b30', '#e8e4d8'), rough: 0.6 })); pl.position.set(11, 0.2, 2.92); g.add(pl); }
+      W.addSource(era, { id: 'tockL', x: 11, z: 3.2, y: 4.4, color: '#d8e4ff', i: 3, dist: 6 });
+      // the exhibits round the walls, for a shadow to hide behind
+      for (const [x, z] of [[3.0, 6.6], [19.0, 6.6], [3.0, 12.6], [19.0, 12.6]]) { const grp = MProp.showcase(g, b, W, era, F, x, z, 1.2, 0.9, 0.9, 0.7); const cl = new THREE.Mesh(boxGeo(0.3, 0.6, 0.2), colMat('#6a3a1c')); cl.position.y = 0.3; grp.add(cl); }
+      // the empty case Wren keeps for "THE SHADOW" (the night-light Juniper sparks)
+      rt.nlCase = MProp.showcase(g, b, W, era, F, 5.8, 9.0, 1.2, 0.9, 0.9, 0.8, { label: ['THE SHADOW', 'RESIDENT'] });
+      rt.night = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), S.ch.msLit ? glowMat('#ffd36a', 2) : colMat('#8a8478')); rt.night.position.y = 0.1; rt.nlCase.add(rt.night);
+      rt.nightSrc = W.addSource(era, { id: 'nightlight', x: 5.8, z: 9.0, y: 1.3, color: '#ffd36a', i: S.ch.msLit ? 3 : 0, dist: 4 });
+      rt.shadowIn = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), colMat('#0d0a14', { rough: 1 })); rt.shadowIn.scale.set(1.3, 0.5, 1); rt.shadowIn.position.y = 0.15; rt.nlCase.add(rt.shadowIn); rt.shadowIn.visible = !!S.ch.msWon;
+      MProp.exit(g, F, 11, 3.0, 15.85, Math.PI);
+    } else {
+      { const ch = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), addMat('#e8e4f0', 0.18)); ch.rotation.x = -Math.PI / 2; ch.position.set(11, 0.02, 2.0); g.add(ch); }
+      MProp.crate(b, W, era, F, 11, 2.0, 1.4, 1.0, 1.6, ['OLD TOCK\'S CASE', '(GLASS)'], g);
+      MProp.scaffold(b, W, era, F, 2.0, 5.0, 2.0, 1.4, 3.4); MProp.scaffold(b, W, era, F, 18.0, 5.0, 2.0, 1.4, 3.4);
+    }
+    rt.umbra = Umbra.build(era, g, W, rt, F);
+    gDoors(R, era, W);
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    if (!lost) {
+      W.addThing(E, { id: 'tockcase', x: 11, z: 3.3, r: 1.4, label: 'Look', when: () => !Museum.bossOn(), act: () => say(S.ch.msWon ? ['OLD TOCK, c. 1892. DOES NOT WORK. Somebody has crossed out NOT.'] : ['Old Tock, in a glass case three hundred years from home. His face is still. His hands are on thirteen.', 'He is very, very quiet.']) });
+      W.addThing(E, { id: 'nightlight', x: 5.8, z: 9.6, r: 1.2, label: 'Look', sparkR: 0.9, when: () => { const B = Museum.bossOn(); return !B || B.phase !== 'caught' || B.era === E; },
+        act: () => say(S.ch.msLit ? ['An empty case with a little night-light glowing in it, and the label THE SHADOW: RESIDENT. Something curled up in there, very content.'] : ['An empty case with a label: THE SHADOW. RESIDENT. And a little night-light, not lit.', 'Wren must have made it. Just in case.']),
+        onSpark: () => Museum.lightNight(E) });
+      rt.wrenAfter = gNpc(W, E, 'wren', { x: 8.4, z: 10.4, dir: 3, name: NAMES.wren, hidden: !S.ch.msWon, talk: () => Museum.talkWrenAfter() });
+    } else {
+      W.addThing(E, { id: 'guidebook', x: 15.4, z: 13.2, r: 1.0, label: 'Take', find: 'ms-guide', glint: true, reach: [15.4, 12.8], act: () => { if (S.found['ms-guide']) return say(['A chalk mark: TOCK HERE. Somebody has added a little cat.']); findItem('ms-guide', { keep: 'guidebook' }); } });
+      msKitSpot(W, 2, 20.4, 14.2);
+      if (!S.ch.msLately && !S.ch.home6) rt.lately = gNpc(W, E, 'lately', { x: 13.4, z: 4.4, dir: 0, hidden: !S.ch.msWon, talk: () => Museum.talkLately() });
+    }
+  },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
+    if (rt.umbra) Umbra.update(rt.umbra, era, dt);
+    if (rt.lately && rt.lately.hidden && S.ch.msWon && !S.ch.msLately && !rt.latelyShown) { rt.latelyShown = true; rt.lately.hidden = false; Fx.puff(rt.lately.x, 0.8, rt.lately.z, '#9a9ca6', 8); }
+    if (rt.wrenAfter && rt.wrenAfter.hidden && S.ch.msWon) { rt.wrenAfter.hidden = false; }
+    if (rt.shadowIn && S.ch.msWon && !rt.shadowIn.visible) rt.shadowIn.visible = true;
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return;
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.umbra) Umbra.anim(rt.umbra, era, t);
+    if (rt.shadowIn && rt.shadowIn.visible) rt.shadowIn.scale.y = 0.5 + Math.sin(t * 1.2) * 0.05;
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+
+/* ---- 38_museum_story.js ---- */
+/* ===== THE STORY: Chapter Six, the Museum =====
+   Behind Old Tock's own case door, once Chapter Five is done. Every step is a flag in S.ch starting
+   with ms (plus hour11, hour12, home6). Hallowe'en night, 2193: the Blackthorn Museum's new wing on
+   opening night, with every light gone out at thirteen o'clock. Wren, Juniper's great-niece, is
+   running the night tour; she lends Juniper her own flashlight out of a glass case. Umbra, every
+   shadow in the museum rolled into one shy one, has Hours XI and XII and hates being looked at. It
+   is run from here as Story.boss, like Old Glim. And Soot's secret shows plainly: he's in every
+   photograph in the museum, 1693 to 2193. At the end of this file the Story hooks are wrapped again
+   so that, once Chapter Five is done, Museum is asked before Sloe. */
+
+Object.assign(KEEPSAKES, {
+  band: { name: 'Glow Wristband', text: 'A visitor\'s wristband from opening night, 2193. It glows when you\'re happy. It is glowing now.', icon: 'ring' },
+  museumtix: { name: 'Museum Ticket', text: 'ADMIT ONE: THE BLACKTHORN MUSEUM, OPENING NIGHT, 31 OCTOBER 2193. "Please do not feed the cat."', icon: 'ticket' },
+  marble: { name: 'Glass Marble', text: 'A glass marble with a twist of gold in it, found in the vents by a cat who is not going to explain himself.', icon: 'glass' },
+  guidebook: { name: 'Museum Guidebook', text: 'The guidebook for a museum that isn\'t built yet. Page one: "THE BLACKTHORN MANOR: A HOUSE WITH A CAT IN IT."', icon: 'map' },
+  photo: { name: 'Old Photograph', text: 'A photograph from the museum\'s archive: JUNIPER BLACKTHORN AND SOOT, c. 2026. You don\'t remember anybody taking it. Soot does.', icon: 'frame' }
+});
+Object.assign(CLUES, {
+  tockcase: { title: 'Inside Old Tock', text: 'Old Tock: "Eleven and twelve aren\'t gone. They\'re just... later. Much later. Go through me. Mind the pendulum. Don\'t TICKLE."' },
+  myflash: { title: 'Your own flashlight', text: 'In a glass case in 2193: FLASHLIGHT, c. 2026, LENT BY THE BLACKTHORN FAMILY. It\'s yours. You haven\'t bought it yet. Wren lent it back to you.' },
+  shadows: { title: 'What shadows like', text: 'Curio, the museum cat: "Umbra is every shadow in the building, rolled into one. Shy. Hates being looked at. But every shadow wants a cat in it. Ask any cat."' },
+  everyphoto: { title: 'In every photograph', text: 'Wren: "There\'s a black cat with gold eyes in every photograph in this museum. 1893. 1924. 1951. 2026. Tonight. Same cat. Nobody has ever seen him come in."' },
+  allbutone: { title: 'All but one', text: 'Mr. Lately, in the unbuilt Clock Room: "Twelve. That\'s all of them. All of them except one. Go home. I\'ll be waiting at the bottom of the house."' }
+});
+PLACES.museum = { name: NAMES.museum, blurb: 'Behind Old Tock\'s own case door: the museum the manor will become. Then: Hallowe\'en night, 2193, opening night, with every light gone out at thirteen o\'clock. Lost: the new wing not built yet, all scaffolding and crates, with the sky where the roof will be.' };
+CATS.curio = { name: NAMES.curio, atlas: () => npcAtlas('curio'), frame: 'i0', hint: 'Somebody with dark ears is keeping an eye on the gallery from up high.',
+  text: () => 'The museum cat: cream, with dark chocolate ears, face and tail, very old and very calm. She has seen everything, and been unimpressed by most of it. ' + (S.ch.home6 ? 'She lives on top of Old Tock now, because it is the highest and most important spot.' : 'She lives on the tall case by the gallery vent.'),
+  home: ['"Mrrow. (In my time they put a rope round this clock. Disgraceful.)"', '"I have seen Soot in four hundred photographs. He blinks in every one."', '"Mrr. (The kitten is touching the exhibits. I am pretending not to see.)"'] };
+CATS.pixel = { name: NAMES.pixel, atlas: () => npcAtlas('pixel'), frame: 'i0', hint: 'Something small and silver is skidding round the building site. Three times.',
+  text: () => 'A tiny silver tabby kitten with green eyes who lived in the building site of a museum that isn\'t built yet, and skids on everything. She once got stuck in a crate marked FRAGILE. She was fine. The crate was not.',
+  home: ['"Mip! (The floor here is not even slippy. Disappointing.)"', '"Mip mip! (Thimble says clouds are better than tigers. I say: skidding.)"', '"Mip? (Is that clock an exhibit? Can I sit on it? Curio says no. Curio is sitting on it.)"'] };
+
+const MUSEUM_KEEPS = ['band', 'museumtix', 'marble', 'guidebook', 'photo'];
+TASKS.push(
+  { id: 'pixel', text: () => 'Catch up with the kitten skidding round the building site, three times', of: 3, wisps: 10, prog: () => S.ch.msk || 0, show: () => !!S.ch.msIntro },
+  { id: 'mskeeps', text: () => 'Find four keepsakes from the Museum', of: 4, wisps: 8, prog: () => MUSEUM_KEEPS.filter(k => S.keep.includes(k)).length, show: () => !!S.ch.msIntro }
+);
+const TOCK_LATER = ['"Eleven and twelve. They\'re not GONE. They\'re LATER. I can feel them, the way you feel a sneeze coming."', '"Look INSIDE me, girl. Go on. I don\'t bite. I CHIME."', '"Mind the pendulum. And whatever you do, don\'t TICKLE."'];
+const TOCK_TWELVE = ['"TWELVE! All twelve! I can count to TWELVE!"', '"...And yet. Between twelve and one there\'s a little gap. I never noticed it before. Something\'s standing in it."', '"Something at the bottom of the house is waiting. I can hear it. It sounds like somebody being patient."'];
+
+const isMuseum = id => !!id && id.slice(0, 7) === 'museum_';
+const Museum = {
+  homeGo: false, said: {},
+  start() {
+    this.homeGo = false; this.said = {};
+    TOCK_HOME.splice(0, TOCK_HOME.length, ...(S.ch.home6 ? TOCK_TWELVE : TOCK_LATER));
+  },
+
+  /* ---- Old Tock's case: the way in ---- */
+  tockAct() {
+    const c = S.ch;
+    if (!c.msTockOpen) {
+      Script.run([
+        { look: [5, 2] },
+        { say: ['"Eleven. Twelve. The quiet ones. I thought they were gone, but they aren\'t GONE..."', '"They\'re LATER. Much later. They went... through me. Forwards."'], who: NAMES.tock },
+        { do: () => { c.msTockOpen = 1; S.clues.tockcase = 1; Snd.sfx('creak'); Game.shake(1); Fx.glitter(5, 1.4, 1.9, '#9fd8ff'); saveNow('story'); } },
+        { say: ['With a creak like a very old man sitting down, the little door in Old Tock\'s case swings open. Where the pendulum should be there is a long white corridor, and at the end of it, the smell of new paint.'] },
+        { say: ['"Go on. Mind the pendulum. And don\'t TICKLE."'], who: NAMES.tock },
+        { look: null }
+      ]);
+      return;
+    }
+    Game.tryDoor(World.room.doors[6]);
+  },
+
+  /* ---- a room was walked into ---- */
+  arrive(id, era, first, from, loading) {
+    const c = S.ch;
+    if (id === 'foyer') {
+      if (c.hour12 && !c.home6) { this.homeScene(); return true; }
+      return false;
+    }
+    if (!isMuseum(id)) return false;
+    if (id !== 'museum_clock' && Story.boss && Story.boss.umbra) Story.boss = null;
+    if (id === 'museum_atrium' && !c.msIntro) {
+      c.msIntro = 1; saveNow('story');
+      Script.run([
+        { wait: 0.6 },
+        { say: ['Through Old Tock... and out into a huge new room, with no roof. Scaffolding. Packing crates. Bare concrete, chalk marks, and the Hour\'s amber sky.', 'A sign on the scaffolding: THE BLACKTHORN MUSEUM: NEW WING. OPENING 2193.'] },
+        { say: ['"Twenty-one ninety-three? It hasn\'t been BUILT yet. We\'re standing in a building that hasn\'t been built."'], who: J() },
+        { say: [NAMES.soot + ' sniffs the concrete, sneezes, and looks at the time buttons. In the other time, it\'s finished. And it\'s full of people.'] }
+      ]);
+      return true;
+    }
+    if (id === 'museum_vents' && !c.msVent) { c.msVent = 1; saveNow('story'); say(['Into the vents. Steel ducts, a long way up, and fans. In the Lost time the vents aren\'t built yet: planks over the dark.', 'Where a fan spins, flip to before it\'s fitted. Where there\'s no plank yet, flip to when it\'s finished.']); return true; }
+    if (id === 'museum_clock') { if (c.msOpen && !c.msWon) this.umbraStart(!!c.msgIntro); return true; }
+    return true;
+  },
+  onFlip(from, to, first) {
+    const id = World.room.id, B = this.bossOn();
+    if (!isMuseum(id)) return false;
+    if (B) { if (to === B.era && B.phase === 'fight') { B.atk = null; B.atkT = 1.8; } return true; }
+    if (!first) return true;
+    if (id === 'museum_atrium' && to === '1893') say(['Hallowe\'en night, 2193. The atrium, finished: white walls, a round skylight full of moon, and every light in the building out.', 'A small crowd of visitors in the dark, a night guard with a torch, and a girl with short hair and a flashlight, saying "Don\'t PANIC, it\'s part of the tour. Probably."']);
+    else if (id === 'museum_gallery' && to === '1893') say(['The gallery in 2193. Glass cases... and in them, things you KNOW. Ossery\'s hat. The pier\'s sign. The tin elephant. The Galloper!', 'And it is very, very dark. Two marble busts stand by the cases. One of them is closer than it was.']);
+    else if (id === 'museum_vents') Ui.toast(to === '1893' ? '2193: the ducts are finished. But the fans are spinning.' : 'The Lost time: no fans fitted yet. But some planks aren\'t down yet either.');
+    return true;
+  },
+
+  /* ---- Wren and her flashlight ---- */
+  talkWren() {
+    const c = S.ch, N = NAMES.wren;
+    if (Game.era !== '1893') return;
+    if (!c.msWren) {
+      Script.run([
+        { say: ['"You\'re not on my tour. ...Wait."', 'The girl points her flashlight at you, then at ' + NAMES.soot + ', then at you again.'], who: N },
+        { say: ['"You\'re JUNIPER. You\'re in the portrait in the hall! With HIM. I\'m ' + N + '. I think I\'m your great-niece. Hi. This is weird. This is the best night of my LIFE."'], who: N },
+        { say: ['"Every light in the building went out at thirteen o\'clock. There isn\'t a thirteen o\'clock. And my ' + NAMES.guideShort + ' zoomed off up into the dark, and it\'s the only one who knows the way through the galleries with the lights off."'], who: N },
+        { say: ['"It went UP. And then it went... nowhere. Like it went somewhere that isn\'t built yet."'], who: N },
+        { do: () => { c.msWren = 1; saveNow('story'); } },
+        { say: ['(Somewhere that isn\'t built yet. That\'s the Lost time. Something high up, in the scaffolding...)'] }
+      ]);
+      return;
+    }
+    if (c.msGuide && !c.msFlash) {
+      Script.run([
+        { do: () => { c.msGuideBack = 1; Snd.sfx('chime'); } },
+        { say: ['"My ' + NAMES.guideShort + '! Where WAS it? ...No, don\'t tell me. It\'s going to be weird, isn\'t it."', 'The little robot blinks, wobbles, and says "WELCOME TO THE BLACKTHORN MUSEUM" at the top of its voice.'], who: N },
+        { say: ['"Right. You\'re going into the galleries. You\'ll need a light." She opens the glass case by the desk, and takes out a purple flashlight with a cat sticker on the handle.'], who: N },
+        { say: ['"FLASHLIGHT, c. 2026. LENT BY THE BLACKTHORN FAMILY. ...It\'s yours. It literally says so. I\'m just lending it back."'], who: N },
+        { do: () => { c.msFlash = 1; S.clues.myflash = 1; Magic.learn('flash'); Snd.sfx('task'); saveNow('story'); } },
+        { do: () => Game.itemGet({ title: 'Flashlight', text: 'Your own flashlight, from three hundred years in the future. CAST switches it on and off; it shines where you walk, and uses a little magic while it\'s on. Things that move in the dark freeze in it, and some things only show in its beam.', icon: 'flash', isHelp: true }) },
+        { until: () => !Ui.card },
+        { say: ['"The galleries are past the shutter, and the shutter\'s stuck. But that bit of the building... in your time it isn\'t finished, is it? Maybe there\'s no shutter there at all."', '"Oh, and the BUSTS. Don\'t let them sneak up on you. They only move when nobody\'s looking."'], who: N }
+      ]);
+      return;
+    }
+    if (c.msFlash) return say([['"Shine it on the busts. They HATE that. They freeze like naughty statues. Which they are."', '"There\'s a shadow in the Clock Room. A big one. It\'s got two little gold lights. It won\'t let anybody look at it."', '"You\'ve got the same look as ' + NAMES.soot + ' when you\'re thinking. Has anyone told you that?"'][(this.said.w = (this.said.w || 0) + 1) % 3]], N);
+    say(['"My ' + NAMES.guideShort + ' went UP. And then nowhere. Somewhere that isn\'t built yet."'], N);
+  },
+  gotGuide() {
+    const c = S.ch; if (c.msGuide) return;
+    c.msGuide = 1; saveNow('story');
+    const rt = World.rt.lost; if (rt && rt.guide) rt.guide.visible = false;
+    Snd.sfx('item'); Fx.glitter(Game.hero.x, 1.2, Game.hero.z, '#7ff0ff');
+    Ui.toast('The ' + NAMES.guideShort + '! "...is anybody there? Oh, HELLO." Take it back to ' + NAMES.wren + ', in 2193.');
+  },
+  floatCrates(rt) {
+    if (S.ch.msCrates) return;
+    S.ch.msCrates = 1; saveNow('story'); rt.float = { t: 0 }; Snd.sfx('whoosh');
+    Script.run([{ wait: 0.4 }, { say: ['The balloon of light ties itself round the crates, and three more pop out beside it... and the whole stack floats up and away over the wall that isn\'t finished.', 'The way north is clear: into the gallery, before it\'s built.'] }]);
+  },
+
+  /* ---- the gallery: glowing paw prints, Curio, the vents ---- */
+  foundPaws() {
+    if (S.ch.msPaws) return;
+    S.ch.msPaws = 1; saveNow('story'); Snd.sfx('chime');
+    say(['In the beam of the flashlight, the floor lights up: paw prints, glowing green, leading to the tall case by the vent. Somebody painted them in paint that only shows in a torch beam.', 'Only a cat could follow those. (Stand on them and press the ' + NAMES.soot + ' button.)']);
+  },
+  talkCurio() {
+    const c = S.ch, N = NAMES.curio;
+    Snd.sfx('meow2');
+    if (Game.ctl !== 'soot') return say(['A cream cat with chocolate-dark ears, on top of the tall case, watching you with enormous blue eyes. "Mrrow."', '(Cats talk to cats.)']);
+    if (!c.msCurio) {
+      Script.run([
+        { say: ['"Oh. It\'s you. I wondered when you\'d turn up. You\'re in every photograph in this building, you know. You blink in all of them."'], who: N },
+        { say: ['"The gold lights? Umbra has them, in the Clock Room. Umbra is every shadow in this museum, rolled into one. Very shy. Hates being looked at. Hates it."', '"When the lights went out at thirteen o\'clock, all the shadows ran together, and found two shiny things to hide behind."'], who: N },
+        { say: ['"The Clock Room door locked when the power went. The release is in the vents, right above it. Only a cat fits. In this time the fans spin. Don\'t be clever about the fans."', '"And when you get to Umbra: every shadow wants a cat in it. Remember that. Ask any cat."'], who: N },
+        { do: () => { S.cats.curio = 1; c.msCurio = 1; S.clues.shadows = 1; Snd.sfx('task'); Ui.toast(N + ' is on the Cats page now.'); saveNow('story'); } }
+      ]);
+      return;
+    }
+    say([['"The vent. Behind me. Go on."', '"Don\'t be clever about the fans."', '"Every shadow wants a cat in it."'][(this.said.c = (this.said.c || 0) + 1) % 3]], N);
+  },
+  swatRelease(rt) {
+    if (S.ch.msOpen) return;
+    S.ch.msOpen = 1; rt.leverK = 0; saveNow('story');
+    Snd.sfx('clunk'); Game.shake(1.5); Fx.glitter(19.5, 0.9, 0.5, '#ffe08a');
+    Script.run([
+      { wait: 0.5 },
+      { say: [NAMES.soot + ' leans his whole weight on the red lever. It goes down with a CLUNK, and far below, a heavy glass door clicks and swings open.'] },
+      { say: ['Through the grille, in the dark Clock Room: something big and soft and black turns round, very slowly, to see who did that.'] },
+      { say: ['(The Clock Room is open. Press Back to go back to ' + J() + '.)'] }
+    ]);
+  },
+  umbraHold() { const B = this.bossOn(); return B && !S.ch.msWon && B.phase !== 'calm' ? ['A shadow slides across the doorway, and two pale eyes blink at you: "No. Don\'t go. Don\'t LOOK at me. But don\'t GO."'] : true; },
+
+  /* ---- Pixel the kitten ---- */
+  kits() {
+    if (Game.era !== 'lost' || !World.things.lost || !isMuseum(World.room.id)) return;
+    const P = Game.pc();
+    for (const t of World.things.lost) {
+      const p = t.kitSpot; if (!p) continue;
+      if (p.fleeing) { if (!p.walking) { p.hidden = true; p.fleeing = false; } continue; }
+      if (p.hidden || S.cats.pixel || Game.busy() || this.bossOn()) continue;
+      if (Math.hypot(P.x - p.x, P.z - p.z) > 1.7) continue;
+      S.ch.msk = (S.ch.msk || 0) + 1; const n = S.ch.msk;
+      Snd.sfx('mew'); Fx.puff(p.x, 0.3, p.z, '#a8acb6', 6);
+      p.fleeing = true;
+      const out = { museum_atrium: [21.2, 10.0], museum_gallery: [23.4, 12.0], museum_clock: [21.4, 10.0] }[World.room.id] || [p.x, p.z + 3];
+      p.walkTo(out[0], out[1], 4.5);
+      if (n >= 3) {
+        S.cats.pixel = 1; Tasks.done('pixel');
+        say(['The little silver kitten skids, spins all the way round, and sits down facing ' + NAMES.soot + ', looking extremely pleased with the skid.', '(' + NAMES.soot + ' says she is called Pixel, that she lives in the building site and skids on everything, and that she would like to come home with you, please, if the floors are slippy.)']);
+      } else Ui.toast('A little silver kitten! "Mip!" She skids off. (' + n + ' of 3) She\'ll be hiding somewhere else on the building site.');
+      saveNow('story');
+    }
+  },
+
+  /* ================= UMBRA ================= */
+  bossOn() { const B = Story.boss; return B && B.umbra ? B : null; },
+  umbraStart(resume) {
+    const st = S.ch.msg || 0;
+    const B = Story.boss = { umbra: true, era: st === 1 ? 'lost' : '1893', stage: st, phase: 'wait', lock: false, cam: { x: 11, z: 9, k: 0 },
+      out: 0, yaw: 0, t: 0, atkT: 2.2, atk: null, seq: 0, hz: [], n: 0, stopT: 0, litT: 0, slipK: 0, hx: 11, hz2: 6, hideT: 0, hi: 0, homeK: 0 };
+    if (resume) {
+      B.phase = st >= 2 ? (S.ch.msCaught ? 'caught' : 'hide') : 'fight';
+      if (B.phase === 'caught') { B.cx = 11; B.cz = 9; }
+      if (B.era !== Game.era) Ui.toast(B.era === '1893' ? 'Umbra is in 2193. Flip after it!' : 'Umbra is in the Lost time. Flip after it!');
+      return;
+    }
+    S.ch.msgIntro = 1;
+    const H = Game.hero;
+    Script.run([
+      { do: () => { if (Game.era !== '1893') Game.sweepTo('1893', true); } },
+      { until: () => Game.era === '1893' && !Gfx.sweep && !Game.sweepPlan },
+      { look: [11, 5] },
+      { do: () => { Snd.sfx('whoosh'); B.out = 0; } },
+      { say: ['In front of Old Tock\'s glass case, the dark gets darker. It gathers itself up off the floor, out of every corner, out from under every case, into something big and soft and round, with two pale eyes.', 'Tucked in its middle, like a cat with a stolen sock: two warm gold glows. Hour XI. And HOUR XII.'] },
+      { say: ['"Don\'t LOOK at me! Nobody LOOKS at me. Everybody looks at the EXHIBITS. Nobody ever looks at the shadow BEHIND the exhibit..."'], who: NAMES.umbra },
+      { say: ['"I\'m not here to stare. Those are Old Tock\'s. He\'s right behind you. He misses them."'], who: J() },
+      { say: ['"They\'re SHINY. When the lights went out they were the only shiny things left. A shadow has to have SOMETHING."'], who: NAMES.umbra },
+      { say: ['It sweeps along the floor, and drips puddles of dark. When it stops to catch its breath, catch it in your FLASHLIGHT, and hold it there.'] },
+      { do: () => { B.phase = 'fight'; B.atkT = 1.4; S.ch.msg = 0; S.entry = [11, 13.6]; H.place(11, 13.2); saveNow('story'); } },
+      { look: null }
+    ]);
+  },
+  catButton() {
+    const B = this.bossOn(), so = Game.soot;
+    if (!B || World.room.id !== 'museum_clock') return false;
+    if (B.phase === 'hide' && B.era === Game.era) {
+      const tp = Umbra.pos(B);
+      if (Math.hypot(so.x - tp.x, so.z - tp.z) > 6.5) { so.say('q', 1.4); Snd.sfx('meow'); Ui.toast(NAMES.soot + ' needs to be nearer the shadow. Walk closer, he\'ll follow.'); return true; }
+      B.phase = 'pounce'; B.pT = 0; B.atk = null; B.px = so.x; B.pz = so.z;
+      so.meowT = 0.5; so.say('star', 2); Snd.sfx('pounce'); Fx.ring(so.x, so.y + 0.4, so.z, '#ffe9a6');
+      Ui.toast(NAMES.soot + ' jumps right into the shadow!');
+      return true;
+    }
+    so.say('q', 1.4); Snd.sfx('meow');
+    Ui.toast(B.phase === 'caught' ? NAMES.soot + ' is curled up in the shadow. Now give it a home: light the night-light in the empty case with a Spark.' : NAMES.soot + '\'s tail is twitching. He\'s waiting for the shadow to stop rushing about and hide.');
+    return true;
+  },
+  lightNight(E) {
+    const B = this.bossOn();
+    if (!B || B.phase !== 'caught' || B.era !== E) { if (!S.ch.msWon) { say(['The Spark fizzles on the little bulb. Not yet: there\'s nobody to keep it company yet.']); return true; } return false; }
+    S.ch.msLit = 1; B.phase = 'home'; B.homeK = 0; B.lock = true; saveNow('story');
+    const rt = World.rt[E]; if (rt && rt.night) { rt.night.material = glowMat('#ffd36a', 2); if (rt.nightSrc) rt.nightSrc.i = 3; }
+    Snd.sfx('fizz'); Fx.glitter(5.8, 1.6, 9.0, '#ffd36a');
+    Script.run([
+      { say: ['The Spark catches the night-light in the empty case, and it glows: small, and warm, and the only light in the whole dark room.', 'Under ' + NAMES.soot + ', curled up in the middle of it like a cat in a beanbag, the shadow goes very still.'] },
+      { say: ['"...That\'s for ME? A case? With my NAME on? THE SHADOW, RESIDENT?"'], who: NAMES.umbra },
+      { say: ['"Wren made it. Everyone else in here has a place. A shadow needs a little light to belong to."'], who: J() },
+      { until: () => B.homeK >= 1 },
+      { do: () => this.calm(B) }
+    ]);
+    return true;
+  },
+  calm(B) {
+    Script.run([
+      { do: () => { Snd.sfx('chime'); Fx.puff(5.8, 1.4, 9.0, '#4a3a6a', 14); } },
+      { say: ['The shadow pours itself into the case, round and round, and settles beside the night-light, soft and dark and very content. The two gold glows roll out of it and into ' + J() + '\'s hands.', 'And all through the museum, every light comes back on at once.'] },
+      { do: () => {
+        const c = S.ch; c.msWon = 1; c.hour11 = 1; c.hour12 = 1; c.carry = [11, 12]; S.hours = (S.hours || []).filter(h => h !== 11 && h !== 12);
+        Snd.sfx('hour'); Snd.sfx('applause'); Fx.glitter(Game.hero.x, 1.4, Game.hero.z, '#ffe08a'); Fx.confetti(11, 1.8, 9); saveNow('story');
+      } },
+      { do: () => Game.itemGet({ title: 'Hours XI and XII', text: 'Old Tock\'s eleventh and twelfth hours, the quiet ones, warm from being held. That makes all twelve!', icon: 'clock' }) },
+      { until: () => !Ui.card },
+      { do: () => { B.phase = 'calm'; } },
+      { say: ['"Thank you for looking at me," says Umbra, from the case. "Properly. Nobody ever does. You can look at me any time you like. Just... not for too long."'], who: NAMES.umbra },
+      { look: null },
+      { do: () => { B.lock = false; Story.boss = null; saveNow('story'); } }
+    ]);
+  },
+  /* after: Wren in the Clock Room, and Mr. Lately in the unbuilt one */
+  talkWrenAfter() {
+    const c = S.ch, N = NAMES.wren;
+    if (!c.msPhoto) {
+      Script.run([
+        { say: ['"You did it! The LIGHTS! And Umbra\'s got a case! I made that case at lunchtime. I don\'t know why. I just felt I\'d better."'], who: N },
+        { say: ['"Can I show you something? I\'ve never told anybody. There\'s a black cat with gold eyes in every photograph in this museum."', '"1893. 1924. 1951. A painting from 1693. YOUR time. Tonight\'s opening photo, I\'d bet. Same cat. Every time. And nobody has EVER seen him come in."'], who: N },
+        { say: ['She hands you an old photograph from the archive: JUNIPER BLACKTHORN AND SOOT, c. 2026. You are laughing. ' + NAMES.soot + ' is looking straight at the camera.', 'You don\'t remember anybody taking it.'] },
+        { say: [NAMES.soot + ' looks at the photograph, then at you, then washes one paw, very thoroughly, as if he has nothing whatsoever to explain.'] },
+        { do: () => { c.msPhoto = 1; S.clues.everyphoto = 1; findItem('ms-photo', { keep: 'photo' }); saveNow('story'); } }
+      ]);
+      return;
+    }
+    say([['"Take Old Tock his hours. The real one. The one at home. ...Is that weird to say? It\'s weird to say."', '"Mind the cat," Wren says, and laughs. "That\'s on the hearthstone in the Foyer. Has it always been there? I suppose it has."'][(this.said.m = (this.said.m || 0) + 1) % 2]], N);
+  },
+  talkLately() {
+    Script.run([
+      { say: ['Mr. Lately is standing in the middle of the room that isn\'t built yet, with his bowler hat in his hands, looking at the chalk outline marked TOCK HERE.'] },
+      { say: ['"Twelve. That\'s all of them."', '"...All of them except one."'], who: 'Mr. Lately' },
+      { say: ['"Thirteen? There isn\'t a thirteen. Everybody says so."'], who: J() },
+      { say: ['"Everybody does say so," says Mr. Lately, and smiles, a bit sadly. "Go home. Give the old clock his hours. I\'ll be waiting at the bottom of the house."', '"Mind the cat."'], who: 'Mr. Lately' },
+      { do: () => { const r = World.rt.lost, L = r && r.lately; if (L) { Fx.puff(L.x, 1, L.z, '#9a9ca6', 16); L.hidden = true; } S.clues.allbutone = 1; S.ch.msLately = 1; Snd.sfx('whirr'); Ui.toast('Written in the Casebook.'); saveNow('story'); } }
+    ]);
+  },
+
+  /* ---- home: hours XI and XII, and Curio (and maybe Pixel) moves in ---- */
+  homeScene() {
+    if (this.homeGo || Script.active()) return; this.homeGo = true;
+    const so = Game.soot;
+    Script.run([
+      { wait: 0.6 }, { look: [5, 4] },
+      { say: ['"Old Tock! Eleven and twelve! A shadow had them, in TWENTY-ONE-NINETY-THREE. You were in a glass case. It said DOES NOT WORK."'], who: J() },
+      { say: ['"DOES NOT WORK? I\'ll give them DOES NOT WORK. GIVE them HERE."'], who: NAMES.tock },
+      { do: () => { this.flyHome(); Snd.sfx('whirr'); } }, { wait: 1.5 },
+      { do: () => { S.hours = [...new Set([...(S.hours || []), 11, 12])].sort((a, b) => a - b); S.ch.carry = []; so.carry = null; Story.redrawDial(); Snd.sfx('hour'); Fx.glitter(5, 3, 1.1, '#ffe08a'); Game.shake(3); saveNow('story'); } },
+      { wait: 0.6 },
+      { do: () => Snd.sfx('gong') }, { wait: 0.6 }, { do: () => Snd.sfx('gong') }, { wait: 0.6 }, { do: () => Snd.sfx('gong') }, { wait: 0.8 },
+      { say: ['"TWELVE! ALL TWELVE! I can count to TWELVE!" The whole house shakes with it, and every candle in the Foyer flares.'], who: NAMES.tock },
+      { say: ['"...And yet."', 'Old Tock goes quiet. "Between twelve and one, there\'s a gap. I never noticed it before. Somebody\'s standing in it. Somebody very patient."'], who: NAMES.tock },
+      { do: () => this.catsHome() },
+      { until: () => !this.cf || !this.cf.walking || Script.t > 9 },
+      { do: () => { const f = this.cf; if (f) { f.wt = null; f.walking = false; f.x = 5.0; f.z = 2.6; f.dir = 0; Snd.sfx('patter'); } const p = this.px; if (p) { p.wt = null; p.walking = false; p.x = 12.2; p.z = 9.4; } } },
+      { say: ['"Mrrow."'], who: NAMES.curio },
+      { say: [NAMES.soot + ' translates: "In my time they put a rope round this clock. Disgraceful."' + (S.cats.pixel ? ' Pixel is already skidding across the hall.' : '')] },
+      { do: () => { S.ch.home6 = 1; S.hp = S.maxHp; S.chapter = Math.max(S.chapter || 1, 6); TOCK_HOME.splice(0, TOCK_HOME.length, ...TOCK_TWELVE); Ui.eraCard = { big: 'Chapter Six', small: NAMES.museum + ': done!', t: -0.4 }; Snd.sfx('task'); saveNow('story'); } },
+      { wait: 3.2 },
+      { say: ['All twelve hours are home. And far below the Foyer, at the bottom of the house, something has started, very softly, to tick.'] },
+      { look: null }
+    ], () => { this.homeGo = false; });
+  },
+  catsHome() {
+    S.cats.curio = 1;
+    const p = this.cf = World.addPerson('now', new Npc('curio', { x: 5.6, z: 2.4, dir: 1, cat: true, name: NAMES.curio, bumps: false, catSay: CATS.curio.home }));
+    Snd.sfx('patter'); Fx.puff(5.6, 0.4, 2.4, '#e8dcc8', 6);
+    p.walkTo(5.0, 2.6, 2.2);
+    if (S.cats.pixel) { const q = this.px = World.addPerson('now', new Npc('pixel', { x: 5.4, z: 2.6, dir: 1, cat: true, name: NAMES.pixel, bumps: false, catSay: CATS.pixel.home })); q.walkTo(12.2, 9.4, 4.0); } else this.px = null;
+  },
+  flyHome() { const H = Game.hero; for (const [k, n] of [[0, 11], [1, 12]]) { const a = (n % 12) / 12 * TAU; Story.fly(n, [H.x + (k ? 0.5 : -0.3), 1.4, H.z], [5 + Math.sin(a) * 0.4, 2.98 - Math.cos(a) * 0.4, 1.1], k * 0.25, 1.3, 1.4); } },
+
+  /* ---- every step ---- */
+  update(dt) {
+    this.kits();
+    const B = this.bossOn();
+    if (B) B.cam.k = approach(B.cam.k, ['fight', 'stop', 'hide', 'pounce', 'caught'].includes(B.phase) ? 0.5 : 0, dt * 0.8);
+  },
+
+  /* ---- the goal line and the Easy arrow ---- */
+  goal() {
+    const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
+    if (id === 'foyer') {
+      if (c.hour12 && !c.home6) return 'Give the hours back to Old Tock.';
+      if (c.home6) return 'Chapter Six is done! All twelve hours are home. But Old Tock keeps glancing at the floor, where the Well is... More of the manor is on its way.' + (S.cats.pixel ? '' : ' (A kitten is still hiding in the museum.)');
+      if (era !== 'now') return null;
+      return c.msTockOpen ? 'Go through Old Tock\'s case door.' : 'Eleven and twelve are "later". Talk to Old Tock.';
+    }
+    if (!isMuseum(id)) return null;
+    if (c.home6) return 'Chapter Six is done! All twelve hours are home.' + (S.cats.pixel ? '' : ' (A kitten is still skidding round the building site.)');
+    if (id === 'museum_vents') return c.msOpen ? 'The Clock Room is open! Press Back to go back to ' + J() + '.' : 'Find the way to the door release (north-east). Flip where the fans spin or the planks aren\'t down; pounce over the small gap.';
+    if (c.msWon) return 'Take Hours XI and XII home: back through the gallery and the atrium, and through Old Tock.';
+    if (B) {
+      if (B.era !== era) return B.era === '1893' ? 'Umbra went into 2193! Flip after it (' + NAMES.soot + ' has to be close).' : 'Umbra went into the Lost time. Flip after it!';
+      if (B.phase === 'stop') return 'It\'s stopped to catch its breath! Pick the Flashlight, switch it on, and hold the beam on it!';
+      if (B.phase === 'fight') return 'Step off the dark line before it sweeps, and off the rings before the puddles drop. When it stops, catch it in the flashlight!';
+      if (B.phase === 'hide') return 'It\'s hiding behind the exhibits. Get ' + NAMES.soot + ' near it and press ' + SB + ': every shadow wants a cat in it!';
+      if (B.phase === 'caught' || B.phase === 'pounce') return NAMES.soot + ' is curled up in it! Give it a home: Spark the night-light in the empty case (west).';
+      return '';
+    }
+    if (!c.msFlash) {
+      if (id !== 'museum_atrium') return 'Back to the atrium.';
+      if (!c.msWren) return era === '1893' ? 'Talk to the girl with the flashlight.' : 'This wing isn\'t built yet. Flip to 2193 and see who\'s here.';
+      if (!c.msGuide) return era === 'lost' ? 'Wren\'s ' + NAMES.guideShort + ' went up, into somewhere not built yet: high in the scaffolding (east). Fetch it down!' : 'Her ' + NAMES.guideShort + ' went somewhere that isn\'t built yet. That\'s the Lost time: flip!';
+      return era === '1893' ? 'Give ' + NAMES.wren + ' her ' + NAMES.guideShort + ' back (talk to her).' : 'Take the ' + NAMES.guideShort + ' back to ' + NAMES.wren + ', in 2193.';
+    }
+    if (!c.msCrates) {
+      if (id !== 'museum_atrium') return 'Back to the atrium.';
+      return era === 'lost' ? 'Crates block the way north. Pick Balloon and CAST at them!' : 'The shutter\'s stuck. In the Lost time it isn\'t fitted: flip, and go north that way.';
+    }
+    if (!c.msOpen) {
+      if (id === 'museum_atrium') return era === 'lost' ? 'North, into the gallery (before it\'s built).' : 'The shutter\'s stuck in 2193. Flip to the Lost time and go north.';
+      if (id !== 'museum_gallery') return 'Back to the gallery.';
+      if (era === 'lost') return 'The gallery isn\'t finished in this time. Flip to 2193.';
+      if (!c.msPaws) return 'It\'s dark. Pick the Flashlight, switch it on, and look around the tall case (north-east). Keep the busts in the beam!';
+      if (!c.msCurio) return cat ? 'Pounce up onto the tall case and talk to the cat (ACT).' : 'The glowing paw prints! Stand on them and press ' + SB + '.';
+      return cat ? 'Into the vent behind the tall case (ACT on it).' : 'Curio says the door release is in the vents. The paw prints, then ' + SB + ', then the vent.';
+    }
+    if (id === 'museum_atrium') return era === 'lost' ? 'North, through the gallery, to the Clock Room.' : 'The shutter\'s stuck. Flip to the Lost time and go north.';
+    if (id === 'museum_gallery') return era === '1893' ? 'The Clock Room is open: north!' : 'The Clock Room isn\'t built in this time. Flip to 2193.';
+    return 'Umbra...';
+  },
+  target() {
+    const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), T = (x, z) => ({ x, z });
+    if (id === 'foyer') { if (c.hour12 && !c.home6) return T(5, 2.2); if (c.home6 || era !== 'now') return null; return T(5, 2.2); }
+    if (!isMuseum(id)) return undefined;
+    if (c.home6) return null;
+    if (id === 'museum_vents') return c.msOpen ? null : T(19.5, 1.2);
+    if (c.msWon) return id === 'museum_clock' ? T(11, 15.4) : id === 'museum_gallery' ? T(12, 15.4) : id === 'museum_atrium' ? T(11, 15.4) : null;
+    if (B) {
+      if (B.era !== era) return null;
+      const tp = Umbra.pos(B);
+      if (B.phase === 'stop') return T(tp.x, Math.min(14, tp.z + 2.8));
+      if (B.phase === 'hide') return T(tp.x, Math.min(14, tp.z + 2.5));
+      if (B.phase === 'caught') return T(5.8, 10.6);
+      return null;
+    }
+    if (id === 'museum_atrium') {
+      if (!c.msFlash) {
+        if (era === '1893') return !c.msWren || c.msGuide ? T(12.6, 9.4) : null;
+        if (!c.msWren) return null;
+        return !c.msGuide ? T(17.5, 3.4) : null;
+      }
+      if (!c.msCrates) return era === 'lost' ? T(11, 4.6) : null;
+      return era === 'lost' ? T(11, 1.0) : null;
+    }
+    if (id === 'museum_gallery') {
+      if (c.msOpen) return era === '1893' ? T(12, 1.0) : null;
+      if (era !== '1893') return null;
+      if (!c.msPaws) return T(17.2, 5.6);
+      if (!c.msCurio) return cat ? T(20.5, 1.5) : T(17.6, 4.2);
+      return cat ? T(20.5, 0.8) : T(17.6, 4.2);
+    }
+    return null;
+  }
+};
+
+/* ================= UMBRA: every shadow in the museum, rolled into one shy one =================
+   A big soft round dark, with two pale eyes and two gold hours tucked inside. It hangs in front of
+   Old Tock's case (x 11, z 3.6), turns toward Juniper and sweeps along a dark line; puddles of dark drop
+   on rings. After two attacks it stops to catch its breath: hold the flashlight beam on it. Stage 2
+   it hides behind the exhibits until Soot jumps into it. */
+const UMBRA_SPOTS = [[3.0, 7.6], [19.0, 7.6], [19.0, 13.6], [3.0, 13.6], [11, 6.6]];
+const Umbra = {
+  build(era, g, W, rt, F) {
+    const E = { era, rt, root: new THREE.Group() }; g.add(E.root);
+    E.body = new THREE.Group(); E.root.add(E.body);
+    const ink = colMat('#0d0a14', { rough: 1 }), rim = '#6a4aa8';
+    E.core = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 12), ink); E.core.scale.set(1.2, 0.85, 1.1); E.body.add(E.core);
+    E.halo = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 10), addMat(rim, 0.14).clone()); E.body.add(E.halo);
+    E.eyes = []; for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), glowMat('#e8e4ff', 1.8)); e.scale.y = 0.7; e.position.set(s * 0.28, 0.18, 0.78); E.body.add(e); E.eyes.push(e); }
+    E.wisps = []; for (let i = 0; i < 6; i++) { const w = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), ink); E.body.add(w); E.wisps.push(w); }
+    E.hours = []; for (let i = 0; i < 2; i++) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.04, 6, 12), glowMat('#ffe08a', 1.6)); E.root.add(h); E.hours.push(h); }
+    // a little Soot, curled up in the middle of it
+    E.cat = new THREE.Group(); E.root.add(E.cat); E.cat.visible = false;
+    { const fur = colMat('#1a1520', { rough: 0.6, emissive: new THREE.Color('#4a3470'), ei: 0.5 }), eye = glowMat('#ffe14d', 1.8);
+      const bd = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), fur); bd.scale.set(1.2, 0.6, 1.0); bd.position.y = 0.25; E.cat.add(bd);
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), fur); hd.position.set(0.25, 0.35, 0.15); E.cat.add(hd);
+      for (const s of [-1, 1]) { const ea = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 4), fur); ea.position.set(0.25 + s * 0.09, 0.52, 0.12); E.cat.add(ea); const ey = new THREE.Mesh(new THREE.SphereGeometry(0.03, 5, 4), eye); ey.position.set(0.25 + s * 0.07, 0.38, 0.31); E.cat.add(ey); }
+      const tl = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 5, 12, Math.PI * 1.3), fur); tl.rotation.x = Math.PI / 2; tl.position.y = 0.18; E.cat.add(tl); }
+    // the sweep line, puddle marks and falling drops
+    E.line = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 10), addMat('#6a4aa8', 0.0)); E.line.rotation.x = -Math.PI / 2; E.line.material = E.line.material.clone(); g.add(E.line);
+    E.marks = []; E.drops = [];
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.7, 20), addMat('#8a6ad8', 0.7)); m.rotation.x = -Math.PI / 2; m.material = m.material.clone(); m.visible = false; g.add(m); E.marks.push(m);
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), ink); d.visible = false; g.add(d); E.drops.push(d);
+    }
+    E.src = W.addSource(era, { id: 'umbrarim', x: 11, z: 4, y: 1.6, color: '#8a6ad8', i: 0, dist: 6 });
+    return E;
+  },
+  tip(B, out) { const L = 0.4 + out * 9.0; return { x: 11 + Math.sin(B.yaw) * L, z: 3.8 + Math.cos(B.yaw) * L }; },
+  pos(B) {
+    if (B.phase === 'hide' || B.phase === 'pounce') return { x: B.hx, z: B.hz2 };
+    if (B.phase === 'caught' || B.phase === 'home') return { x: B.cx, z: B.cz };
+    return this.tip(B, B.out);
+  },
+  update(E, era, dt) {
+    const B = Museum.bossOn();
+    if (!B || B.era !== era) return;
+    B.t += dt;
+    const H = Game.hero;
+    switch (B.phase) {
+      case 'fight': if (!Game.busy()) this.fight(E, B, dt); break;
+      case 'stop': {
+        B.out = approach(B.out, 0.36, dt * 1.5); B.yaw = approach(B.yaw, 0, dt);
+        const tp = this.tip(B, B.out);
+        if (Magic.lightOn(tp.x, tp.z, 1.0)) {
+          B.litT += dt; if (((B.t * 8) | 0) % 2 && Math.random() < 0.3) Fx.glitter(tp.x, 1.3, tp.z, '#e8e4ff');
+          if (B.litT >= (Opts.easy ? 0.6 : 0.9)) { this.caughtInLight(B); break; }
+        } else B.litT = Math.max(0, B.litT - dt * 0.5);
+        if (!Game.busy()) { B.stopT -= dt; if (B.stopT <= 0) { B.phase = 'fight'; B.atkT = 0.8; B.litT = 0; Snd.sfx('whoosh'); } }
+        break;
+      }
+      case 'slip':
+        B.slipK += dt / 1.6;
+        if (B.slipK >= 1) { B.era = B.slipTo; B.slipK = 0; B.atk = null; B.atkT = 2.4; B.n = 0; B.out = B.stage >= 2 ? 0 : 0.36; B.yaw = 0; B.phase = B.stage >= 2 ? 'hide' : 'fight'; B.hideT = 0; B.hi = 0; [B.hx, B.hz2] = UMBRA_SPOTS[0]; }
+        break;
+      case 'hide': {
+        B.hideT += dt; if (B.hideT > 3.0) { B.hideT = 0; B.hi = (B.hi + 1) % UMBRA_SPOTS.length; }
+        const tg = UMBRA_SPOTS[B.hi]; B.hx = approach(B.hx, tg[0], dt * 7); B.hz2 = approach(B.hz2, tg[1], dt * 7);
+        if (Magic.lightOn(B.hx, B.hz2, 0.8) && B.hideT > 0.6) { B.hideT = 0; B.hi = (B.hi + 2) % UMBRA_SPOTS.length; Snd.sfx('whoosh'); Ui.toast('"Don\'t LOOK!" It whisks off to hide somewhere else. (Lights won\'t catch it now. A cat might.)'); }
+        break;
+      }
+      case 'pounce':
+        B.pT += dt; if (B.pT >= 0.5) { B.phase = 'caught'; B.cx = B.hx; B.cz = B.hz2; S.ch.msCaught = 1; saveNow('story'); Snd.sfx('purr'); Ui.toast(NAMES.soot + ' has curled up right in the middle of the shadow, purring. It has gone completely still. Now: Spark the night-light in the empty case!'); }
+        break;
+      case 'home': B.homeK = Math.min(1, B.homeK + dt / 1.6); break;
+    }
+  },
+  caughtInLight(B) {
+    const tp = this.tip(B, B.out);
+    Snd.sfx('chime'); Game.hitStop(PHYS.hitStopBoss); Game.shake(2); Fx.glitter(tp.x, 1.4, tp.z, '#e8e4ff');
+    B.phase = 'slip'; B.slipK = 0; B.atk = null; B.litT = 0; B.slipTo = B.stage === 0 ? 'lost' : '1893';
+    B.stage++; S.ch.msg = B.stage; saveNow('story');
+    say(B.stage === 1 ? ['Caught in the beam, the shadow freezes, all of it at once, eyes wide. "AAAH! You\'re LOOKING at me!"', 'It pours itself away across the floor, under the door, and right out of this time. Into the Lost time! Flip after it!'] : ['Caught again! "Stop LOOKING! Nobody LOOKS at me!" It squeezes itself small and slides back into 2193, to hide behind the exhibits.', '(A light won\'t catch a shadow that\'s hiding. Curio said: every shadow wants a cat in it.)']);
+  },
+  fight(E, B, dt) {
+    const H = Game.hero;
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Opts.easy ? 1.2 : 0);
+    if (!B.atk) {
+      B.out = approach(B.out, 0.1, dt * 1.5);
+      B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 3.8), -1.0, 1.0), dt * 1.2);
+      B.atkT -= dt; if (B.atkT > 0) return;
+      if (B.n >= 2) { B.n = 0; B.phase = 'stop'; B.stopT = Opts.easy ? 9 : 6; B.litT = 0; Snd.sfx('sigh'); Ui.toast('It\'s stopped to catch its breath! Catch it in the flashlight!'); return; }
+      B.atk = { k: B.seq++ % 2 ? 'drops' : 'sweep', t: 0 }; B.n++; return;
+    }
+    const A = B.atk; A.t += dt;
+    if (A.k === 'sweep') {
+      if (A.yaw === undefined) { A.yaw = clamp(Math.atan2(H.x - 11, H.z - 3.8), -1.0, 1.0); B.yaw = A.yaw; Snd.sfx('whoosh'); }
+      B.yaw = A.yaw;
+      if (A.t < 1.1) B.out = approach(B.out, 0.0, dt);
+      else if (A.t < 1.5) B.out = Math.min(1, (A.t - 1.1) / 0.35);
+      else B.out = approach(B.out, 0.1, dt * 1.2);
+      if (A.t >= 1.1 && A.t < 1.8 && !A.hit) {
+        const tp = this.tip(B, B.out), sx = Math.sin(A.yaw), sz = Math.cos(A.yaw), rx = H.x - 11, rz = H.z - 3.8;
+        const along = rx * sx + rz * sz, side = Math.abs(rx * sz - rz * sx), L = 0.4 + B.out * 9.0;
+        if (along > -0.3 && along < L + 0.6 && Math.abs(along - L) < 1.3 && side < 0.8 && H.state !== 'dash') { A.hit = true; H.hurt(1, tp.x, tp.z - 0.5, Story.tip('sweep', 'Umbra swept right over you! When the dark line shows, step off it.')); }
+      }
+      if (A.t >= 2.4) { B.atk = null; B.atkT = gap; }
+    } else {
+      if (!A.spots) {
+        const s = H.x < 11 ? 1 : -1;
+        A.spots = [[0, 0], [1.5 * s, -0.9], [-1.2 * s, 1.0]].map(([ox, oz]) => ({ x: clamp(H.x + ox, 1.6, 20.4), z: clamp(H.z + oz, 6.6, 14.8) }));
+        if (B.stage >= 1) A.spots.push({ x: clamp(H.x - 1.4 * s, 1.6, 20.4), z: clamp(H.z - 1.2, 6.6, 14.8) });
+        Snd.sfx('tap');
+      }
+      if (A.t >= 1.3 && !A.done) {
+        A.done = true; Snd.sfx('thud');
+        for (const p of A.spots) { Fx.puff(p.x, 0.1, p.z, '#2a2040', 6); if (Math.hypot(H.x - p.x, H.z - p.z) < 0.7) H.hurt(1, p.x, p.z, Story.tip('drops', 'Puddles of dark! Step off the rings before they land.')); }
+      }
+      if (A.t >= 2.0) { B.atk = null; B.atkT = gap; }
+    }
+  },
+  anim(E, era, t) {
+    const B = Museum.bossOn(), on = !!B && B.era === era && B.phase !== 'wait';
+    E.src.i = on ? 3 : 0;
+    E.root.visible = on;
+    if (!on) { E.line.visible = false; E.marks.forEach(m => m.visible = false); E.drops.forEach(d => d.visible = false); return; }
+    let x = 11, z = 3.8, y = 1.2, yaw = 0, sc = 1;
+    const p = this.pos(B); x = p.x; z = p.z;
+    yaw = B.phase === 'fight' || B.phase === 'stop' ? B.yaw : Math.sin(t * 1.5) * 0.4;
+    y = 1.1 + Math.sin(t * 1.7) * 0.12;
+    if (B.phase === 'stop') { sc = 0.85 + Math.sin(t * 5) * 0.05; y = 0.9; if (B.litT > 0) sc *= 1 - B.litT * 0.15; }
+    if (B.phase === 'slip') { sc = 1 - B.slipK * 0.9; y = 0.9 - B.slipK * 0.8; }
+    if (B.phase === 'hide') { sc = 0.7; y = 0.6 + Math.sin(t * 4) * 0.1; }
+    if (B.phase === 'pounce' || B.phase === 'caught') { sc = 0.75; y = 0.45; }
+    if (B.phase === 'home' || B.phase === 'calm') { const k = B.phase === 'calm' ? 1 : smooth(B.homeK); x = lerp(B.cx, 5.8, k); z = lerp(B.cz, 9.0, k); y = lerp(0.45, 1.4, k) + Math.sin(k * Math.PI) * 1.0; sc = 0.75 * (1 - k * 0.5); if (k >= 1 || B.phase === 'calm') E.root.visible = false; }
+    E.body.position.set(x, y, z); E.body.rotation.y = yaw; E.body.scale.setScalar(sc);
+    E.halo.material.opacity = 0.12 + Math.sin(t * 3) * 0.04;
+    E.eyes.forEach(e => { e.scale.y = B.phase === 'caught' ? 0.15 : (B.phase === 'stop' && B.litT > 0 ? 1.3 : 0.7 + (Math.sin(t * 0.7) > 0.97 ? -0.6 : 0)); });
+    E.wisps.forEach((w, i) => { const a = t * 0.8 + i * TAU / 6; w.position.set(Math.cos(a) * 0.75, -0.25 + Math.sin(t * 2 + i) * 0.1, Math.sin(a) * 0.7); w.scale.setScalar(0.8 + Math.sin(t * 3 + i) * 0.2); });
+    E.hours.forEach((h, i) => { h.visible = !S.ch.msWon && !['home', 'calm'].includes(B.phase); const a = t * 1.6 + i * Math.PI; h.position.set(x + Math.cos(a) * 0.35 * sc, y + 0.05, z + 0.4 * sc + Math.sin(a) * 0.2 * sc); h.rotation.y = t * 3; });
+    E.cat.visible = B.phase === 'caught' || (B.phase === 'pounce' && B.pT > 0.25) || (B.phase === 'home' && B.homeK < 0.2);
+    if (E.cat.visible) { E.cat.position.set(B.phase === 'pounce' ? B.hx : B.cx, 0.35, B.phase === 'pounce' ? B.hz2 : B.cz); E.cat.rotation.y = t * 0.2; }
+    const A = B.phase === 'fight' ? B.atk : null, sh = A && A.k === 'drops' && A.spots;
+    E.marks.forEach((m, i) => { const q = sh && A.spots[i]; m.visible = !!q && A.t < 1.4; if (q) { m.position.set(q.x, 0.04, q.z); m.material.opacity = 0.4 + 0.4 * Math.abs(Math.sin(t * 10)); } });
+    E.drops.forEach((o, i) => { const q = sh && A.spots[i]; o.visible = !!q && A.t > 0.9 && A.t < 1.4; if (q && o.visible) { const k = clamp((A.t - 0.9) / 0.4, 0, 1); o.position.set(q.x, lerp(5, 0.15, k * k), q.z); } });
+    const ln = A && A.k === 'sweep' && A.yaw !== undefined;
+    E.line.visible = !!ln;
+    if (ln) { const L = 9.6; E.line.position.set(11 + Math.sin(A.yaw) * (0.4 + L / 2), 0.04, 3.8 + Math.cos(A.yaw) * (0.4 + L / 2)); E.line.rotation.z = A.yaw; E.line.material.opacity = A.t < 1.1 ? 0.25 + 0.2 * Math.abs(Math.sin(t * 9)) : Math.max(0, 0.55 - (A.t - 1.1)); }
+  }
+};
+
+/* ================= the Story's hooks, asking the Museum first ================= */
+(() => {
+  const S0 = Object.assign({}, Story);
+  Story.start = function (fresh) { S0.start.call(this, fresh); if (S.ch.home5) Museum.start(); };
+  Story.arrive = function (id, era, first, from, loading) {
+    if (S.ch.home5 && Museum.arrive(id, era, first, from, loading)) return;
+    return S0.arrive.call(this, id, era, first, from, loading);
+  };
+  Story.onFlip = function (from, to, first) { if (S.ch.home5 && Museum.onFlip(from, to, first)) return; return S0.onFlip.call(this, from, to, first); };
+  Story.update = function (dt) { S0.update.call(this, dt); if (S && S.ch.home5 && World.room) Museum.update(dt); };
+  Story.catButton = function () { if (S.ch.home5 && Museum.catButton()) return true; return S0.catButton.call(this); };
+  Story.flipBlock = function () {
+    const B = Museum.bossOn();
+    if (B && World.room.id === 'museum_clock' && B.era === Game.era && ['hide', 'pounce', 'caught', 'home', 'calm'].includes(B.phase)) return 'Umbra is here, in this time. Not now!';
+    return S0.flipBlock.call(this);
+  };
+  Story.onWake = function () { const B = Museum.bossOn(); if (B) { B.atk = null; B.atkT = 3; return; } return S0.onWake.call(this); };
+  Story.chapter = function () { return S.ch.home5 ? { title: S.ch.home6 ? 'Chapter Six: ' + NAMES.museum + ' (done!)' : 'Chapter Six: ' + NAMES.museum } : S0.chapter.call(this); };
+  Story.goal = function () { if (S && World.room && S.ch.home5) { const g = Museum.goal(); if (g) return g; } return S0.goal.call(this); };
+  Story.target = function () { if (S && World.room && S.ch.home5) { const t = Museum.target(); if (t !== undefined) return t; } return S0.target.call(this); };
 })();
 
 /* ---- 99_main.js ---- */
