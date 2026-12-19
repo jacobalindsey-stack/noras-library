@@ -4816,7 +4816,7 @@ Object.assign(Ui, {
       c.globalAlpha = 1;
     } else this.text(capFor(T.era), W / 2, L.capY, 'hud', TITLE_ERA[T.era].col, { align: 'c' });
     this.plaque('play', L.bx, L.by, L.bw, L.bh, Save.slots.some(s => s) ? 'Play' : 'Begin', () => Game.toFiles());
-    this.text('v' + GAME_VERSION + ' - test build', W / 2, L.verY, 'small', UIC.dim, { align: 'c' });
+    this.text('v' + GAME_VERSION + (window.BM3 && BM3.dev ? ' - dev: Jump anywhere, top left' : ' - test build'), W / 2, L.verY, 'small', UIC.dim, { align: 'c' });
     // full screen in the corner (or the Add to Home Screen card on iPhone)
     if (!Scr.standalone) this.button('full', W - Scr.safe.r - 60, Scr.safe.t + 12, 48, 48, '', () => this.toggleFull(), { icon: 'full' });
     if (Continuity.juniperName && t < 8) this.text('Welcome back. The manor remembers you.', W / 2, L.capY - this.lineH('small') - 6, 'small', UIC.dim, { align: 'c' });
@@ -15249,12 +15249,21 @@ const Dev = {
   close() { if (this.panel) { this.panel.remove(); this.panel = null; } },
   init() {
     if (!(window.BM3 && BM3.dev)) return;
+    // On the title: a proper gold button in the top-left corner (Jacob, Dec 19: the first, tiny tab
+    // at the top edge was easy to miss). In play: a smaller tab at the top, clear of the notch.
     const b = this.el = document.createElement('button');
-    b.textContent = 'DEV';
-    b.style.cssText = 'position:fixed;top:2px;left:50%;transform:translateX(-50%);z-index:59;font:600 11px system-ui,sans-serif;padding:3px 10px;border-radius:0 0 7px 7px;border:1px solid #d9a441;border-top:0;background:rgba(58,42,18,0.85);color:#ffd98a;opacity:0.8';
     b.onclick = e => { e.stopPropagation(); this.open(); };
     for (const ev of ['pointerdown', 'touchstart']) b.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     document.body.appendChild(b);
+    const look = () => {
+      const title = Game.state === 'title' || Game.state === 'files', k = title ? 'title' : 'play';
+      if (b.dataset.k === k) return; b.dataset.k = k;
+      b.textContent = title ? 'Jump anywhere (dev)' : 'DEV: jump';
+      b.style.cssText = title
+        ? 'position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 12px);z-index:59;font:700 16px system-ui,sans-serif;padding:10px 16px;min-height:46px;border-radius:9px;border:2px solid #ffd98a;background:#5a3c12;color:#ffe9b8;box-shadow:0 2px 10px rgba(0,0,0,0.6)'
+        : 'position:fixed;top:calc(env(safe-area-inset-top) + 4px);left:50%;transform:translateX(-50%);z-index:59;font:700 13px system-ui,sans-serif;padding:6px 14px;min-height:32px;border-radius:8px;border:1.5px solid #ffd98a;background:rgba(90,60,18,0.92);color:#ffe9b8';
+    };
+    look(); setInterval(look, 300);
     BM3.jump = this; this.CH = DEV_CH;
   }
 };
