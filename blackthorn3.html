@@ -1609,7 +1609,7 @@ class Figure {
     }
     FIG_BUILD[kind](this, spec);
     for (const k of ['mouth', 'carry', 'nose']) if (this.J[k]) this.J[k].userData.solo = true;
-    for (const e of (this.J.eyes || [])) { e.userData.solo = true; for (const k of ['pupil', 'glint', 'glint2']) if (e.userData[k]) e.userData[k].userData.solo = true; }
+    for (const e of (this.J.eyes || [])) { e.userData.solo = true; for (const k of ['pupil', 'glint', 'glint2', 'white']) if (e.userData[k]) e.userData[k].userData.solo = true; }
     if (this.J.torchTip) this.J.torchTip.userData.solo = true;
     if (o.before) o.before(this);
     figMerge(this.root);
@@ -1948,10 +1948,20 @@ function faceStyled(H, P, o, st) {
   const surf = (x, y) => 0.2 + 5.4 * Math.sqrt(Math.max(0.05, 1 - (x / 6) ** 2 - ((y - 5.6) / 5.6) ** 2));
   const ey = o.y - (st.ey || 0), ew = st.ew || 1, eh = st.eh || 1.35, ex = st.ex || 2.2;
   for (const s of [-1, 1]) {
-    const x = s * ex, z = surf(x, ey), yaw = Math.asin(Math.min(0.9, x / 6)) * 0.85;
+    // yawK: how far the eyes turn to follow the head's curve (0.85 wraps them round, 0 faces them straight out)
+    const x = s * ex, z = surf(x, ey), yaw = Math.asin(Math.min(0.9, x / 6)) * (st.yawK === undefined ? 0.85 : st.yawK), roll = -s * (st.tilt || 0);
     if (deep) fp(H, 'sph', '#f4ecdc', [ew * 1.22, eh * 1.12, 0.5], [x, ey, z - 0.2], { shadow: false, glow: 0.25, rot: [0, yaw, 0] });
-    const e = fp(H, 'sph', st.eye || o.eye, [ew, eh, 0.55], [x, ey, z - 0.08], { shadow: false, glow: 0.05, rot: [0, yaw, 0] });
+    const e = fp(H, 'sph', st.iris || st.eye || o.eye, [ew, eh, 0.55], [x, ey, z - 0.08], { shadow: false, glow: st.iris ? 0.12 : 0.05, rot: [0, yaw, roll] });
     e.userData.sy = eh / 1.25;
+    if (st.white) e.userData.white = fp(H, 'sph', '#fbf4ea', [ew * 1.18, eh * 0.92, 0.5], [x + s * ew * 0.12, ey - eh * 0.04, z - 0.16], { shadow: false, glow: 0.2, rot: [0, yaw, roll] });
+    // anime eyes: a dark pupil inside a coloured iris
+    if (st.iris) e.userData.pupil = fp(H, 'sph', st.pupilC || '#1a0e14', [ew * (st.pupilK || 0.55), eh * (st.pupilK || 0.55) * 1.05, 0.3], [x, ey - eh * 0.1, z + 0.22], { shadow: false, rot: [0, yaw, roll] });
+    // the upper lash line, thicker at the outer corner, and a little flick out and up
+    if (st.lid) {
+      const lidC = st.lidC || '#1a0e14';
+      fp(H, 'sph', lidC, [ew * 1.1, 0.2 * st.lid, 0.3], [x + s * ew * 0.05, ey + eh * 0.78, surf(x, ey + eh * 0.78) + 0.06], { shadow: false, rot: [0, yaw, roll - s * 0.32] });
+      if (st.lash) fp(H, 'sph', lidC, [0.42 * st.lash, 0.13 * st.lash, 0.2], [x + s * ew * 1.08, ey + eh * 0.58, surf(x + s * ew * 1.1, ey + eh * 0.6) + 0.02], { shadow: false, rot: [0, yaw, -s * 0.5] });
+    }
     if (st.shine) {
       const gx = x - s * 0.18 * ew + 0.32 * ew, gy = ey + 0.42 * eh, gz = surf(gx, gy) + 0.42;
       e.userData.glint = fp(H, 'sph', '#ffffff', [0.36 * ew * (st.shineK || 1), 0.36 * ew * (st.shineK || 1), 0.18], [gx, gy, gz], { shadow: false, glow: 1.0 });
@@ -2072,7 +2082,7 @@ const APPLY = {
     J.head.rotation.z = Math.sin(F.phase) * 0.04 * w;
     if (J.mouth) J.mouth.scale.y = (0.35 + (C.talk || 0) * (0.6 + 0.5 * Math.sin(now * 22))) * FPX;
     const bl = ((now + F.root.id * 0.53) % 3.7) < 0.12 ? 1 : (C.blink || 0);
-    if (J.eyes) for (const e of J.eyes) { e.scale.y = (1.25 * (1 - bl * 0.85)) * FPX * (e.userData.sy || 1); if (e.userData.glint) e.userData.glint.visible = bl < 0.4; if (e.userData.glint2) e.userData.glint2.visible = bl < 0.4; }
+    if (J.eyes) for (const e of J.eyes) { e.scale.y = (1.25 * (1 - bl * 0.85)) * FPX * (e.userData.sy || 1); if (e.userData.glint) e.userData.glint.visible = bl < 0.4; if (e.userData.glint2) e.userData.glint2.visible = bl < 0.4; if (e.userData.pupil) e.userData.pupil.visible = bl < 0.4; if (e.userData.white) e.userData.white.visible = bl < 0.4; }
     if (J.feather) J.feather.rotation.z = -0.5 + Math.sin(now * 3) * 0.15;
   },
   cat(F, C, now) {
@@ -15350,20 +15360,25 @@ const Dev = {
    side by side, each built with a different face (FIG_STYLE in 08b_figures.js), in the game's own
    light and camera. Buttons: look closer or at play size, pick one to look at alone, turn them,
    walk, change the room. A is the face the game has today. It plays on the dev save only. */
+const SOOT_D = { head: 1.15, headW: 1.32, eyes: 1.15, eyeX: 1.6, turn: 0.05, glow: 0.7, pupil: [0.55, 0.62], muzzle: 0.6, ears: 0.75, earW: 1.3 };
 const SANDBOX = {
+  // round two (Dec 19): Jacob liked D best, with smaller eyes, closer together and facing forward;
+  // a study of anime eye arrangements built from it. A is round one's D.
   juniper: [
-    { name: 'A  Today', face: null },
-    { name: 'B  Shiny buttons', face: { ew: 1.15, eh: 1.45, ex: 2.2, ey: 0.2, shine: 2, brow: 0, nose: 0, smile: 1, mouthW: 0.55, blush: 0.9 } },
-    { name: 'C  Big head, low eyes', head: 1.12, face: { ew: 1.2, eh: 1.5, ex: 2.45, ey: 0.5, shine: 2, brow: 0.8, nose: 0, mouthW: 0.45, mouthY: 0.9, blush: 1.1 } },
-    { name: 'D  Storybook beans', face: { ew: 0.78, eh: 1.25, ex: 2.5, ey: 0.5, shine: 1, shineK: 1.2, brow: 0, nose: 0, smile: 1, mouthW: 0.6, blush: 1.25 } },
-    { name: 'E  Big and sparkly', head: 1.06, face: { ew: 1.45, eh: 1.6, ex: 2.4, ey: 0.6, shine: 2, shineK: 1.15, brow: 0.7, nose: 0.8, mouthW: 0.4, mouthY: 0.95, blush: 0.9 } }
+    { name: 'A  Last pick (D)', face: { ew: 0.78, eh: 1.25, ex: 2.5, ey: 0.5, shine: 1, shineK: 1.2, brow: 0, nose: 0, smile: 1, mouthW: 0.6, blush: 1.25 } },
+    { name: 'B  Chibi beans', face: { ew: 0.7, eh: 1.15, ex: 1.75, ey: 0.65, yawK: 0.3, shine: 1, shineK: 1.1, nose: 0, smile: 1, mouthW: 0.45, mouthY: 1.0, blush: 1.1 } },
+    { name: 'C  Lashes', face: { ew: 0.8, eh: 1.3, ex: 1.85, ey: 0.55, yawK: 0.3, iris: '#a8643a', pupilK: 0.55, lid: 1, lash: 1, shine: 2, shineK: 0.9, mouthW: 0.38, mouthY: 0.95, blush: 1 } },
+    { name: 'D  Ghibli', face: { ew: 0.52, eh: 0.8, ex: 1.95, ey: 0.4, yawK: 0.35, shine: 1, shineK: 0.8, brow: 0.55, nose: 0.5, mouthW: 0.45, mouthY: 1.1, blush: 0.6 } },
+    { name: 'E  Set low, green', face: { ew: 0.78, eh: 1.25, ex: 1.7, ey: 1.15, yawK: 0.2, iris: '#4f9a62', pupilK: 0.5, lid: 0.8, shine: 2, mouthW: 0.32, mouthY: 0.7, blush: 1.25, blushY: -0.3 } },
+    { name: 'F  Round sparkle', face: { ew: 0.72, eh: 0.95, ex: 1.75, ey: 0.75, yawK: 0.25, iris: '#8a5a3a', pupilK: 0.6, lid: 0.7, shine: 2, shineK: 1.1, smile: 1, mouthW: 0.45, mouthY: 0.95, blush: 1 } }
   ],
   soot: [
-    { name: 'A  Today', cat: null },
-    { name: 'B  Kitten', cat: { head: 1.3, eyes: 1.35, eyeY: 0.35, turn: 0.15, glow: 0.6, pupil: [0.6, 0.72], muzzle: 0.7, ears: 0.95 } },
-    { name: 'C  Gold eyes, no glow', cat: { head: 1.1, eyes: 1.35, turn: 0.12, glow: 0.08, pupil: [0.62, 0.74], muzzle: 0.9 } },
-    { name: 'D  Round face', cat: { head: 1.15, headW: 1.32, eyes: 1.15, eyeX: 1.6, turn: 0.05, glow: 0.7, pupil: [0.55, 0.62], muzzle: 0.6, ears: 0.75, earW: 1.3 } },
-    { name: 'E  Big ears', cat: { head: 1.08, eyes: 1.2, eyeY: 0.25, turn: 0.15, glow: 0.5, pupil: [0.56, 0.68], muzzle: 0.8, ears: 1.65, earW: 1.1, earOut: 0.16 } }
+    { name: 'A  Last pick (D)', cat: SOOT_D },
+    { name: 'B  Smaller eyes', cat: Object.assign({}, SOOT_D, { eyes: 0.9 }) },
+    { name: 'C  Closer eyes', cat: Object.assign({}, SOOT_D, { eyes: 0.95, eyeX: 1.25 }) },
+    { name: 'D  Set low', cat: Object.assign({}, SOOT_D, { eyes: 0.95, eyeX: 1.35, eyeY: 0.4 }) },
+    { name: 'E  No glow', cat: Object.assign({}, SOOT_D, { eyes: 0.95, eyeX: 1.35, glow: 0.12 }) },
+    { name: 'F  Big pupils', cat: Object.assign({}, SOOT_D, { eyes: 0.95, eyeX: 1.35, pupil: [0.7, 0.82] }) }
   ]
 };
 const Sandbox = {
@@ -15377,7 +15392,7 @@ const Sandbox = {
       const F = makeFigure(who, { blobW: who === 'soot' ? 12 : 14 });
       FIG_STYLE.face = null; FIG_STYLE.head = 1; FIG_STYLE.cat = null;
       F.addTo(World.groups[era]);
-      this.figs.push({ F, who, i, x: cx + (i - 2) * this.gap, z: cz + (who === 'soot' ? 3.2 : 2.1) });
+      this.figs.push({ F, who, i, x: cx + (i - (SANDBOX[who].length - 1) / 2) * this.gap, z: cz + (who === 'soot' ? 3.2 : 2.1) });
     });
   },
   tick() {
@@ -15386,11 +15401,11 @@ const Sandbox = {
     Talk.clear(); Ui.card = null; Ui.eraCard = null;
     G.hideCast = true;
     // the camera follows the heroine: park her (unseen) where we want to look
-    const fx = this.focus < 0 ? this.cx : this.cx + (this.focus - 2) * this.gap;
+    const fx = this.focus < 0 ? this.cx : this.cx + (this.focus - (SANDBOX.juniper.length - 1) / 2) * this.gap;
     G.hero.x = fx; G.hero.z = this.cz + 2; G.soot.x = fx + 0.5; G.soot.z = this.cz + 2;
     Script.look = { x: fx, z: this.cz + (this.focus < 0 ? 2.3 : 1.7), free: true };
     // fit the five across whatever width the screen gives the room
-    const fit = Math.max(0.8, (Gfx.lowW / TILE) / (5 * this.gap + 1.2));
+    const fit = Math.max(0.8, (Gfx.lowW / TILE) / (SANDBOX.juniper.length * this.gap + 1.2));
     const cam = Gfx.camera, z = this.focus < 0 ? (this.zoom || fit) : Math.max(fit, this.zoom || fit) * 2.4;
     if (cam.zoom !== z) { cam.zoom = z; cam.updateProjectionMatrix(); }
     if (this.spin) this.turn += 0.012;
@@ -15416,8 +15431,8 @@ const Sandbox = {
     const small = innerWidth < 600;
     const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = (small ? 'padding:5px 8px;min-height:34px;' : 'padding:9px 12px;min-height:42px;') + 'border-radius:8px;border:1.5px solid #ffd98a;background:rgba(58,40,14,0.92);color:#ffe9b8;font:inherit'; b.onclick = e => { e.stopPropagation(); f(b); }; for (const ev of ['pointerdown', 'touchstart']) b.addEventListener(ev, e => e.stopPropagation(), { passive: true }); bar.appendChild(b); return b; };
     btn('All', () => { this.focus = -1; });
-    for (const k of ['A', 'B', 'C', 'D', 'E']) btn(k, () => { this.focus = 'ABCDE'.indexOf(k); });
-    btn('Closer', () => { const fit = Math.max(0.8, (Gfx.lowW / TILE) / (5 * this.gap + 1.2)); this.zoom = Math.min(fit * 4, (this.zoom || fit) * 1.35); });
+    for (const k of 'ABCDEF'.slice(0, SANDBOX.juniper.length)) btn(k, () => { this.focus = 'ABCDEF'.indexOf(k); });
+    btn('Closer', () => { const fit = Math.max(0.8, (Gfx.lowW / TILE) / (SANDBOX.juniper.length * this.gap + 1.2)); this.zoom = Math.min(fit * 4, (this.zoom || fit) * 1.35); });
     btn('Play size', () => { this.zoom = 1; this.focus = -1; });
     btn('Fit', () => { this.zoom = 0; this.focus = -1; });
     btn('Turn', () => { this.turn += Math.PI / 4; });
@@ -15428,7 +15443,7 @@ const Sandbox = {
     btn('Room: Foyer', b => { ri = (ri + 1) % rooms.length; b.textContent = 'Room: ' + rooms[ri][2]; this.go(rooms[ri][0], rooms[ri][1]); });
     document.body.appendChild(bar);
     const head = document.createElement('div');
-    head.textContent = 'Face trials: A is today. Tap a letter to look at one up close.';
+    head.textContent = 'Face study: A is last round\'s D. Tap a letter to look at one up close.';
     head.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:61;background:rgba(14,10,22,0.85);color:#ffe9b8;font:600 14px system-ui,sans-serif;padding:6px 12px;border-radius:8px;border:1px solid #d9a441;max-width:90vw;text-align:center';
     document.body.appendChild(head);
     for (const f of this.figs) {
