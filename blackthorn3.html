@@ -1609,7 +1609,7 @@ class Figure {
     }
     FIG_BUILD[kind](this, spec);
     for (const k of ['mouth', 'carry', 'nose']) if (this.J[k]) this.J[k].userData.solo = true;
-    for (const e of (this.J.eyes || [])) { e.userData.solo = true; if (e.userData.pupil) { e.userData.pupil.userData.solo = true; e.userData.glint.userData.solo = true; } }
+    for (const e of (this.J.eyes || [])) { e.userData.solo = true; for (const k of ['pupil', 'glint', 'glint2']) if (e.userData[k]) e.userData[k].userData.solo = true; }
     if (this.J.torchTip) this.J.torchTip.userData.solo = true;
     if (o.before) o.before(this);
     figMerge(this.root);
@@ -1698,6 +1698,7 @@ const FIG_BUILD = {
     if (wren) { const t = fj(J.armR, [0, -6.2, 0.8]); fp(t, 'cyl', P.torch, [0.8, 3.2, 0.8], [0, 0, 0], { rot: [Math.PI / 2, 0, 0] }); J.torchTip = fp(t, 'sph', '#fff3c4', [0.9, 0.9, 0.5], [0, 0, 1.7], { glow: 1.2 }); }
     // head
     const H = J.head = fj(body, [0, 17.4, 0]);
+    if (FIG_STYLE.head !== 1) H.scale.setScalar(FIG_STYLE.head);
     fp(H, 'cyl', P.skin, [1.3, 1.6, 1.3], [0, 0.4, 0]);
     fp(H, 'sph', P.skin, [6.0, 5.6, 5.4], [0, 5.6, 0.2]);
     F.face(H, P, { y: 5.0, z: 5.2, eye: '#2a1a24' });
@@ -1797,6 +1798,7 @@ const FIG_BUILD = {
     if (P.chest) fp(chest, 'sph', P.chest, [2.2, 2.6, 1.6], [0, 6.0, 7.6], { shadow: false });
     // head
     const H = J.head = fj(body, [0, 8.6, 7.8]);
+    if (FIG_STYLE.cat) catHeadStyled(F, H, P, FIG_STYLE.cat); else {
     fp(H, 'sph', P.fur, [3.7, 3.3, 3.3], [0, 0.4, 0.4]);
     fp(H, 'sph', P.muzzle || P.fur, [1.7, 1.2, 1.3], [0, -0.6, 3.2], { shadow: false });
     fp(H, 'sph', '#d77a8c', [0.55, 0.4, 0.4], [0, 0.0, 4.4], { shadow: false });
@@ -1817,6 +1819,7 @@ const FIG_BUILD = {
       e.userData.pupil = fp(H, 'sph', C.ink0, [0.5, 0.62, 0.24], [sx * 1.56, 0.94, 3.62], { shadow: false, glow: 0, rot: [0, sx * 0.3, 0] });
       e.userData.glint = fp(H, 'sph', '#ffffff', [0.18, 0.18, 0.12], [sx * 1.42, 1.32, 3.82], { shadow: false, glow: 1.2 });
       J.eyes.push(e);
+    }
     }
     if (P.bow) { for (const sx of [-1, 1]) fp(H, 'sph', P.bow, [1.4, 0.9, 0.7], [sx * 1.3, -2.6, 2.4], { rot: [0, 0, sx * 0.4] }); fp(H, 'sph', shade(P.bow, -0.3), [0.6, 0.6, 0.6], [0, -2.6, 2.7]); }
     if (P.tag) fp(H, 'cyl', P.tag, [0.9, 0.3, 0.9], [0, -3.2, 2.4], { rot: [Math.PI / 2, 0, 0], glow: 0.5 });
@@ -1881,6 +1884,7 @@ const FIG_BUILD = {
 
 /* faces: two shiny eyes, a blush, a mouth that opens to talk */
 Figure.prototype.face = function (H, P, o) {
+  if (FIG_STYLE.face && !o.small) return faceStyled.call(this, H, P, o, FIG_STYLE.face);
   const J = this.J, sm = o.small ? 0.8 : 1;
   J.eyes = [];
   // on deeper skin tones a soft white round each eye keeps the face readable
@@ -1898,6 +1902,71 @@ Figure.prototype.face = function (H, P, o) {
   fp(H, 'sph', nose, [0.55 * sm, 0.45 * sm, 0.4], [0, o.y - 1.05 * sm, o.z + 0.15], { shadow: false });
   J.mouth = fp(H, 'sph', '#8e2a3c', [0.8 * sm, 0.35, 0.4], [0, o.y - 2.4 * sm, o.z + 0.1], { shadow: false, glow: 0.1 });
 };
+
+/* ---- face trials (the ?sandbox page, Jacob, Dec 19: "something uncanny valley about the faces").
+   FIG_STYLE is empty in the game, so every figure builds exactly as above; the sandbox sets it
+   to try other proportions. A face style: ew, eh eye size; ex half the gap between eyes; ey how
+   far below the usual line they sit; shine catchlights (0-2, they sit on the head so they show:
+   the shine above is inside the eye, scaled twice, and never shows); brow, nose on or off;
+   smile; blush size; head size. A cat style: head, eyes, eyeX, eyeY, turn (how far the eyes face
+   outward), glow, pupil [w, h], muzzle, ears, earW. */
+const FIG_STYLE = { face: null, cat: null, head: 1 };
+function catHeadStyled(F, H, P, st) {
+  const J = F.J, hk = st.head || 1, hw = st.headW || 1;
+  // the head is a sphere (3.7*hw x 3.3 x 3.3)*hk around (0, 0.4, 0.4)
+  const RX = 3.7 * hw * hk, RY = 3.3 * hk, RZ = 3.3 * hk;
+  const surf = (x, y) => 0.4 + RZ * Math.sqrt(Math.max(0.05, 1 - (x / RX) ** 2 - ((y - 0.4) / RY) ** 2));
+  fp(H, 'sph', P.fur, [RX, RY, RZ], [0, 0.4, 0.4]);
+  const mk = st.muzzle || 1, my = 0.4 - RY * 0.3;
+  fp(H, 'sph', P.muzzle || P.fur, [1.7 * mk, 1.2 * mk, 1.3 * mk], [0, my, surf(0, my) - 0.75 * mk], { shadow: false });
+  fp(H, 'sph', '#d77a8c', [0.5 * mk, 0.38 * mk, 0.35], [0, my + 0.55 * mk, surf(0, my) + 0.28 * mk], { shadow: false });
+  J.mouth = fp(H, 'sph', '#5a1a2e', [0.8 * mk, 0.6, 0.45], [0, my - 0.75 * mk, surf(0, my - 0.75 * mk) + 0.2], { shadow: false });
+  J.ears = [];
+  const ek = st.ears || 1, ew = st.earW || 1;
+  for (const sx of [-1, 1]) {
+    const E = fj(H, [sx * RX * 0.55, 0.4 + RY * 0.78, -0.2]); E.rotation.z = -sx * (0.18 + (st.earOut || 0)); J.ears.push(E);
+    fp(E, 'cone', P.fur, [1.5 * ek * ew, 2.8 * ek, 1.0 * ek], [0, 0.9 * ek, 0]);
+    fp(E, 'cone', '#d77a8c', [0.8 * ek * ew, 1.8 * ek, 0.4], [0, 0.7 * ek, 0.55 * ek], { shadow: false });
+  }
+  J.eyes = [];
+  const es = st.eyes || 1, ex = (st.eyeX || 1.45) * hw * hk, ey = 0.4 + 0.6 * hk - (st.eyeY || 0), turn = st.turn === undefined ? 0.3 : st.turn;
+  const pw = (st.pupil || [0.5, 0.62])[0], ph = (st.pupil || [0.5, 0.62])[1];
+  for (const sx of [-1, 1]) {
+    const x = sx * ex, z = surf(x, ey), yaw = sx * turn;
+    const e = fp(H, 'sph', P.eye, [0.95 * es, 1.05 * es, 0.5], [x, ey, z - 0.15], { glow: st.glow !== undefined ? st.glow : (P.eyeGlow || 0.9), shadow: false, rot: [0, yaw, 0] });
+    const fx = x + Math.sin(yaw) * 0.5 * 0.8, fz = z - 0.15 + Math.cos(yaw) * 0.5 * 0.8;
+    e.userData.pupil = fp(H, 'sph', C.ink0, [pw * es, ph * es, 0.24], [fx, ey - 0.05 * es, fz], { shadow: false, glow: 0, rot: [0, yaw, 0] });
+    e.userData.glint = fp(H, 'sph', '#ffffff', [0.2 * es, 0.2 * es, 0.12], [fx - sx * 0.12 * es, ey + 0.34 * es, fz + 0.2], { shadow: false, glow: 1.2 });
+    e.userData.es = es;
+    J.eyes.push(e);
+  }
+}
+function faceStyled(H, P, o, st) {
+  const J = this.J; J.eyes = [];
+  const sk = new THREE.Color(P.skin || '#f2c9a0'), deep = sk.r * 0.3 + sk.g * 0.59 + sk.b * 0.11 < 0.45;
+  // a point on the head's surface (the head is a sphere 6.0 x 5.6 x 5.4 around (0, 5.6, 0.2))
+  const surf = (x, y) => 0.2 + 5.4 * Math.sqrt(Math.max(0.05, 1 - (x / 6) ** 2 - ((y - 5.6) / 5.6) ** 2));
+  const ey = o.y - (st.ey || 0), ew = st.ew || 1, eh = st.eh || 1.35, ex = st.ex || 2.2;
+  for (const s of [-1, 1]) {
+    const x = s * ex, z = surf(x, ey), yaw = Math.asin(Math.min(0.9, x / 6)) * 0.85;
+    if (deep) fp(H, 'sph', '#f4ecdc', [ew * 1.22, eh * 1.12, 0.5], [x, ey, z - 0.2], { shadow: false, glow: 0.25, rot: [0, yaw, 0] });
+    const e = fp(H, 'sph', st.eye || o.eye, [ew, eh, 0.55], [x, ey, z - 0.08], { shadow: false, glow: 0.05, rot: [0, yaw, 0] });
+    e.userData.sy = eh / 1.25;
+    if (st.shine) {
+      const gx = x - s * 0.18 * ew + 0.32 * ew, gy = ey + 0.42 * eh, gz = surf(gx, gy) + 0.42;
+      e.userData.glint = fp(H, 'sph', '#ffffff', [0.36 * ew * (st.shineK || 1), 0.36 * ew * (st.shineK || 1), 0.18], [gx, gy, gz], { shadow: false, glow: 1.0 });
+      if (st.shine > 1) e.userData.glint2 = fp(H, 'sph', '#ffffff', [0.16 * ew, 0.16 * ew, 0.12], [x - 0.3 * ew, ey - 0.38 * eh, surf(x - 0.3 * ew, ey - 0.38 * eh) + 0.4], { shadow: false, glow: 0.9 });
+    }
+    J.eyes.push(e);
+  }
+  const bk = st.blush === undefined ? 1 : st.blush;
+  if (bk) for (const s of [-1, 1]) { const bx = s * (ex + 1.4), by = ey - 1.4 - (st.blushY || 0); fp(H, 'sph', '#f0a0a0', [1.0 * bk, 0.5 * bk, 0.3], [bx, by, surf(bx, by) - 0.15], { shadow: false, glow: 0.3, rot: [0, s * 0.5, 0] }); }
+  if (st.brow) { const brow = new THREE.Color(P.hair || '#3a2a22').multiplyScalar(0.7).getStyle(); for (const s of [-1, 1]) { const bx = s * (ex + 0.1), by = ey + eh * 0.5 + 0.95; fp(H, 'sph', brow, [0.9 * st.brow, 0.22, 0.25], [bx, by, surf(bx, by) - 0.05], { shadow: false, rot: [0, 0, -s * 0.1] }); } }
+  if (st.nose) { const ny = ey - eh * 0.55 - 0.15; fp(H, 'sph', sk.clone().multiplyScalar(0.86).getStyle(), [0.42 * st.nose, 0.34 * st.nose, 0.3], [0, ny, surf(0, ny) + 0.05], { shadow: false }); }
+  const my = ey - eh * 0.5 - (st.mouthY || 1.25);
+  J.mouth = fp(H, 'sph', '#8e2a3c', [(st.mouthW || 0.7), 0.32, 0.3], [0, my, surf(0, my) - 0.02], { shadow: false, glow: 0.1 });
+  if (st.smile) for (const s of [-1, 1]) fp(H, 'sph', '#8e2a3c', [0.32, 0.22, 0.25], [s * (st.mouthW || 0.7) * 0.9, my + 0.18, surf(s * 0.6, my + 0.18) - 0.04], { shadow: false, rot: [0, 0, s * 0.6] });
+}
 
 /* each named guest's own touches */
 function topHat3(H, band) { const T = fj(H, [0, 9.6, -0.4]); T.rotation.x = -0.12; fp(T, 'cyl', '#15121c', [6.4, 0.6, 6.0], [0, 0, 0]); fp(T, 'cyl0.92', '#15121c', [3.8, 6.4, 3.6], [0, 3.4, 0]); fp(T, 'cyl', band, [3.85, 1.0, 3.65], [0, 1.0, 0]); return T; }
@@ -2003,7 +2072,7 @@ const APPLY = {
     J.head.rotation.z = Math.sin(F.phase) * 0.04 * w;
     if (J.mouth) J.mouth.scale.y = (0.35 + (C.talk || 0) * (0.6 + 0.5 * Math.sin(now * 22))) * FPX;
     const bl = ((now + F.root.id * 0.53) % 3.7) < 0.12 ? 1 : (C.blink || 0);
-    if (J.eyes) for (const e of J.eyes) e.scale.y = (1.25 * (1 - bl * 0.85)) * FPX * (e.userData.sy || 1);
+    if (J.eyes) for (const e of J.eyes) { e.scale.y = (1.25 * (1 - bl * 0.85)) * FPX * (e.userData.sy || 1); if (e.userData.glint) e.userData.glint.visible = bl < 0.4; if (e.userData.glint2) e.userData.glint2.visible = bl < 0.4; }
     if (J.feather) J.feather.rotation.z = -0.5 + Math.sin(now * 3) * 0.15;
   },
   cat(F, C, now) {
@@ -2029,8 +2098,8 @@ const APPLY = {
     for (let i = 1; i < J.tails.length; i++) { J.tails[i].rotation.x = 0.35 * (1 - sit) + arch * 0.15 - slp * 0.1; J.tails[i].rotation.y = sway * 0.6 + (slp * 0.8 + sit * 0.7); }
     const puff = 1 + arch * 0.6; J.tails[0].scale.set(puff, puff, 1);
     for (const e of J.eyes) {
-      const bl = 1 - (C.blink || 0) * 0.85; e.scale.y = 1.05 * bl * FPX;
-      if (e.userData.pupil) { e.userData.pupil.scale.y = 0.62 * bl * FPX; e.userData.glint.visible = (C.blink || 0) < 0.4; }
+      const bl = 1 - (C.blink || 0) * 0.85, es = e.userData.es || 1; e.scale.y = 1.05 * es * bl * FPX;
+      if (e.userData.pupil) { if (e.userData.ph === undefined) e.userData.ph = e.userData.pupil.scale.y / FPX; e.userData.pupil.scale.y = e.userData.ph * bl * FPX; e.userData.glint.visible = (C.blink || 0) < 0.4; }
     }
     J.mouth.scale.y = (0.15 + (C.mouth || 0) * (0.7 + 0.2 * Math.sin(now * 20))) * FPX;
   },
@@ -2592,7 +2661,7 @@ class Hero {
   /* pick the frame for this render */
   draw(era, t) {
     const bb = this.bbs[era]; if (!bb) return;
-    if (Game.away) { bb.setVisible(false); return; }
+    if (Game.away || Game.hideCast) { bb.setVisible(false); return; }
     let f = 'i0', dir = this.dir;
     if (this.state === 'fall') { f = 'h'; }
     else if (this.knockT > 0) f = 'h';
@@ -2783,7 +2852,7 @@ class Soot {
   }
   draw(era, t) {
     const bb = this.bbs[era]; if (!bb) return;
-    const hide = this.state === 'gone' || (this.hideT > 0);
+    const hide = this.state === 'gone' || (this.hideT > 0) || Game.hideCast;
     bb.setVisible(!hide); if (hide) return;
     let f = 'sit';
     if (this.state === 'ctl') {
@@ -15275,6 +15344,114 @@ const Dev = {
   }
 };
 
+/* ---- 42_sandbox.js ---- */
+/* ==== 42_sandbox.js: face trials (only with ?sandbox in the address) ====
+   noralindsey.com/blackthorn3.html?sandbox opens the Foyer with five Junipers and five Soots
+   side by side, each built with a different face (FIG_STYLE in 08b_figures.js), in the game's own
+   light and camera. Buttons: look closer or at play size, pick one to look at alone, turn them,
+   walk, change the room. A is the face the game has today. It plays on the dev save only. */
+const SANDBOX = {
+  juniper: [
+    { name: 'A  Today', face: null },
+    { name: 'B  Shiny buttons', face: { ew: 1.15, eh: 1.45, ex: 2.2, ey: 0.2, shine: 2, brow: 0, nose: 0, smile: 1, mouthW: 0.55, blush: 0.9 } },
+    { name: 'C  Big head, low eyes', head: 1.12, face: { ew: 1.2, eh: 1.5, ex: 2.45, ey: 0.5, shine: 2, brow: 0.8, nose: 0, mouthW: 0.45, mouthY: 0.9, blush: 1.1 } },
+    { name: 'D  Storybook beans', face: { ew: 0.78, eh: 1.25, ex: 2.5, ey: 0.5, shine: 1, shineK: 1.2, brow: 0, nose: 0, smile: 1, mouthW: 0.6, blush: 1.25 } },
+    { name: 'E  Big and sparkly', head: 1.06, face: { ew: 1.45, eh: 1.6, ex: 2.4, ey: 0.6, shine: 2, shineK: 1.15, brow: 0.7, nose: 0.8, mouthW: 0.4, mouthY: 0.95, blush: 0.9 } }
+  ],
+  soot: [
+    { name: 'A  Today', cat: null },
+    { name: 'B  Kitten', cat: { head: 1.3, eyes: 1.35, eyeY: 0.35, turn: 0.15, glow: 0.6, pupil: [0.6, 0.72], muzzle: 0.7, ears: 0.95 } },
+    { name: 'C  Gold eyes, no glow', cat: { head: 1.1, eyes: 1.35, turn: 0.12, glow: 0.08, pupil: [0.62, 0.74], muzzle: 0.9 } },
+    { name: 'D  Round face', cat: { head: 1.15, headW: 1.32, eyes: 1.15, eyeX: 1.6, turn: 0.05, glow: 0.7, pupil: [0.55, 0.62], muzzle: 0.6, ears: 0.75, earW: 1.3 } },
+    { name: 'E  Big ears', cat: { head: 1.08, eyes: 1.2, eyeY: 0.25, turn: 0.15, glow: 0.5, pupil: [0.56, 0.68], muzzle: 0.8, ears: 1.65, earW: 1.1, earOut: 0.16 } }
+  ]
+};
+const Sandbox = {
+  figs: [], gap: 1.7, zoom: 0, focus: -1, turn: 0, spin: false, walk: false, room: ['foyer', 'now'], labels: [],
+  build() {
+    const era = Game.era, R = World.room, cx = R.w / 2, cz = R.d / 2;
+    for (const f of this.figs) { f.F.mesh.removeFromParent(); if (f.F.blob) f.F.blob.removeFromParent(); }
+    this.figs = []; this.cx = cx; this.cz = cz;
+    for (const who of ['juniper', 'soot']) SANDBOX[who].forEach((V, i) => {
+      FIG_STYLE.face = V.face || null; FIG_STYLE.head = V.head || 1; FIG_STYLE.cat = V.cat || null;
+      const F = makeFigure(who, { blobW: who === 'soot' ? 12 : 14 });
+      FIG_STYLE.face = null; FIG_STYLE.head = 1; FIG_STYLE.cat = null;
+      F.addTo(World.groups[era]);
+      this.figs.push({ F, who, i, x: cx + (i - 2) * this.gap, z: cz + (who === 'soot' ? 3.2 : 2.1) });
+    });
+  },
+  tick() {
+    if (Game.state !== 'play' || !World.room) return;
+    const G = Game, now = performance.now() / 1000;
+    Talk.clear(); Ui.card = null; Ui.eraCard = null;
+    G.hideCast = true;
+    // the camera follows the heroine: park her (unseen) where we want to look
+    const fx = this.focus < 0 ? this.cx : this.cx + (this.focus - 2) * this.gap;
+    G.hero.x = fx; G.hero.z = this.cz + 2; G.soot.x = fx + 0.5; G.soot.z = this.cz + 2;
+    Script.look = { x: fx, z: this.cz + (this.focus < 0 ? 2.3 : 1.7), free: true };
+    // fit the five across whatever width the screen gives the room
+    const fit = Math.max(0.8, (Gfx.lowW / TILE) / (5 * this.gap + 1.2));
+    const cam = Gfx.camera, z = this.focus < 0 ? (this.zoom || fit) : Math.max(fit, this.zoom || fit) * 2.4;
+    if (cam.zoom !== z) { cam.zoom = z; cam.updateProjectionMatrix(); }
+    if (this.spin) this.turn += 0.012;
+    for (const f of this.figs) {
+      const walking = this.walk;
+      f.F.place(f.x + (walking ? Math.sin(now * 0.9) * 0.6 : 0), 0, f.z);
+      f.F.set(walking ? 'w0' : 'i0', 0);
+      f.F.yawG.rotation.y = walking ? (Math.cos(now * 0.9) > 0 ? Math.PI / 2 : -Math.PI / 2) : this.turn;
+    }
+    // names under each, placed by projecting the figure's feet
+    const c = Gfx.canvas.getBoundingClientRect();
+    this.figs.forEach((f, n) => {
+      const L = this.labels[n]; if (!L) return;
+      const v = new THREE.Vector3(f.x, f.who === 'soot' ? 0 : 3.9, f.who === 'soot' ? f.z + 0.4 : f.z).project(cam);
+      const on = Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+      L.style.display = on ? 'block' : 'none';
+      L.style.left = (c.x + (v.x + 1) / 2 * c.width) + 'px'; L.style.top = (c.y + (1 - v.y) / 2 * c.height) + 'px';
+    });
+  },
+  ui() {
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:61;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:96vw;font:600 ' + (innerWidth < 600 ? 12 : 14) + 'px system-ui,sans-serif';
+    const small = innerWidth < 600;
+    const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = (small ? 'padding:5px 8px;min-height:34px;' : 'padding:9px 12px;min-height:42px;') + 'border-radius:8px;border:1.5px solid #ffd98a;background:rgba(58,40,14,0.92);color:#ffe9b8;font:inherit'; b.onclick = e => { e.stopPropagation(); f(b); }; for (const ev of ['pointerdown', 'touchstart']) b.addEventListener(ev, e => e.stopPropagation(), { passive: true }); bar.appendChild(b); return b; };
+    btn('All', () => { this.focus = -1; });
+    for (const k of ['A', 'B', 'C', 'D', 'E']) btn(k, () => { this.focus = 'ABCDE'.indexOf(k); });
+    btn('Closer', () => { const fit = Math.max(0.8, (Gfx.lowW / TILE) / (5 * this.gap + 1.2)); this.zoom = Math.min(fit * 4, (this.zoom || fit) * 1.35); });
+    btn('Play size', () => { this.zoom = 1; this.focus = -1; });
+    btn('Fit', () => { this.zoom = 0; this.focus = -1; });
+    btn('Turn', () => { this.turn += Math.PI / 4; });
+    btn('Spin', b => { this.spin = !this.spin; b.style.background = this.spin ? '#7a5418' : 'rgba(58,40,14,0.92)'; });
+    btn('Walk', b => { this.walk = !this.walk; b.style.background = this.walk ? '#7a5418' : 'rgba(58,40,14,0.92)'; });
+    const rooms = [['foyer', 'now', 'Foyer'], ['pier_walk', '1893', 'Pier'], ['gaiety_lobby', '1893', 'Theatre'], ['sloe_cottage', 'lost', 'Moonlit']];
+    let ri = 0;
+    btn('Room: Foyer', b => { ri = (ri + 1) % rooms.length; b.textContent = 'Room: ' + rooms[ri][2]; this.go(rooms[ri][0], rooms[ri][1]); });
+    document.body.appendChild(bar);
+    const head = document.createElement('div');
+    head.textContent = 'Face trials: A is today. Tap a letter to look at one up close.';
+    head.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:61;background:rgba(14,10,22,0.85);color:#ffe9b8;font:600 14px system-ui,sans-serif;padding:6px 12px;border-radius:8px;border:1px solid #d9a441;max-width:90vw;text-align:center';
+    document.body.appendChild(head);
+    for (const f of this.figs) {
+      const L = document.createElement('div');
+      L.textContent = SANDBOX[f.who][f.i].name.replace(/\s+/, ' ');
+      L.style.cssText = 'position:fixed;z-index:60;transform:translate(-50%,' + (f.who === 'soot' ? '4px' : '-100%') + ');background:rgba(14,10,22,0.8);color:#f4ecd8;font:600 11px system-ui,sans-serif;padding:2px 6px;border-radius:5px;white-space:nowrap;pointer-events:none';
+      document.body.appendChild(L); this.labels.push(L);
+    }
+  },
+  go(id, era) {
+    const d = Dev.saveAt(6); d.room = id; d.era = era; d.x = ROOMS[id].start[0]; d.z = ROOMS[id].start[1];
+    S = d; Game.slot = 'dev'; Game.startPlay(false);
+    this.build();
+  },
+  init() {
+    if (!/[?&]sandbox\b/.test(location.search)) return;
+    BM3.sandbox = this;
+    this.go('foyer', 'now'); this.ui();
+    const loop = () => { try { this.tick(); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
+    loop();
+  }
+};
+
 /* ---- 99_main.js ---- */
 /* ===== MAIN: the game's states, the camera, the flip between times, playing as Soot, boot ===== */
 const NEXT_ERA = { '1893': 'now', now: 'future', future: '1893' };   // the title's own slow turn through the house's times
@@ -15298,6 +15475,8 @@ const Game = {
   modal() { return this.state !== 'play' || !!(Ui.page || Ui.editor || Ui.card || Ui.confirm || Ui.codeBox || Ui.help) || Talk.active(); },
   busy() { return this.modal() || !!Gfx.sweep || !!this.sweepPlan || this.reveal > 0 || this.hitStopN > 0 || Script.active() || !!this.roomGo || !!(Story.boss && Story.boss.lock); },
   /* who the player is moving: Juniper, or Soot */
+  // the little light that goes with the heroine: up and ahead of her, not in her face
+  glowAt: [1.2, 3.6],
   pc() { return this.ctl === 'soot' ? this.soot : this.hero; },
   hitStop(n) { this.hitStopN = Math.max(this.hitStopN, n); },
   shake(px) { if (!Opts.shake) return; this.shakeT = 0.15; this.shakeA = px; },
@@ -15784,8 +15963,10 @@ const Game = {
     let tx = H.x + clamp(H.vx * 0.35, -1.5, 1.5), tz = H.z + clamp(H.vz * 0.35, -1.2, 1.2) - (H.y || 0) * 0.84;
     if (Script.look) { tx = Script.look.x; tz = Script.look.z; }
     else if (Story.boss && Story.boss.cam) { const b = Story.boss.cam; tx = lerp(tx, b.x, b.k); tz = lerp(tz, b.z, b.k); }
-    const xlo = hw - 1, xhi = R.w + 1 - hw; tx = xlo > xhi ? R.w / 2 : clamp(tx, xlo, xhi);
-    const zlo = hd - 3.6, zhi = R.d + 0.9 - hd; tz = zlo > zhi ? (zlo + zhi) / 2 : clamp(tz, zlo, zhi);
+    if (!(Script.look && Script.look.free)) {
+      const xlo = hw - 1, xhi = R.w + 1 - hw; tx = xlo > xhi ? R.w / 2 : clamp(tx, xlo, xhi);
+      const zlo = hd - 3.6, zhi = R.d + 0.9 - hd; tz = zlo > zhi ? (zlo + zhi) / 2 : clamp(tz, zlo, zhi);
+    }
     if (!c.init) { c.x = tx; c.z = tz; c.init = true; }
     const k = 1 - Math.exp(-el * 3.5); c.x += (tx - c.x) * k; c.z += (tz - c.z) * k;
     const D = (lowH / TILE) / (2 * Math.tan(CAM.fov * Math.PI / 360));
@@ -15815,7 +15996,7 @@ const Game = {
     const renderEra = (e, target) => {
       World.show(e);
       const P = this.pc();
-      for (const s of World.sources[e]) if (s.hero) { s.x = P.x; s.z = P.z + 0.6; s.y = (P.y || 0) + 1.9; }
+      for (const s of World.sources[e]) if (s.hero) { s.x = P.x; s.z = P.z + this.glowAt[0]; s.y = (P.y || 0) + this.glowAt[1]; }
       LightRig.apply(e, P.x, P.z, t);
       World.anim(e, t); H.draw(e, t); so.draw(e, t);
       if (Story.renderEra) Story.renderEra(e, t);
@@ -15861,6 +16042,7 @@ function boot() {
   };
   if (/[?&]dev\b/.test(location.search)) { BM3.dev = true; console.log('[BM3] dev mode'); if (typeof Dev !== 'undefined') Dev.init(); }
   Loop.start(dt => Game.update(dt), (a, el) => Game.render(a, el));
+  if (typeof Sandbox !== 'undefined') Sandbox.init();
 }
 
 boot(); window.__booted = true; var b = document.getElementById('boot'); if (b) b.remove();
