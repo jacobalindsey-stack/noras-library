@@ -2181,7 +2181,21 @@ const CAT_LOOKS = {
   pixel: { fur: '#a8acb6', dark: '#5e626c', chest: '#e8eaf0', paws: '#e8eaf0', muzzle: '#e8eaf0', tip: '#5e626c', eye: '#9fe07a', stripes: true, size: 0.56 }
 };
 /* make the figure for someone, or null to keep the old sprite */
+/* the faces Jacob picked from the face study (Dec 19 2026, ?sandbox): Juniper's small "Ghibli" eyes,
+   close together and facing forward, and Soot's round face with smaller, lower-set eyes */
+const FIG_PICKED = {
+  juniper: { face: { ew: 0.52, eh: 0.8, ex: 1.95, ey: 0.4, yawK: 0.35, shine: 1, shineK: 0.8, brow: 0.55, nose: 0.5, mouthW: 0.45, mouthY: 1.1, blush: 0.6 } },
+  soot: { cat: { head: 1.15, headW: 1.32, eyes: 0.95, eyeX: 1.35, eyeY: 0.4, turn: 0.05, glow: 0.7, pupil: [0.55, 0.62], muzzle: 0.6, ears: 0.75, earW: 1.3 } }
+};
 function makeFigure(id, o) {
+  const pick = FIG_PICKED[id];
+  if (pick && !FIG_STYLE.face && !FIG_STYLE.cat) {
+    FIG_STYLE.face = pick.face || null; FIG_STYLE.cat = pick.cat || null;
+    try { return makeFigure0(id, o); } finally { FIG_STYLE.face = null; FIG_STYLE.cat = null; }
+  }
+  return makeFigure0(id, o);
+}
+function makeFigure0(id, o) {
   o = o || {};
   if (Opts && Opts.retro) return null;
   if (HEROES[id]) return new Figure('hero', id, { glow: 0.16, blobW: o.blobW || 14 });
@@ -15443,7 +15457,7 @@ const Sandbox = {
     btn('Room: Foyer', b => { ri = (ri + 1) % rooms.length; b.textContent = 'Room: ' + rooms[ri][2]; this.go(rooms[ri][0], rooms[ri][1]); });
     document.body.appendChild(bar);
     const head = document.createElement('div');
-    head.textContent = 'Face study: A is last round\'s D. Tap a letter to look at one up close.';
+    head.textContent = 'Face study: D is the face in the game now. Tap a letter to look at one up close.';
     head.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:61;background:rgba(14,10,22,0.85);color:#ffe9b8;font:600 14px system-ui,sans-serif;padding:6px 12px;border-radius:8px;border:1px solid #d9a441;max-width:90vw;text-align:center';
     document.body.appendChild(head);
     for (const f of this.figs) {
