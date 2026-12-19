@@ -1609,7 +1609,7 @@ class Figure {
     }
     FIG_BUILD[kind](this, spec);
     for (const k of ['mouth', 'carry', 'nose']) if (this.J[k]) this.J[k].userData.solo = true;
-    for (const e of (this.J.eyes || [])) e.userData.solo = true;
+    for (const e of (this.J.eyes || [])) { e.userData.solo = true; if (e.userData.pupil) { e.userData.pupil.userData.solo = true; e.userData.glint.userData.solo = true; } }
     if (this.J.torchTip) this.J.torchTip.userData.solo = true;
     if (o.before) o.before(this);
     figMerge(this.root);
@@ -1811,7 +1811,11 @@ const FIG_BUILD = {
     J.eyes = [];
     for (const sx of [-1, 1]) {
       const e = fp(H, 'sph', P.eye, [0.95, 1.05, 0.5], [sx * 1.45, 1.0, 3.25], { glow: P.eyeGlow || 0.9, shadow: false, rot: [0, sx * 0.3, 0] });
-      fp(e, 'sph', C.ink0, [0.45, 0.85, 0.6], [0, 0, 0.4], { shadow: false, glow: 0 });
+      // pupils: big and round like a kitten's at night (thin slits read as creepy), with a small
+      // catchlight (Jacob, Dec 19). They sit on the head, not inside the eyeball: a part inside a
+      // scaled part is scaled twice, which is why the old ones never showed.
+      e.userData.pupil = fp(H, 'sph', C.ink0, [0.5, 0.62, 0.24], [sx * 1.56, 0.94, 3.62], { shadow: false, glow: 0, rot: [0, sx * 0.3, 0] });
+      e.userData.glint = fp(H, 'sph', '#ffffff', [0.18, 0.18, 0.12], [sx * 1.42, 1.32, 3.82], { shadow: false, glow: 1.2 });
       J.eyes.push(e);
     }
     if (P.bow) { for (const sx of [-1, 1]) fp(H, 'sph', P.bow, [1.4, 0.9, 0.7], [sx * 1.3, -2.6, 2.4], { rot: [0, 0, sx * 0.4] }); fp(H, 'sph', shade(P.bow, -0.3), [0.6, 0.6, 0.6], [0, -2.6, 2.7]); }
@@ -2024,7 +2028,10 @@ const APPLY = {
     J.tails[0].rotation.y = sway + slp * 0.9 + sit * 0.6;
     for (let i = 1; i < J.tails.length; i++) { J.tails[i].rotation.x = 0.35 * (1 - sit) + arch * 0.15 - slp * 0.1; J.tails[i].rotation.y = sway * 0.6 + (slp * 0.8 + sit * 0.7); }
     const puff = 1 + arch * 0.6; J.tails[0].scale.set(puff, puff, 1);
-    for (const e of J.eyes) e.scale.y = 1.05 * (1 - (C.blink || 0) * 0.85) * FPX;
+    for (const e of J.eyes) {
+      const bl = 1 - (C.blink || 0) * 0.85; e.scale.y = 1.05 * bl * FPX;
+      if (e.userData.pupil) { e.userData.pupil.scale.y = 0.62 * bl * FPX; e.userData.glint.visible = (C.blink || 0) < 0.4; }
+    }
     J.mouth.scale.y = (0.15 + (C.mouth || 0) * (0.7 + 0.2 * Math.sin(now * 20))) * FPX;
   },
   bun(F, C, now) {
@@ -2080,7 +2087,7 @@ const APPLY = {
 
 /* the cats' looks */
 const CAT_LOOKS = {
-  soot: { fur: '#1e1a1a', dark: '#0f0c0c', muzzle: '#2a2424', eye: C.eye, eyeGlow: 1.3, size: 1.0 },
+  soot: { fur: '#1e1a1a', dark: '#0f0c0c', muzzle: '#2a2424', eye: C.eye, eyeGlow: 1.0, size: 1.0 },
   footlights: { fur: '#d9822b', dark: '#a85a1a', belly: '#f4dcb0', muzzle: '#f4dcb0', tip: '#f2b45a', eye: '#7fd36b', bow: '#c2455a', stripes: true, size: 1.28 },
   barnacle: { fur: '#8d909a', dark: '#5e616b', belly: '#d7d2c8', muzzle: '#d7d2c8', eye: '#ffc75a', fold: true, size: 1.34 },
   pebble: { fur: '#9a9ca6', dark: '#5e616b', chest: '#f4ecd8', paws: '#f4ecd8', muzzle: '#f4ecd8', eye: '#7fd36b', size: 0.62 },
