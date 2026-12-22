@@ -9,9 +9,10 @@ done.
 - **Nora** is Jacob's daughter. She dreams up the games, and some of the art
   comes from her own drawings (Wick in Blackthorn Manor II is one of them).
   Jacob (jacob.a.lindsey@gmail.com) runs the site and talks to Claude.
-- **noralindsey.com** is a reading-room front page (a Bates Hall-style library
-  hall at night, then shelves of games) that links to every game. Each game
-  opens in a new tab.
+- **noralindsey.com** is a storybook library: a vaulted hall at night, then a
+  wooden bookcase where every game is a book, cover to the reader (redesigned
+  Dec 22 2026 with Jacob, draft by draft; README "The front page" has it all).
+  Each game opens in a new tab.
 - **Who plays it:** the games are played mostly on an **iPad**, and also on
   iPhone and PC. Every change gets checked on iPad landscape/portrait,
   phone and desktop.
@@ -75,6 +76,7 @@ index.html        the reading-room front page (never needs editing to add a game
 games.js          the list of games and shelves: the front page builds itself from this
 art/              reading-room.svg, the front page's hall (drawn by tools/reading-room.py)
 tools/            reading-room.py (kept off the site by .assetsignore)
+fonts/            the front page's lettering, self-hosted
 previews/         two JPEG screenshots per game, ~1000 px wide (play, title)
 README.md         the shelf table and how to add a game
 CLAUDE.md         this file
@@ -98,8 +100,8 @@ adriatica2/       Adriatica II            (folder build, ~19 MB; React + three.j
 
 ## The games
 
-The front page puts each game on its `shelf` in games.js order (below), after a
-New Arrivals shelf of the three newest by `made`:
+The front page puts each game on its `shelf` in games.js order (below), under
+a top shelf of Nora's picks (`NORA_PICKS`):
 
 | Game | Where | Save key | Notes |
 |---|---|---|---|
@@ -156,15 +158,17 @@ The full steps are in README.md under "Adding a game". In short:
    - two `shots`;
    - `href`;
    - `ground` and `foil`, two colors from the game's own art;
+   - `cloth`, `stamp` and `face`: the book's color, the color stamped on it and
+     its lettering (choose a cloth unlike its neighbors on the shelf);
    - a 64×64 line-drawn `emblem`.
 3. Optional flags:
-   - `beta: true` adds a "Beta" chip;
-   - `comingSoon: true` (and no href or shots) puts it on New Arrivals as
-     "On order";
-   - `players: '2 players · online'` (any short line) adds a green
-     multiplayer chip under the card's platforms and in the preview.
-   There is no New flag any more: the three newest games by `made` get the
-   gold "New" tag and the New Arrivals shelf by themselves (Dec 10 2026).
+   - `updated: 'YYYY-MM-DD'` puts a green Updates tag on the cover for 60 days,
+     in place of New. **Set it whenever you ship new features to a game**;
+   - `beta: true` says "(still being tested)" inside the book;
+   - `comingSoon: true` (and no href or shots) stands it on its shelf as "Soon";
+   - `players: '2 players · online'` (any short line) shows inside the book.
+   New looks after itself: the three newest by `made`, for 60 days (Jacob:
+   never more than three).
 4. Take the two screenshots (gameplay, then the title screen) and save them
    as JPEGs in `previews/`.
 5. Playtest the game (see below). Update the README shelf table, then commit
@@ -243,6 +247,11 @@ don't reinstall them.
 
 ## Open threads (as of Nov 2 2026)
 
+- **Front page (Dec 22 2026):** the redesign is live. Waiting on Jacob for new
+  descriptive text for each game (about 25 words, goes in `blurb`), Nora's own
+  two picks beside Christmas Dash (Claude's stand-ins are up), and a new middle
+  pick after the holidays. On gift shop launch day set `open: true` in
+  `NORA_SHOP`. Not yet tried on a real iPad.
 - **Charades (Nov 27 2026):** on the front page as "Charades". Jacob tried
   it on an iPhone (tip up to pass was made easier). Still unknown: whether
   the iPhone buzz works. More decks to come as Jacob researches topics

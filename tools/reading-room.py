@@ -10,8 +10,8 @@ it can be retuned by changing the numbers below. Run from the repo root:
 
     python3 tools/reading-room.py
 
-The page places the title over the far window using VB_W, VB_H, VP_Y and
-TITLE_Y; if those change, change the matching numbers in index.html (search
+The page hangs the title in the vault using VB_W, VB_H and VB_TOP; if those
+change, change the matching numbers in index.html (search
 for "reading-room.svg").
 """
 import math, random, os
@@ -29,9 +29,11 @@ BAY = (ZEND - Z0) / 15  # fifteen bays, fifteen windows a side
 
 # ---- the picture -----------------------------------------------------------
 VB_W, VB_H = 1440, 560
+VB_TOP = 240        # extra ceiling drawn above y 0, so the vault arches over the title
+VB_SIDE = 360       # extra wall drawn left and right, so wide screens see the whole vault too
 CX, VP_Y = 720.0, 384.0
 F = 1100.0          # focal length: a wide view, so the vault fills the top
-TITLE_Y = 128       # where the page centres the title (index.html: bottom: calc((560 - 128) * var(--s)))
+# index.html centres the title between the menu bar and the carved FREE TO ALL (y 222, so 338 up from the bottom)
 
 
 def P(X, Y, Z):
@@ -78,7 +80,7 @@ out = []
 add = out.append
 
 # ---- defs --------------------------------------------------------------------
-add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {VB_W} {VB_H}" preserveAspectRatio="xMidYMax slice">')
+add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-VB_SIDE} {-VB_TOP} {VB_W + 2 * VB_SIDE} {VB_H + VB_TOP}" preserveAspectRatio="xMidYMax slice">')
 add('''<defs>
 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1230"/><stop offset=".7" stop-color="#1b2552"/><stop offset="1" stop-color="#2d2f5e"/></linearGradient>
 <radialGradient id="moon" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff8e2"/><stop offset=".55" stop-color="#f6e4b0"/><stop offset=".62" stop-color="#f6e4b0" stop-opacity=".35"/><stop offset="1" stop-color="#f6e4b0" stop-opacity="0"/></radialGradient>
@@ -89,7 +91,7 @@ add('''<defs>
 <radialGradient id="vignette" cx=".5" cy=".55" r=".75"><stop offset=".55" stop-color="#05080a" stop-opacity="0"/><stop offset="1" stop-color="#05080a" stop-opacity=".7"/></radialGradient>
 <linearGradient id="gilt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffeab0"/><stop offset=".5" stop-color="#e0b86a"/><stop offset="1" stop-color="#a8742a"/></linearGradient>
 </defs>''')
-add(f'<rect width="{VB_W}" height="{VB_H}" fill="#120d0f"/>')
+add(f'<rect x="{-VB_SIDE}" y="{-VB_TOP}" width="{VB_W + 2 * VB_SIDE}" height="{VB_H + VB_TOP}" fill="#120d0f"/>')
 
 # ---- the far wall: big lunette window, carved frieze ----------------------
 Ze = ZEND
@@ -313,7 +315,7 @@ for (za, zb) in reversed(segs):
         add(f'<path d="M{fmt(cx_-rw*.92)} {fmt(cy_)} L{fmt(cx_+rw*.92)} {fmt(cy_)}" stroke="#ffe3a0" stroke-width="{fmt(max(.7, .07*s))}" stroke-linecap="round"/>')
 
 # ---- atmosphere ---------------------------------------------------------------------
-add(f'<rect width="{VB_W}" height="{VB_H}" fill="url(#vignette)"/>')
+add(f'<rect x="{-VB_SIDE}" y="{-VB_TOP}" width="{VB_W + 2 * VB_SIDE}" height="{VB_H + VB_TOP}" fill="url(#vignette)"/>')
 add('</svg>')
 
 dst = os.path.join(os.path.dirname(here), 'art', 'reading-room.svg')

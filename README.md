@@ -62,54 +62,46 @@ nothing here depends on it any more.
 
 ## The front page
 
-`index.html` is the reading room: a great barrel-vaulted library hall at night
-(after Bates Hall in the Boston Public Library: coffered vault with gilt
-rosettes, arched windows full of stars, oak bookcases, rows of green reading
-lamps, a moonlit window at the far end under a carved FREE TO ALL), with a few
-books floating overhead and motes of gold drifting up through the lamplight.
-The title is gold-leaf Cinzel Decorative: Roman capitals with a storybook swash
-on the N and the L (on phones, a small NORA'S above a big LIBRARY).
-Below it, one arched oak case holds the shelves. Every game opens in a new tab.
+`index.html` is a storybook library at night, one continuous page. Everything
+lines up on one middle line: the seal in the menu bar, the title, the far
+window, the middle pick, the bookcase's post, the shop sign and the bookplate.
 
-- **New Arrivals** is always the top shelf: the three newest games by their
-  `made` date, newest first, each with the sparkly gold "New" tag. Nothing to
-  switch on or off: add a newer game and the oldest of the three goes back to
-  its own shelf only.
-- Then one shelf per kind of game, in the order of `NORA_SHELVES` in
-  `games.js` (Adventures, Action, Cozy games, Play together). Within a shelf
-  the games keep their `games.js` order, so sequels follow their originals.
-  Rows are evened out (six games on a shelf that fits five go 3 + 3).
-- Each card has the game's cameo, title, kind, devices, an optional green
-  players chip, and a violet library date stamp with the day the game was
-  made.
-- The hall is `art/reading-room.svg`, drawn by `tools/reading-room.py`
-  (one-point perspective worked out in feet; run it from the repo root after
-  changing it). The title is placed over the room's y 128 on a 1440 x 560
-  picture pinned to the bottom of the header; if the picture's size changes,
-  change the numbers in the `.hall` and `.marquee` rules too.
+- **Menu bar:** Nora's picks, Games, a green "N" seal (back to the top), Gift
+  shop, About. It stays at the top; on phones the names shorten.
+- **The hall** is `art/reading-room.svg`, drawn by `tools/reading-room.py`
+  (after Bates Hall in the Boston Public Library; run it from the repo root
+  after changing it). It is a 2160 x 800 picture pinned to the bottom of the
+  header, with the title hung in the vault above the carved FREE TO ALL. If the
+  picture's size changes, change the numbers in the `.hall` rule too.
+- **The bookcase.** Every game is a book with its front cover to the reader, in
+  its own cloth color, lettering and foil emblem. Tap one and it flies off the
+  shelf and opens: pictures, its one line, players, devices, the day it was
+  made, a slip stamped with the dates you've played (kept on that device under
+  `nora.library.slip.v1`) and Play, which opens the game in a new tab.
+  Ctrl/cmd-click goes straight to the game, and `noralindsey.com/#nubbins` (any
+  game's key) opens the page at that book.
+- **Nora's picks**, the top shelf: `NORA_PICKS` in `games.js`, up to three keys,
+  left to right, the middle one biggest. It stays until someone changes it.
+- Then one shelf per kind of game, in the order of `NORA_SHELVES`. On wide
+  screens two shelves of four or fewer share a row; phones get three books
+  across. Nothing needs setting when a game is added.
+- **Tags.** Gold "New": the three newest games by `made`, never more than three,
+  each for 60 days. Green "Updates": any game with an `updated` date, for 60
+  days, in place of New. A game that is also a pick wears its tag on the top
+  shelf only.
+- **Gift shop:** `NORA_SHOP` in `games.js`. While `open` is false the sign says
+  "Opening soon"; set `open: true` on launch day and the button appears.
+- **About:** one line, Jacob's words. No personal details.
+- **Contact us** (was Report a bug) is folded into the footer and opens the
+  visitor's own email app.
+- Soot sleeps on the Cozy shelf (tap him), and the lamp's chain turns the
+  lights out.
+- The lettering is self-hosted in `fonts/` (all open-licensed); a font only
+  downloads if a book on the shelves uses it.
 
-The shelves are built from `games.js`; `index.html` itself never needs editing to
-add a game.
-
-**Dec 10 2026:** the front page became the reading room (it was a theatre
-playbill with a velvet curtain and numbered acts). New Arrivals, shelves by
-genre and date stamps added; the New tag is now automatic (three newest). On
-iPhone, the multiplayer chips used to stretch cards so their text ran into the
-next card; chips now wrap inside their card, and the New tag sits on top of
-the cameo instead of hanging off its side. The dates for Cat Bakery, Mirror of
-Algol, Adriatica, Adriatica II and The Long Apprenticeship (Oct 17, the day
-they came over from Claude Design) and Pumpkin Slash (Oct 18, the day it was
-attached) are when they joined the library; their real birthdays may be
-earlier.
-
-**Dec 10 2026 (later): a much simpler preview card.** Jacob asked to lose the
-wall of text. Each game's preview now has one short italic line (the game's
-hook, about 15 words at most) where the long description, the "How to play"
-paragraph and the "From the workshop" note used to be; `howto` and `note` are
-gone from `games.js` (the old wording is in the git history). On a phone held
-sideways the card is tightened to fit the screen with both buttons showing
-(it used to scroll and hide Close). Checked at iPhone upright and sideways,
-iPad both ways and desktop; no console errors.
+**Dec 22 2026:** this redesign went live. Before it, the front page was a
+reading room with a cream case of oval cameos (Dec 10) and, before that, a
+theatre playbill.
 
 ## Adding a game
 
@@ -119,8 +111,10 @@ iPad both ways and desktop; no console errors.
    - `title`, `kind` (the kind of game, e.g. "Cozy bakery sim"), `href`
    - `shelf`: which shelf it goes on (`adventures`, `action`, `cozy`,
      `together`, or a new one added to `NORA_SHELVES`)
-   - `made`: the day it was made, `'YYYY-MM-DD'`. The newest three are the
-     New Arrivals.
+   - `made`: the day it was made, `'YYYY-MM-DD'`. The newest three get the
+     gold New tag for 60 days.
+   - `cloth`, `stamp` and `face`: the book's color, the color stamped on it,
+     and its lettering (the list of faces is at the top of `games.js`)
    - `ground` and `foil`: two colors taken from the game's own art, a dark
      background and a gold-ish highlight
    - `emblem`: a small line drawing inside a 64x64 box, drawn in
@@ -131,22 +125,19 @@ iPad both ways and desktop; no console errors.
      no rules or controls: the game teaches those itself.
    - `shots`: two screenshots in `previews/`, gameplay first, then the title
      screen (JPEG, about 1000 px wide)
-3. Save and push. The game appears on its shelf and, being newest, on New
-   Arrivals with the New tag.
+3. Save and push. The book appears on its shelf with the New tag.
+
+When a game gets new features, set `updated: 'YYYY-MM-DD'` on it: its cover
+wears a green Updates tag for 60 days.
 
 A game that isn't out yet gets `comingSoon: true` (no `href` or `shots`): it
-goes at the front of New Arrivals with an "On order" tag, and its preview shows
-its emblem and blurb with no Open button. When it ships, remove `comingSoon`
-and add `href` and `shots`.
+stands on its shelf with a "Soon" tag, and its book opens to its emblem and
+blurb with no Play button. When it ships, remove `comingSoon` and add `href`
+and `shots`.
 
-`beta: true` adds a small "Beta" chip after the kind. Take it off when it no
-longer applies. A game you can play with friends can say so with `players` (a
-short line such as `'2 players · online'`), shown as a small green chip with a
-two-person icon on the card and in its preview.
-
-Clicking a game opens its preview (screenshots, the shelf it's on, its chips
-and date stamp, title, kind, devices and its one-line blurb) with **Open the
-game** and **Close**; ctrl/cmd-click still opens the game directly.
+`beta: true` adds "(still being tested)" after the kind, inside the book. Take
+it off when it no longer applies. A game you can play with friends can say so
+with `players` (a short line such as `'2 players · online'`), shown inside too.
 
 ## Cloudflare
 

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-360 -240 2160 800" preserveAspectRatio="xMidYMax slice">
 <defs>
 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1230"/><stop offset=".7" stop-color="#1b2552"/><stop offset="1" stop-color="#2d2f5e"/></linearGradient>
 <radialGradient id="moon" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff8e2"/><stop offset=".55" stop-color="#f6e4b0"/><stop offset=".62" stop-color="#f6e4b0" stop-opacity=".35"/><stop offset="1" stop-color="#f6e4b0" stop-opacity="0"/></radialGradient>
@@ -9,7 +9,7 @@
 <radialGradient id="vignette" cx=".5" cy=".55" r=".75"><stop offset=".55" stop-color="#05080a" stop-opacity="0"/><stop offset="1" stop-color="#05080a" stop-opacity=".7"/></radialGradient>
 <linearGradient id="gilt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffeab0"/><stop offset=".5" stop-color="#e0b86a"/><stop offset="1" stop-color="#a8742a"/></linearGradient>
 </defs>
-<rect width="1440" height="560" fill="#120d0f"/>
+<rect x="-360" y="-240" width="2160" height="800" fill="#120d0f"/>
 <path d="M636 414v-128l0.3-6.6l0.7-6.5l1.3-6.5l1.8-6.4l2.3-6.1l2.8-6l3.2-5.8l3.6-5.5l4.1-5.2l4.5-4.8l4.8-4.5l5.2-4.1l5.5-3.6l5.8-3.2l6-2.8l6.1-2.3l6.4-1.8l6.5-1.3l6.5-0.7l6.6-0.3l6.6 0.3l6.5 0.7l6.5 1.3l6.4 1.8l6.1 2.3l6 2.8l5.8 3.2l5.5 3.6l5.2 4.1l4.8 4.5l4.5 4.8l4.1 5.2l3.6 5.5l3.2 5.8l2.8 6l2.3 6.1l1.8 6.4l1.3 6.5l0.7 6.5l0.3 6.6v128Z" fill="#4a3426"/>
 <path d="M670 378v-92l0.2-4.9l0.8-4.9l1.2-4.7l1.6-4.6l2.1-4.5l2.5-4.2l2.9-3.9l3.3-3.7l3.7-3.3l3.9-2.9l4.2-2.5l4.5-2.1l4.6-1.6l4.7-1.2l4.9-0.8l4.9-0.2l4.9 0.2l4.9 0.8l4.7 1.2l4.6 1.6l4.5 2.1l4.2 2.5l3.9 2.9l3.7 3.3l3.3 3.7l2.9 3.9l2.5 4.2l2.1 4.5l1.6 4.6l1.2 4.7l0.8 4.9l0.2 4.9v92Z" fill="url(#sky)"/>
 <circle cx="742" cy="272" r="18.4" fill="url(#moon)"/>
@@ -3329,5 +3329,5 @@
 <ellipse cx="1116.1" cy="433.2" rx="48.4" ry="30.2" fill="url(#halo)"/>
 <path d="M1095.9 433.2 A20.2 11.6 0 0 1 1136.3 433.2 Z" fill="url(#shade)"/>
 <path d="M1097.5 433.2 L1134.7 433.2" stroke="#ffe3a0" stroke-width="1.8" stroke-linecap="round"/>
-<rect width="1440" height="560" fill="url(#vignette)"/>
+<rect x="-360" y="-240" width="2160" height="800" fill="url(#vignette)"/>
 </svg>
