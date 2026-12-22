@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.1.0'; // 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.2.0'; // 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -1094,7 +1094,7 @@ class Builder {
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0));
     m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(o.sx || 1, o.sy || 1, o.sz || 1));
-    const key = mat.uuid + (o.cast ? 'c' : '') + (o.recv === false ? '' : 'r');
+    const key = mat.uuid + (o.cast ? 'c' : '') + (o.recv === false ? '' : 'r') + (o.sec || '');   // sec: a section of a big place, so what is off the screen is never drawn
     let p = this.parts.get(key); if (!p) this.parts.set(key, p = { mat, cast: !!o.cast, recv: o.recv !== false, list: [] });
     p.list.push({ geo, m4 });
   }
@@ -2492,6 +2492,7 @@ const World = {
   blockedTile(era, tx, tz) {
     const cx = tx + 0.5, cz = tz + 0.5, R = this.room;
     if (cx < 0 || cz < 0 || cx > R.w || cz > R.d) return true;
+    if (R.off && R.off(cx, cz) > -0.3) return true;
     for (const s of this.solids[era]) if (cx > s.x && cx < s.x + s.w && cz > s.z && cz < s.z + s.d) return true;
     return false;
   },
@@ -2644,6 +2645,7 @@ const PX = 1 / TILE;
 function boxHits(era, x, z, hw, hd, who, reach) {
   const R = World.room;
   if (x - hw < 0 || x + hw > R.w || z - hd < 0 || z + hd > R.d) return { x: 0, z: 0, w: R.w, d: R.d, edge: true };
+  if (R.off && (R.off(x - hw, z - hd) > 0 || R.off(x + hw, z - hd) > 0 || R.off(x - hw, z + hd) > 0 || R.off(x + hw, z + hd) > 0)) return { x, z, w: 0, d: 0, land: true };
   const cat = who === 'cat';
   for (const s of World.solids[era]) {
     if (!(x + hw > s.x && x - hw < s.x + s.w && z + hd > s.z && z - hd < s.z + s.d)) continue;
@@ -2737,7 +2739,7 @@ class Hero {
     // tap-to-walk and Easy mode's hold-to-go steer the same way a stick would
     if (!busy && !mx && !mz && In.walkTo) {
       const dx = In.walkTo.x - this.x, dz = In.walkTo.z - this.z, d = Math.hypot(dx, dz);
-      if (d < 0.2) In.walkTo = null; else { const k = Math.min(1, d / 0.6); mx = dx / d * k; mz = dz / d * k; }
+      if (d < (In.walkTo.next ? 0.4 : 0.2)) In.walkTo = In.walkTo.next || null; else { const k = Math.min(1, d / 0.6); mx = dx / d * k; mz = dz / d * k; }
     }
     // the dash
     if (!busy && In.take('dash') && this.dashCool <= 0 && this.knockT <= 0) {
@@ -2890,7 +2892,7 @@ class Soot {
     let mx = busy ? 0 : In.mx, mz = busy ? 0 : In.mz;
     if (!busy && !mx && !mz && In.walkTo) {
       const dx = In.walkTo.x - this.x, dz = In.walkTo.z - this.z, d = Math.hypot(dx, dz);
-      if (d < 0.2) In.walkTo = null; else { const k = Math.min(1, d / 0.6); mx = dx / d * k; mz = dz / d * k; }
+      if (d < (In.walkTo.next ? 0.4 : 0.2)) In.walkTo = In.walkTo.next || null; else { const k = Math.min(1, d / 0.6); mx = dx / d * k; mz = dz / d * k; }
     }
     if (this.pT > 0) {
       // in the air: carried along, over gaps and up onto anything no higher than the leap
@@ -3339,11 +3341,11 @@ const Magic = {
       }
       if (s.kind === 'fetch') {
         // the ribbon flies over water and gaps; walls and tall things stop it
-        const R = World.room, wall = s.x < 0.1 || s.z < 0.1 || s.x > R.w - 0.1 || s.z > R.d - 0.1 || World.solids[era].some(o => o.tag !== 'rope' && !o.low && s.x > o.x && s.x < o.x + o.w && s.z > o.z && s.z < o.z + o.d && s.y < 1.3 && (o.perch === undefined || o.perch > 0.9));
+        const R = World.room, wall = s.x < 0.1 || s.z < 0.1 || s.x > R.w - 0.1 || s.z > R.d - 0.1 || (R.off && R.off(s.x, s.z) > 0.6) || World.solids[era].some(o => o.tag !== 'rope' && !o.low && s.x > o.x && s.x < o.x + o.w && s.z > o.z && s.z < o.z + o.d && s.y < 1.3 && (o.perch === undefined || o.perch > 0.9));
         if (wall || s.d > s.max) { s.back = true; if (wall) Snd.sfx('tap'); }
         continue;
       }
-      const R = World.room, blocked = s.x < 0.1 || s.z < 0.1 || s.x > R.w - 0.1 || s.z > R.d - 0.1 || World.solids[era].some(o => o.tag !== 'rope' && s.x > o.x && s.x < o.x + o.w && s.z > o.z && s.z < o.z + o.d && s.y < 1.3);
+      const R = World.room, blocked = s.x < 0.1 || s.z < 0.1 || s.x > R.w - 0.1 || s.z > R.d - 0.1 || (R.off && R.off(s.x, s.z) > 0.6) || World.solids[era].some(o => o.tag !== 'rope' && s.x > o.x && s.x < o.x + o.w && s.z > o.z && s.z < o.z + o.d && s.y < 1.3);
       if (blocked || s.d > s.max) {
         if (s.kind === 'card') { s.fall = 0.001; if (blocked) Snd.sfx('tap'); }
         else if (s.kind === 'wind') { Fx.glitter(s.x, s.y, s.z, '#e0ac3c'); this.killShot(s); }
@@ -4637,6 +4639,7 @@ const Ui = {
       let best = Story.target ? Story.target() : null, bd = best ? Math.hypot(best.x - Game.pc().x, best.z - Game.pc().z) : 1e9;
       if (!best) for (const t of World.things[era]) { if (!t.find || S.found[t.find] || (t.when && !t.when()) || t.hidden) continue; const d = Math.hypot(t.x - H.x, t.z - H.z); if (d < bd) { bd = d; best = t; } }
       if (best && bd > 1.6) {
+        best = Way.toward(H, best);
         const a = Math.atan2(best.z - H.z, best.x - H.x), p = this.project(H.x + Math.cos(a) * 1.2, 0.2, H.z + Math.sin(a) * 1.2);
         c.save(); c.translate(p.x * Scr.dpr, p.y * Scr.dpr); c.rotate(Math.atan2(Math.sin(a) * CAM.sin, Math.cos(a)));
         c.fillStyle = 'rgba(255,224,138,0.9)'; const s = 8 * Scr.dpr; c.beginPath(); c.moveTo(s, 0); c.lineTo(-s * 0.6, -s * 0.7); c.lineTo(-s * 0.6, s * 0.7); c.closePath(); c.fill(); c.restore();
@@ -4889,27 +4892,6 @@ const Ui = {
     for (const k of ks) { const C0 = CLUES[k]; if (!C0) continue; this.text(C0.title, x, y, 'hud', UIC.gold); y += this.lineH('hud') + 4; y = this.para(C0.text, x, y, w) + 14; }
     return y;
   },
-  page_map(x, y, w) {
-    const R = World.room, pl = R ? PLACES[R.place || 'manor'] : PLACES.manor;
-    this.text(pl.name, x, y, 'hud', UIC.gold); y += this.lineH('hud') + 4;
-    y = this.para(pl.blurb, x, y, w, 'dlg', UIC.dim) + 10;
-    // the rooms of this place, drawn from their map boxes; rooms you have not been in stay dark
-    const rooms = Object.values(ROOMS).filter(r => (r.place || 'manor') === (R.place || 'manor') && r.map);
-    let mx = 0, my = 0; for (const r of rooms) { mx = Math.max(mx, r.map[0] + r.map[2]); my = Math.max(my, r.map[1] + r.map[3]); }
-    const s = Math.min((w - 8) / Math.max(1, mx), 16), ox = x + (w - mx * s) / 2, oy = y;
-    for (const r of rooms) {
-      const [rx, ry, rw, rh] = r.map, been = S.flags['been:' + r.id] || r.id === R.id, here = r.id === R.id;
-      this.fill(been ? (here ? '#4a3866' : '#2e2244') : '#17111f', ox + rx * s, oy + ry * s, rw * s - 2, rh * s - 2);
-      this.fill(here ? UIC.gold : been ? UIC.edge : '#2a2033', ox + rx * s, oy + ry * s, rw * s - 2, 2);
-      if (been) { const n = this.fitLine(r.name || r.id, rw * s - 8, 'small'); this.text(n, ox + (rx + rw / 2) * s, oy + (ry + rh / 2) * s - 6, 'small', here ? UIC.text : UIC.dim, { align: 'c' }); }
-      else this.icon('q', ox + (rx + rw / 2) * s, oy + (ry + rh / 2) * s, 12, '#4a3a5a');
-      if (here) {
-        const P = Game.pc(), k = 0.5 + 0.5 * Math.sin(this.t * 5);
-        this.fill(Game.ctl === 'soot' ? '#ffe14d' : UIC.red, ox + (rx + P.x / R.w * rw) * s - 3, oy + (ry + P.z / R.d * rh) * s - 3, 6, 6, 0.6 + k * 0.4);
-      }
-    }
-    return oy + my * s + 14;
-  },
   page_keep(x, y, w) {
     if (!S.keep.length) return this.para('Keepsakes you find, and things ' + NAMES.soot + ' brings back from other times, go here.', x, y, w, 'dlg', UIC.dim);
     const cell = 72, cols = Math.max(1, Math.floor(w / (cell + 8)));
@@ -5054,6 +5036,156 @@ const Ui = {
     this.button('ed-done', W / 2 + 8, y, bw, 48, 'Done', () => { this.editor = null; this.page = 'menu'; saveOpts(); });
   }
 };
+
+/* ---- 15b_map.js ---- */
+/* ===== THE MAP: one picture, everything joined up =====
+   (Jacob, Dec 22: the first game's map "had a flaw: it wasn't clear how the different pages of the map
+   related to one another spatially".) So there are no pages. The whole world is one plan with the
+   manor in the middle: every place hangs off the very door you go through to get there, every room
+   shows its doorways, and paths run from door to door. Tap a place and the same picture moves in
+   close; tap Everywhere and it moves back out. What you haven't found isn't drawn, except that a door
+   you know about shows a "?" where it leads. The way back to the Foyer is always lit in gold.
+
+   Rooms are placed from their own r.map boxes (shrunk by K) plus where their place sits on the plan. */
+const MAP_K = 0.6;
+/* two arrangements of the same plan, for a wide screen and a tall one: every place keeps its door and its side
+   of the house. MAP_VIA: the paths from the manor's doors, bend by bend ('a' and 'b' are the two doors' own lines) */
+const MAP_AT = {
+  wide: { gaiety: [-32.4, -3.9], pier: [8, -3.9], clock: [-6, -24.1], fair: [-51.8, -6.2], sloe: [-31.2, -26.1], museum: [-38, -26], well: [25, -16] },
+  tall: { gaiety: [-32.4, -17.8], pier: [9.6, -17.8], clock: [-6, -24.1], fair: [-32, 1.8], sloe: [-17.6, -44.1], museum: [-22.4, -39.4], well: [-2.5, -4.8] }
+};
+const MAP_VIA = {
+  wide: {
+    'foyer-w': [[-9, 'a'], [-9, 13], ['b', 13]], 'foyer-e': [[8.8, 'a'], [8.8, 13], ['b', 13]], 'foyer-n': [], 'foyer-s': [['a', 14.8], ['b', 14.8]],
+    'foyer-old': [['a', -7.6], ['b', -7.6]], 'foyer-flap': [[-3.75, -5], [-3.75, -6.65], [-22.8, -6.65], [-22.8, -13.2], ['b', -13.2]], 'foyer-tock': [['a', -5.7], ['b', -5.7]],
+    'foyer-well': [['a', 14.8], [23.8, 14.8], [23.8, -4.2], ['b', -4.2]]
+  },
+  tall: {
+    'foyer-w': [['b', 'a']], 'foyer-e': [['b', 'a']], 'foyer-n': [], 'foyer-s': [['a', 6.6], [-10, 6.6], [-10, 22.8], ['b', 22.8]],
+    'foyer-old': [['a', -7.4], [-5, -7.4]], 'foyer-flap': [[-3.75, -5], [-3.75, -8.2], [-6, -8.2], [-6, -25.4], [-8.9, -25.4], [-8.9, -31.2], ['b', -31.2]],
+    'foyer-tock': [['a', -6.6], [-9.4, -6.6], [-9.4, -20.7], ['b', -20.7]], 'foyer-well': []
+  }
+};
+const MAP_SHORT = { gaiety: 'Theatre', pier: 'Pier', clock: 'Clocks', fair: 'Fair', sloe: 'Moor', museum: 'Museum', well: 'Well' };
+const MAP_KIND = { 'foyer-n': 'stairs', 'foyer-well': 'down', 'foyer-tock': 'tock', 'foyer-old': 'old' };
+const MAP_COL = { manor: ['#4a3866', '#8a6ab8'], gaiety: ['#6a2a38', '#e09a58'], pier: ['#1c5a70', '#6ad0c8'], clock: ['#4a3080', '#c08ae0'], fair: ['#7a2460', '#ff9a7a'], sloe: ['#24583a', '#b0d870'], museum: ['#1a4478', '#6acaff'], well: ['#302868', '#8a7ae8'] };
+
+const Plan = {
+  build(way) {
+    if (this.way === way) return; this.way = way; Ui.mapV = null;
+    this.rooms = {}; this.places = {}; this.links = [];
+    for (const r of Object.values(ROOMS)) {
+      if (!r.map) continue; const p = r.place || 'manor', o = MAP_AT[way][p], m = r.map;
+      const b = p === 'manor' ? { x: -7, y: -5, w: 14, h: 10 } : { x: o[0] + m[0] * MAP_K, y: o[1] + m[1] * MAP_K, w: m[2] * MAP_K, h: m[3] * MAP_K };
+      b.r = r; b.p = p; this.rooms[r.id] = b; const q = this.places[p] || (this.places[p] = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, rooms: [] });
+      q.x0 = Math.min(q.x0, b.x); q.y0 = Math.min(q.y0, b.y); q.x1 = Math.max(q.x1, b.x + b.w); q.y1 = Math.max(q.y1, b.y + b.h); q.rooms.push(b);
+    }
+    const done = new Set();
+    for (const a of Object.values(this.rooms)) for (const d of a.r.doors) {
+      const b = this.rooms[d.to]; if (!b || d.sealed) continue; const e = b.r.doors.find(q => q.id === d.back), key = [d.id, d.back].sort().join(); if (!e || done.has(key)) continue; done.add(key);
+      const A = this.spot(a, d), B = this.spot(b, d.side === e.side && a.p === b.p ? Object.assign({}, e, { side: 'n' }) : e); let pts;
+      if (a.p === 'manor') {
+        const V = MAP_VIA[way][d.id] || [], P0 = d.id === 'foyer-well' ? [A[0], 5] : d.id === 'foyer-flap' ? null : A;
+        pts = (P0 ? [P0] : []).concat(V.map(([x, y]) => [x === 'a' ? A[0] : x === 'b' ? B[0] : x, y === 'a' ? A[1] : y === 'b' ? B[1] : y]), [B]);
+      } else {
+        const v = d.side === 'n' || d.side === 's', m = v ? (A[1] + B[1]) / 2 : (A[0] + B[0]) / 2; pts = v ? [A, [A[0], m], [B[0], m], B] : [A, [m, A[1]], [m, B[1]], B];
+      }
+      this.links.push({ a, b, d, e, pts, cat: !!d.cat, kind: MAP_KIND[d.id], home: a.p === 'manor' });
+    }
+  },
+  /* a doorway's place on its room's edge */
+  spot(b, d) { const R = b.r; return d.side === 'w' ? [b.x, b.y + d.z / R.d * b.h] : d.side === 'e' ? [b.x + b.w, b.y + d.z / R.d * b.h] : d.side === 'n' ? [b.x + d.x / R.w * b.w, b.y] : [b.x + d.x / R.w * b.w, b.y + b.h]; },
+  been(id) { return id === 'foyer' || !!S.flags['been:' + id] || (World.room && World.room.id === id); },
+  /* a link is drawn once one end has been visited; the manor's odd doors only once they have been used */
+  known(l) {
+    if (this.been(l.a.r.id) && this.been(l.b.r.id)) return true; if (l.home && !['foyer-w', 'foyer-e', 'foyer-s', 'foyer-n'].includes(l.d.id)) return false;
+    return this.been(l.a.r.id) || this.been(l.b.r.id);
+  },
+  /* the links between here and the Foyer */
+  wayHome(id) {
+    const prev = new Map([[id, null]]), q = [id];
+    while (q.length) { const x = q.shift(); if (x === 'foyer') break; for (const pass of [0, 1]) for (const l of this.links) { if (!!l.cat !== !!pass || !this.known(l)) continue; const o = l.a.r.id === x ? l.b.r.id : l.b.r.id === x ? l.a.r.id : null; if (o && !prev.has(o)) { prev.set(o, [x, l]); q.push(o); } } }
+    const out = new Set(); for (let c = prev.get('foyer'); c; c = prev.get(c[0])) out.add(c[1]); return out;
+  },
+  /* a room with a shape shows its shape: a little picture painted from the land itself */
+  art(R) {
+    if (!R.off) return null; const hid = R.mapHide ? R.mapHide() : null, key = hid ? 1 : 0; if (R._mapArt && R._mapKey === key) return R._mapArt; R._mapKey = key; const q = 3, w = Math.round(R.w * q), d = Math.round(R.d * q);
+    return R._mapArt = bake(w, d, x => { for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const X = (i + 0.5) / q, Z = (j + 0.5) / q, o = hid && hid(X, Z) ? 9 : R.off(X, Z), h = R.heightAt(X, Z); rect(x, o < 0 ? (Z < 4.8 && Z > 2.4 ? '#2a5a88' : h > 2.4 ? '#d8e08a' : h > 0.5 ? '#a8bc6a' : '#86a058') : o < 0.45 ? '#0e2416' : (i + j) % 5 ? '#1f4a30' : '#2a5c3a', i, j, 1, 1); } });
+  }
+};
+
+Object.assign(Ui, {
+  mapAt: 'all', mapV: null,
+  mapGo(k) { this.mapAt = k; Snd.sfx('page'); },
+  page_map(x, y, w) {
+    const C = this.clipR; Plan.build(C.w > (Math.max(230, C.h - 52)) * 1.25 ? 'wide' : 'tall'); const R = World.room, here = R ? R.place || 'manor' : 'manor', d = Scr.dpr, c = this.x;
+    const known = Object.keys(Plan.places).filter(p => Plan.places[p].rooms.some(b => Plan.been(b.r.id)));
+    if (this.mapAt !== 'all' && !known.includes(this.mapAt)) this.mapAt = 'all';
+    // the top line: what this is, and in or out (down the side on a phone held sideways, where height is short)
+    const slim = C.h < 262 && C.w > 480, bh = 44, close = this.mapAt !== 'all', lab = close ? 'Everywhere' : 'Close up', bw = Math.min(w * 0.5, this.textW(lab, 'btn') + 58);
+    this.button('map-zoom', slim ? x : x + w - bw, y, bw, bh, lab, () => this.mapGo(close ? 'all' : here), { icon: 'map' });
+    const tw = slim ? bw : w - bw - 12; let tl = this.wrap(close ? PLACES[this.mapAt].name : 'The manor, and everywhere it goes', tw, 'hud'); if (tl.length > 2 && !close) tl = this.wrap('Everywhere so far', tw, 'hud');
+    tl.slice(0, slim ? 4 : 2).forEach((s, i, L) => this.text(s, x, slim ? y + bh + 10 + i * this.lineH('hud') : y + (bh - L.length * this.lineH('hud')) / 2 + i * this.lineH('hud') + 1, 'hud', UIC.gold)); if (!slim) y += bh + 8;
+    // ---- the picture ----
+    const V = slim ? { x: x + bw + 12, y, w: w - bw - 18, h: Math.max(150, C.y + C.h - y - 6) } : { x, y, w, h: Math.max(230, C.y + C.h - y - 6) };
+    this.fill('#0c0916', V.x, V.y, V.w, V.h);
+    c.save(); c.beginPath(); c.rect(this.D(V.x), this.D(V.y), this.D(V.w), this.D(V.h)); c.clip();
+    const links = Plan.links.filter(l => Plan.known(l));
+    // what to fit: everything found so far (and the "?" past each known door), or one place and its way in
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const fit = (a, b) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, a); y1 = Math.max(y1, b); };
+    const seen = new Set(['foyer']); for (const l of links) { seen.add(l.a.r.id); seen.add(l.b.r.id); }
+    for (const id of seen) { const b = Plan.rooms[id]; if (close && b.p !== this.mapAt) continue; fit(b.x, b.y); fit(b.x + b.w, b.y + b.h); }
+    if (close) for (const l of links) if (l.home && l.b.p === this.mapAt) { const L = l.pts, e = L[L.length - 1], q = L[L.length - 2]; fit(e[0] + clamp(q[0] - e[0], -3, 3), e[1] + clamp(q[1] - e[1], -3, 3)); }
+    const pad = close ? 1.2 : 2.2; x0 -= pad; x1 += pad; y0 -= pad + (close ? 0 : 1.4); y1 += pad;
+    const ts = Math.min(V.w / (x1 - x0), V.h / (y1 - y0), 26), T = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: ts };
+    const M = this.mapV || (this.mapV = Object.assign({}, T)), now = this.t, k = 1 - Math.exp(-Math.min(0.1, Math.max(0, now - (M.t || now))) * 11); M.t = now;
+    if (!M.on || now - M.on > 0.5) Object.assign(M, T); M.on = now;                     // just opened: no swoop
+    M.x += (T.x - M.x) * k; M.y += (T.y - M.y) * k; M.s *= Math.pow(T.s / M.s, k);
+    const X = v => V.x + V.w / 2 + (v - M.x) * M.s, Y = v => V.y + V.h / 2 + (v - M.y) * M.s, big = M.s > 9.5;
+    // faint contour of the plan, so the picture moves as one piece when it zooms
+    for (let gx = Math.ceil((M.x - V.w / 2 / M.s) / 4) * 4; X(gx) < V.x + V.w; gx += 4) this.fill('#16112a', X(gx), V.y, 1, V.h); for (let gy = Math.ceil((M.y - V.h / 2 / M.s) / 4) * 4; Y(gy) < V.y + V.h; gy += 4) this.fill('#16112a', V.x, Y(gy), V.w, 1);
+    // ---- the ways between: solid for doors, dotted for cat-ways, dashed where it goes underground ----
+    const home = R ? Plan.wayHome(R.id) : new Set();
+    for (const pass of [0, 1]) for (const l of links) {
+      const lit = home.has(l); if ((lit ? 1 : 0) !== pass) continue; const th = Math.max(2.5, M.s * (l.home ? 0.5 : 0.62)) * d;
+      const run = (col, wd, dash) => { c.strokeStyle = col; c.lineWidth = wd; c.setLineDash(dash || []); c.lineJoin = 'round'; c.lineCap = dash ? 'butt' : 'round'; c.beginPath(); l.pts.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](X(a) * d, Y(b) * d)); c.stroke(); c.setLineDash([]); };
+      run('#0c0916', th + 3 * d);
+      run(lit ? UIC.gold : l.cat ? '#c8b060' : '#8a78a8', l.cat ? th * 0.55 : th, l.cat ? [th * 0.55, th * 0.7] : l.kind === 'down' ? [th * 1.6, th * 0.9] : null);
+    }
+    // ---- the rooms ----
+    for (const id of seen) {
+      const b = Plan.rooms[id], r = b.r, been = Plan.been(id), cur = R && R.id === id, col = MAP_COL[b.p], bx = X(b.x), by = Y(b.y), w1 = b.w * M.s, h1 = b.h * M.s; if (bx > V.x + V.w || by > V.y + V.h || bx + w1 < V.x || by + h1 < V.y) continue;
+      const e = Math.max(1.5, M.s * 0.16);
+      this.fill(been ? (cur ? UIC.gold : col[1]) : '#3a3050', bx, by, w1, h1); this.fill(been ? col[0] : '#17111f', bx + e, by + e, w1 - 2 * e, h1 - 2 * e);
+      if (!been) { this.icon('q', bx + w1 / 2, by + h1 / 2, Math.min(18, Math.max(10, h1 * 0.5)), '#8a78a8'); continue; }
+      const art = Plan.art(r); if (art) { c.imageSmoothingEnabled = false; c.drawImage(art, this.D(bx + e), this.D(by + e), this.D(w1 - 2 * e), this.D(h1 - 2 * e)); }
+      if (cur && big && !art) for (const s of World.solids[Game.era]) if (s.w > 0.3 && s.d > 0.3) { const sx = Math.max(0, s.x), sz = Math.max(0, s.z), sw = Math.min(r.w, s.x + s.w) - sx, sd = Math.min(r.d, s.z + s.d) - sz; if (sw > 0 && sd > 0) this.fill(shade(col[0], 0.22), X(b.x + sx / r.w * b.w), Y(b.y + sz / r.d * b.h), sw / r.w * w1, sd / r.d * h1); }
+    }
+    // doorways: a bright gap in the wall at both ends of every way through
+    for (const l of links) for (const [q, dr] of [[l.a, l.d], [l.b, l.e]]) { if (!Plan.been(q.r.id)) continue; const [px, py] = Plan.spot(q, dr), v = dr.side === 'w' || dr.side === 'e', len = Math.max(4, M.s * (l.cat ? 0.6 : 1.15)), t = Math.max(3, M.s * 0.34); this.fill(home.has(l) ? '#fff3c0' : l.cat ? '#ffe14d' : '#e8dcc0', X(px) - (v ? t : len) / 2, Y(py) - (v ? len : t) / 2, v ? t : len, v ? len : t); }
+    // ---- names ----
+    const box = (s, cx, cy, role, col, mw) => { const L = this.wrap(s, mw, role), lh = this.lineH(role), ww = Math.max(...L.map(q => this.textW(q, role))); cx = clamp(cx, V.x + ww / 2 + 4, V.x + V.w - ww / 2 - 4); cy = clamp(cy, V.y + 3, V.y + V.h - L.length * lh - 2); this.fill('#0c0916', cx - ww / 2 - 3, cy - 2, ww + 6, L.length * lh + 1, 0.78); L.forEach((q, i) => this.text(q, cx, cy + i * lh, role, col, { align: 'c' })); };
+    if (close) {
+      for (const b of Plan.places[this.mapAt].rooms) if (seen.has(b.r.id) && Plan.been(b.r.id)) { const n = b.r.short || b.r.name, mw = Math.max(50, b.w * M.s - 6), L = this.wrap(n, mw, 'small').length; box(n, X(b.x + b.w / 2), Y(b.y + b.h / 2) - L * this.lineH('small') / 2, 'small', R && R.id === b.r.id ? UIC.gold : UIC.text, mw); }
+      if (this.mapAt !== 'manor') { const l = links.find(q => q.home && q.b.p === this.mapAt && !q.cat) || links.find(q => q.home && q.b.p === this.mapAt); if (l) { const L = l.pts, e = L[L.length - 1], q = L[L.length - 2]; box('To the Foyer', X(e[0] + clamp(q[0] - e[0], -3, 3)), Y(e[1] + clamp(q[1] - e[1], -3, 3)) - this.lineH('small') / 2, 'small', UIC.gold, 200); } }
+    } else {
+      box(M.s * 14 > 90 ? 'The Foyer' : 'Foyer', X(0), Y(0) - this.lineH('small') / 2, 'small', UIC.text, 200);
+      for (const p of known) if (p !== 'manor') { let a = 1e9, z = -1e9, t = 1e9; for (const b of Plan.places[p].rooms) if (seen.has(b.r.id)) { a = Math.min(a, b.x); z = Math.max(z, b.x + b.w); t = Math.min(t, b.y); } const n = MAP_SHORT[p] || PLACES[p].name; box(n, X((a + z) / 2), Math.max(V.y + 3, Y(t) - this.lineH('small') * 0.75), 'small', p === here ? UIC.gold : UIC.text, 200); }
+    }
+    // ---- you ----
+    if (R && Plan.rooms[R.id]) {
+      const b = Plan.rooms[R.id], P = Game.pc(), px = X(b.x + P.x / R.w * b.w), py = Y(b.y + P.z / R.d * b.h), pu = (this.t * 0.9) % 1, z0 = big ? 6 : 4.5;
+      c.strokeStyle = 'rgba(255,225,77,' + (1 - pu) + ')'; c.lineWidth = 2 * d; c.beginPath(); c.arc(px * d, py * d, (z0 + pu * 14) * d, 0, TAU); c.stroke();
+      c.fillStyle = '#0c0916'; c.beginPath(); c.arc(px * d, py * d, (z0 + 2) * d, 0, TAU); c.fill(); c.fillStyle = Game.ctl === 'soot' ? '#ffe14d' : '#ff6a7a'; c.beginPath(); c.arc(px * d, py * d, z0 * d, 0, TAU); c.fill();
+      if (big) this.text(Game.ctl === 'soot' ? NAMES.soot : 'You', clamp(px, V.x + 16, V.x + V.w - 16), py - z0 - 6 - this.lineH('small') * 0.8, 'small', UIC.gold, { align: 'c' });
+    }
+    c.restore();
+    // taps: a place, to go close to it; the close picture, to come back out
+    if (!close) for (const p of known) { const b = Plan.places[p], vis = b.rooms.filter(q => seen.has(q.r.id)); let a = 1e9, t = 1e9, z = -1e9, q1 = -1e9; for (const q of vis) { a = Math.min(a, X(q.x)); t = Math.min(t, Y(q.y)); z = Math.max(z, X(q.x + q.w)); q1 = Math.max(q1, Y(q.y + q.h)); } a = Math.max(a, V.x); t = Math.max(t, V.y); z = Math.min(z, V.x + V.w); q1 = Math.min(q1, V.y + V.h); if (z - a > 4 && q1 - t > 4) this.hit('map-' + p, a, t, z - a, q1 - t, () => this.mapGo(p)); }
+    else this.hit('map-out', V.x, V.y, V.w, V.h, () => this.mapGo('all'), { focusable: false });
+    return V.y + V.h - 12;
+  }
+});
 
 /* ---- 16_save.js ---- */
 /* ===== SAVES (brief §17): three slots, checksums, two rolling backups, an IndexedDB mirror,
@@ -12465,7 +12597,7 @@ const SS = {
   }),
   lost: Object.assign({}, GS.lost, {
     plaster: '#6a6478', plasterD: '#4e4a5c', wood: ['#2e2a34', '#443e4a', '#5e5664'], board: ['#443e4a', '#564e5c', '#6a6270'],
-    brick: ['#3a3a44', '#4a4a56', '#5e5e6a'], grass: ['#363846', '#444656', '#565868'], heath: ['#3e3a50', '#4e4862', '#625a76'], peat: ['#2a2834', '#363442', '#464454'],
+    brick: ['#3a3a44', '#4a4a56', '#5e5e6a'], grass: ['#363846', '#444656', '#565868'], heath: ['#4a3a62', '#64508a', '#8068a8'], peat: ['#2a2834', '#363442', '#464454'],
     stone: ['#4a4a56', '#5e5e6c', '#76768a'], water: ['#262838', '#30324a', '#3e405a'], sky: ['#0b0a1e', '#13112c', '#1c1838'], moon: '#b4a8ff',
     herb: ['#5e6a5a', '#6e7a66', '#8a9680', '#6a6280'], fire: '#6a6278', brass: '#7e745e', mote: ['#a89ab8', '#8a86a8', '#c8c0e8', '#9a96b8']
   })
@@ -12666,6 +12798,143 @@ const SProp = {
   }
 };
 
+/* ---- 33b_land.js ---- */
+/* ===== LAND: places with a shape =====
+   (Jacob, Dec 22: rooms should "feel like spatially defined places rather than just planes with
+   objects placed about", like a formal garden: "leaving a tightly confined space and opening into a
+   broad view... moving from a path to a secret room".) A land room is not a box. It is a set of paths
+   and clearings, each with its own height, cut into higher ground. From that one description come the
+   ground you see, the edge you bump into, the hedges on the banks, the height you walk at, the way the
+   arrow points and the plan drawn on the map, so they can never disagree.
+
+   A room that has a shape sets R.land = new Land({...}) and:
+     R.off(x, z)   how far outside the walkable ground a point is (below 0: on it)
+     R.camAt(x, z) how close the camera sits there: [zoom, look east by, look south by] */
+const sstep = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+
+class Land {
+  /* o.paths [{ pts: [[x, z, height], ...], half }], o.rects [{ x, z, w, d, h }], o.fields [{ off(x, z), h }]
+     o.base(x, z) the ground everywhere else; o.bank how wide the slope from path to bank is */
+  constructor(o) { Object.assign(this, { paths: [], rects: [], fields: [], bank: 1.9 }, o); }
+  /* nearest point on a path: [distance, height there]. Asked for every speck of the ground, so the sums are done once,
+     and a path more than 5 tiles off only answers roughly how far (nothing looks further than that) */
+  near(p, x, z) {
+    if (!p.seg) {
+      const L = p.pts, X = L.map(q => q[0]), Z = L.map(q => q[1]); p.box = [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)]; p.seg = [];
+      for (let i = 0; i < L.length - 1; i++) { const [ax, az, ah] = L[i], [bx, bz, bh] = L[i + 1], dx = bx - ax, dz = bz - az; p.seg.push([ax, az, dx, dz, 1 / (dx * dx + dz * dz), ah, bh]); }
+    }
+    const B = p.box, far = Math.max(B[0] - x, x - B[2], B[1] - z, z - B[3]); if (far > 5) return [far, 0];
+    let bd = 1e18, bh = 0;
+    for (const s of p.seg) {
+      const px = x - s[0], pz = z - s[1]; let k = (px * s[2] + pz * s[3]) * s[4]; k = k < 0 ? 0 : k > 1 ? 1 : k;
+      const ex = px - s[2] * k, ez = pz - s[3] * k, d = ex * ex + ez * ez; if (d < bd) { bd = d; bh = s[5] + (s[6] - s[5]) * k; }
+    }
+    return [Math.sqrt(bd), bh];
+  }
+  rectOff(r, x, z) { const dx = Math.max(r.x - x, x - r.x - r.w), dz = Math.max(r.z - z, z - r.z - r.d); return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz); }
+  off(x, z) {
+    let m = 1e9;
+    for (const p of this.paths) m = Math.min(m, this.near(p, x, z)[0] - p.half);
+    for (const r of this.rects) m = Math.min(m, this.rectOff(r, x, z));
+    for (const f of this.fields) m = Math.min(m, f.off(x, z));
+    return m;
+  }
+  /* the ground: high ground, with the clearings and then the paths cut smoothly down into it (or built up out of it) */
+  height(x, z) {
+    let h = this.base(x, z);
+    for (const f of this.fields) h = lerp(f.h, h, sstep(0, f.bank || this.bank, f.off(x, z)));
+    for (const r of this.rects) h = lerp(r.h, h, sstep(0.25, r.bank || this.bank, this.rectOff(r, x, z)));
+    let wn = 0, hn = 0, keep = 1;                        // several paths meeting blend by how near each is
+    for (const p of this.paths) { const [d, ph] = this.near(p, x, z), w = 1 - sstep(p.half, p.half + (p.bank || this.bank), d); if (w > 0) { wn += w; hn += ph * w; keep = Math.min(keep, 1 - w); } }
+    if (wn > 0) h = lerp(hn / wn, h, keep);
+    return h;
+  }
+  /* the ground as one mesh, reaching past the room on every side so no edge ever shows */
+  mesh(R, tex, vis, o) {
+    const x0 = o.x0, z0 = o.z0, nx = Math.round((o.x1 - x0) / 0.5), nz = Math.round((o.z1 - z0) / 0.5), pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx = [];
+    for (let j = 0, n = 0; j <= nz; j++) for (let i = 0; i <= nx; i++, n++) { const x = x0 + i * 0.5, z = z0 + j * 0.5; pos[n * 3] = x; pos[n * 3 + 1] = vis(x, z); pos[n * 3 + 2] = z; uv[n * 2] = x / R.w; uv[n * 2 + 1] = 1 - z / R.d; }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, stdMat('land:' + R.id + o.era, { map: tex, rough: 0.96 })); m.receiveShadow = true; m.castShadow = true; return m;
+  }
+  /* how high something may stand at (x, z) before it would hide the knees of somebody walking behind it */
+  headroom(x, z, height) {
+    let top = 1e9;
+    for (let j = 0.2; j < 5; j += 0.4) if (this.off(x, z - j) < -0.4) top = Math.min(top, height(x, z - j) + j * 1.19 + 0.1);
+    return top;
+  }
+}
+
+/* a lumpy bush: a ball knocked about, squashed to its size */
+const _bushGeo = {};
+function bushGeo(k) {
+  if (_bushGeo[k]) return _bushGeo[k];
+  const g = new THREE.IcosahedronGeometry(1, 1), P = g.attributes.position, seen = {};
+  for (let i = 0; i < P.count; i++) { const q = [P.getX(i), P.getY(i), P.getZ(i)], key = q.map(v => v.toFixed(2)).join(), s = seen[key] || (seen[key] = 0.84 + hash01(i * 97 + k * 1013) * 0.34); P.setXYZ(i, q[0] * s, q[1] * s, q[2] * s); }
+  const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * 3, U.getY(i) * 1.6);
+  g.computeVertexNormals(); return _bushGeo[k] = g;
+}
+/* leaves, as paint: three greens in little strokes; lacy ones have gaps you can see the sky through */
+function leafTex(key, cols, lacy) {
+  return tex('leaf' + key, 32, 32, x => {
+    const r = RNG(key.length * 71 + 5); if (!lacy) rect(x, cols[0], 0, 0, 32, 32);
+    for (let i = 0; i < (lacy ? 120 : 190); i++) { const px = r.int(0, 31), py = r.int(0, 31), k = r(); rect(x, shade(cols[0], -0.45), px, py + 1, 3, 2); rect(x, cols[k < 0.5 ? 1 : 2], px, py, 2, 2); if (k > 0.8) rect(x, shade(cols[2], 0.25), px, py, 1, 1); }
+  });
+}
+
+/* things that stand between you and the camera: whole and close when they frame the picture, thinned
+   to a ghost while they would cover you or Soot */
+class Veils {
+  constructor() { this.list = []; }
+  /* a clump at (x, y, z), reach r across and q up and down the picture */
+  add(era, g, name, map, balls, o) {
+    o = o || {}; const mat = stdMat('veil' + name + era, { map, rough: 1, transparent: true, alphaTest: o.lacy ? 0.4 : 0.02 }), b = new Builder();
+    let mx = 0, my = 0, mz = 0; balls.forEach(([x, y, z, sx, sy, sz], i) => { b.add(bushGeo(i % 5), mat, x, y, z, { sx, sy: sy || sx, sz: sz || sx, ry: i * 1.7, cast: o.cast !== false }); mx += x; my += y; mz += z; });
+    const grp = new THREE.Group(); b.finish(grp); g.add(grp); const n = balls.length;
+    const v = { mat, grp, x: mx / n, y: my / n, z: mz / n, balls: balls.map(q => [q[0], q[2] - q[1] * 0.84, q[3], (q[4] || q[3]) * 0.84]), k: 1, min: o.min === undefined ? 0.16 : o.min, shake: 0, lift: o.lift };
+    this.list.push(v); return v;
+  }
+  anim(P, S0, t, dt) {
+    for (const v of this.list) {
+      let hid = v.lift ? v.lift(P) : false;
+      if (!v.lift) for (const q of [P, S0]) if (q) for (const [x, gz, r, rz] of v.balls) if (Math.abs(q.x - x) < r + 0.35 && Math.abs(q.z - (q.y || 0) * 0.84 - 0.7 - gz) < rz + 0.95) { hid = true; break; }
+      v.k = approach(v.k, hid ? v.min : 1, dt * (hid ? 4 : 1.8)); v.mat.opacity = v.k; v.grp.visible = v.k > 0.02;
+      if (v.shake > 0) { v.shake = Math.max(0, v.shake - dt); v.grp.position.x = Math.sin(t * 38) * 0.05 * v.shake; }
+    }
+  }
+}
+
+/* ---- finding the way round corners: tile by tile, then pulled straight wherever the way is clear ---- */
+const Way = {
+  clear(era, ax, az, bx, bz, who) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.25); for (let i = 1; i < n; i++) { const x = lerp(ax, bx, i / n), z = lerp(az, bz, i / n); if (boxHits(era, x, z, 0.36, 0.24, who) || World.pits[era].some(p => x > p.x - 0.2 && x < p.x + p.w + 0.2 && z > p.z - 0.2 && z < p.z + p.d + 0.2)) return false; } return true; },
+  find(era, ax, az, bx, bz, who) {
+    if (this.clear(era, ax, az, bx, bz, who)) return [[bx, bz]];
+    const K = (x, z) => x + ',' + z, s = [Math.floor(ax), Math.floor(az)], prev = new Map([[K(...s), null]]), q = [s]; let best = s, bd = 1e9;
+    for (let i = 0; i < q.length; i++) {
+      const [x, z] = q[i], d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz); if (d < bd) { bd = d; best = q[i]; } if (d < 0.75) break;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, k = K(nx, nz); if (prev.has(k) || World.blockedTile(era, nx, nz) || World.pitTile(era, nx, nz)) continue; prev.set(k, q[i]); q.push([nx, nz]); }
+    }
+    const L = []; for (let c = best; c; c = prev.get(K(...c))) L.unshift([c[0] + 0.5, c[1] + 0.5]);
+    if (bd < 1.6) L.push([bx, bz]);
+    const out = []; let cx = ax, cz = az, i = 0;
+    while (i < L.length) { let j = Math.min(L.length - 1, i + 9); while (j > i && !this.clear(era, cx, cz, L[j][0], L[j][1], who)) j--; out.push(L[j]); [cx, cz] = L[j]; i = j + 1; }
+    return out;
+  },
+  /* a tap far off in a place with corners: walk there by the way, not through the hedge */
+  walk(x, z) {
+    const R = World.room, P = Game.pc(), cat = Game.ctl === 'soot' ? 'cat' : undefined; if (!R || !R.off) return { x, z };
+    let next = null; const L = this.find(Game.era, P.x, P.z, x, z, cat);
+    for (let i = L.length - 1; i >= 0; i--) next = { x: L[i][0], z: L[i][1], next };
+    return next || { x, z };
+  },
+  /* the arrow: toward the next corner on the way to the goal */
+  toward(P, T) {
+    const R = World.room; if (!R || !R.off) return T;
+    if (!this.c || this.c.room !== R || this.c.tx !== T.x || this.c.tz !== T.z || Game.t - this.c.t > 0.4) { const L = this.find(Game.era, P.x, P.z, T.x, T.z); this.c = { room: R, tx: T.x, tz: T.z, t: Game.t, p: L[0] || [T.x, T.z] }; }
+    return { x: this.c.p[0], z: this.c.p[1] };
+  }
+};
+
 /* ---- 34_sloe.js ---- */
 /* ===== SLOE'S COTTAGE: the rooms =====
    Through Soot's cat-flap once Chapter Four is done. Soot goes first, alone, through the Roots under
@@ -12706,7 +12975,7 @@ const ROOTS_MAP = [
   '#####SS###R###........'
 ];
 ROOMS.sloe_roots = {
-  id: 'sloe_roots', name: NAMES.sloe, short: 'The Roots', place: 'sloe', map: [16, 16, 8, 6], w: 22, d: 14, wallH: 3, start: [1.5, 12.5],
+  id: 'sloe_roots', name: NAMES.sloe, short: 'The Roots', place: 'sloe', map: [16, 14, 8, 6], w: 22, d: 14, wallH: 3, start: [1.5, 12.5],
   times: SLOE_TIMES, catOnly: true,
   doors: [{ id: 'roots-flap', side: 's', x: 1.5, span: 1.4, cat: true, to: 'foyer', back: 'foyer-flap' }],
   eras: { '1893': { light: { key: { color: '#ffc890', i: 0.3, dir: [-0.6, 1, 0.4] }, hemi: ['#a8b890', '#141810', 0.55], fog: ['#10140e', 110, 220] }, title: 'Under the house: before the house' },
@@ -12775,7 +13044,7 @@ ROOMS.sloe_roots = {
 
 /* ================= THE COTTAGE ================= */
 ROOMS.sloe_cottage = {
-  id: 'sloe_cottage', name: NAMES.sloe, short: 'The Cottage', place: 'sloe', map: [16, 22, 10, 7], w: 20, d: 14, wallH: 4, start: [10, 12.4],
+  id: 'sloe_cottage', name: NAMES.sloe, short: 'The Cottage', place: 'sloe', map: [16, 22.3, 10, 7], w: 20, d: 14, wallH: 4, start: [10, 12.4],
   times: SLOE_TIMES, eras: SLOE_ERAS,
   doors: [
     { id: 'cot-s', side: 's', x: 10, span: 1.6, to: 'foyer', back: 'foyer-old' },
@@ -12870,98 +13139,9 @@ ROOMS.sloe_cottage = {
   }
 };
 
-/* ================= THE MOOR ================= */
-ROOMS.sloe_moor = {
-  id: 'sloe_moor', name: NAMES.sloe, short: 'The Moor', place: 'sloe', map: [26, 16, 12, 10], w: 24, d: 16, wallH: 5, start: [1.4, 8],
-  times: SLOE_TIMES, eras: SLOE_ERAS,
-  doors: [
-    { id: 'moor-w', side: 'w', z: 8, span: 2, to: 'sloe_cottage', back: 'cot-e' },
-    { id: 'moor-n', side: 'n', x: 12, span: 2, to: 'sloe_mere', back: 'mere-s', noPanel: true, edge: 0.9,
-      when: era => era === 'lost' ? ['A fence across the moor, posts and wire: ENCLOSED BY ORDER, 1801. The moor beyond it was drained long ago.', 'In another time there was no fence. Only the bog.'] : (S.ch.slBridge ? true : ['The bog, black and wide, between here and the mere. The ground shivers when you step near it.', S.ch.slBramble ? '(Bramble said: grow a way across, where the stones point. A Bloom, by the bog.)' : 'Which way is firm? Only a moor cat would know.']) }
-  ],
-  floorRough: { '1893': 0.95, lost: 0.95 },
-  heightAt() { return 0; },
-  floor(x, era, G, w, h) { SPaint.moor(x, w, h, G, 851, [[0, 112, 200, 32], [168, 0, 48, 144]]); },
-  sideArt(x, era, G, h) { SPaint.drystone(x, 16, h, G, 853); },
-  wall(x, era, G, Wp, Hp, yRow) { SPaint.sky(x, Wp, Hp, yRow, G, 855); },
-  build(era, g, W) {
-    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
-    const lost = SS[era].lost, bog = [[0, 2.6, 11, 2], [11, 2.6, 2, 2], [13, 2.6, 11, 2]];
-    const F = TShell.build(R, era, g, b, W, { G: SS, drift: 6, holes: lost ? [] : bog.map(([x, z, w, d]) => ({ x, z, w, d })) });
-    if (lost) W.addSource(era, { id: 'hour', x: R.w / 2, z: R.d / 2, y: 6, color: '#b4a8ff', i: 6, dist: 18, big: true, shadow: true });
-    else W.addSource(era, { id: 'moon', x: R.w * 0.7, z: 4, y: 8, color: '#c8d4ff', i: 6, dist: 22, big: true, shadow: true });
-    rt.motes = sloeMotes(g, R, F, 90);
-    // the bog, north (Then): black water with reeds, and a way across once something grows there
-    if (!lost) {
-      rt.bogPits = bog.map(([x, z, w, d]) => W.pits[era][W.pits[era].push({ x, z, w, d }) - 1]);
-      slWater(g, F, 0, 2.6, R.w, 2, -0.3);
-      for (let x = 0.8; x < R.w; x += 1.7) SProp.reeds(b, F, x, 2.5 + (x * 5 % 3) * 0.1, 6);
-      for (let x = 1.4; x < R.w; x += 2.3) SProp.reeds(b, F, x, 4.75, 5);
-      rt.tussocks = new THREE.Group(); g.add(rt.tussocks);
-      for (let i = 0; i < 5; i++) { const t0 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 6, 0, TAU, 0, Math.PI / 2), colMat(i % 2 ? F.heath[1] : F.grass[2], { rough: 1 })); t0.scale.set(1, 0.35, 0.85); t0.position.set(11.2 + (i % 2) * 1.6, -0.05, 2.7 + i * 0.45); t0.castShadow = true; rt.tussocks.add(t0); for (let k = 0; k < 4; k++) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), glowMat(F.heath[2], 0.6)); fl.position.set(t0.position.x + (k - 1.5) * 0.25, 0.22, t0.position.z + (k % 2 - 0.5) * 0.3); rt.tussocks.add(fl); } }
-      rt.tussocks.visible = !!S.ch.slBridge; rt.tussocks.userData.k = S.ch.slBridge ? 1 : 0;
-      if (S.ch.slBridge) W.pits[era].splice(W.pits[era].indexOf(rt.bogPits[1]), 1);
-      // bog lights, drifting over the water: Glim's little cousins
-      rt.lights = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), glowMat('#c8f08a', 2.6)); g.add(m); rt.lights.push({ m, x: 2 + i * 3.8, ph: i * 1.3 }); }
-    } else {
-      // Lost: the bog drained to cracked peat, and the enclosure fence across it
-      SProp.fence(b, W, era, F, 0, R.w, 5.0);
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), stdMat('slfence', { map: signTex(['ENCLOSED 1801'], 64, 14, '#3a3644', '#b8a880', '#5e5440'), rough: 0.8 })); s.position.set(12, 1.0, 5.12); g.add(s);
-      for (let i = 0; i < 30; i++) b.add(boxGeo(0.6 + (i % 3) * 0.3, 0.02, 0.04), colMat('#1e1c26'), (i * 7.3) % R.w, 0.02, 1.2 + (i * 3.1) % 3.4, { ry: i });
-    }
-    // the blackthorn tree the family is named for (west), and the standing stones (east)
-    SProp.thorn(g, b, W, era, F, 5.0, 12.6, 1.1);
-    rt.stones = [
-      SProp.stone(g, b, W, era, F, 15.8, 9.4, 0.9, { w: 1.2, d: 1.2, perch: true }),
-      SProp.stone(g, b, W, era, F, 17.9, 7.85, 1.8, { w: 1.2, d: 1.2, perch: true }),
-      SProp.stone(g, b, W, era, F, 20.0, 6.3, 2.7, { w: 1.4, d: 1.3, perch: true }),
-      SProp.stone(g, b, W, era, F, 21.4, 9.2, 2.0, { perch: true, tilt: lost ? 0.25 : 0.05 }),
-      SProp.stone(g, b, W, era, F, 20.2, 11.6, 1.6, { perch: true }),
-      SProp.stone(g, b, W, era, F, 17.4, 11.8, 1.3, { perch: true, tilt: lost ? -0.3 : 0 })
-    ];
-    if (!lost) {
-      rt.sheep = [SProp.sheep(g, F, 7.4, 9.6, 0.6), SProp.sheep(g, F, 9.2, 10.8, 2.2), SProp.sheep(g, F, 8.0, 12.4, -0.8)];
-      rt.geese = [SProp.goose(g, 13.0, 13.6, 0.4), SProp.goose(g, 13.6, 14.2, 1.2), SProp.goose(g, 12.4, 14.4, -0.6)];
-    }
-    gDoors(R, era, W);
-    pawSpot(g, W, era, 13.7, 11.0, { start: [13.7, 11.0], when: () => era === 'lost' && !!S.ch.slBloom && !S.ch.slBramble });
-    this.dress(era, g, b, W, rt, F);
-    b.finish(g);
-  },
-  dress(era, g, b, W, rt, F) {
-    const E = era, lost = F.lost;
-    W.addThing(E, { id: 'thorn', x: 5.0, z: 13.6, r: 1.3, label: 'Look', act: () => say(lost ? ['A grey stump, all that is left of a blackthorn tree. Somebody has carved a cat on it, a long time ago.'] : ['A blackthorn tree, crooked as a question, heavy with sloes. Sloe says the family will be named after it. She says it as if she\'s just decided.']) });
-    W.addThing(E, { id: 'stones', x: 16.2, z: 10.8, r: 1.2, label: 'Look', act: () => say(lost ? ['Standing stones, some of them fallen. On top of the tallest, something grey is sitting very still, watching you. It has ears like tufts of heather.'] : ['Standing stones, older than anybody knows, silver in the moonlight. The tall one in the middle is the King Stone. A grey cat\'s tail hangs down over the edge of it.']) });
-    W.addThing(E, { id: 'bogseed', x: 12, z: 5.4, r: 1.3, bloomR: 1.3, label: 'Look', when: () => !S.ch.slBridge, glint: () => !S.ch.slBridge && !!S.ch.slBramble && E === '1893',
-      act: () => say(lost ? ['Behind the fence: cracked black peat, where the bog was.'] : S.ch.slBramble ? ['The edge of the bog, right where the King Stone\'s shadow points. Bramble said: here.', S.spells.includes('bloom') ? '(Pick Bloom and CAST at it.)' : ''] : ['The bog. Black water, reeds, and lights moving over it. Which way is firm? A moor cat would know.']),
-      onBloom: () => { if (lost || S.ch.slBridge) return false; if (!S.ch.slBramble) { say(['The seed of light sinks into the black water and is gone. Wrong place.', 'Which way is firm? A moor cat would know.']); return true; } Sloe.growBridge(rt); return true; } });
-    if (lost) {
-      rt.bramble = gNpc(W, E, 'bramble', { x: 20.0, z: 6.4, y: 2.7, dir: 1, cat: true, name: NAMES.bramble, bumps: false, hidden: !!S.ch.home5, talk: () => Sloe.talkBramble() });
-      W.addThing(E, { id: 'bell', x: 9.6, z: 13.2, r: 1.0, label: 'Take', find: 'sl-bell', glint: true, reach: [9.6, 12.8], act: () => { if (S.found['sl-bell']) return say(['Grass. A sheep was here, once. Several sheep. Over about two hundred years.']); findItem('sl-bell', { keep: 'bell' }); } });
-      gMinutes(W, E, [[8, 9, [3, 7, 13, 12]], [14, 13, [11, 12, 22, 15]]]);
-      slKitSpot(W, 1, 22.6, 14.2);
-    } else {
-      gNpc(W, E, 'shepherd', { x: 6.4, z: 8.6, dir: 0, path: [[6.4, 8.6], [9.6, 9.2], [7.6, 11.6]], speed: 0.7, say: ['"Evening, miss. All Hallows\' Eve. Don\'t follow the lights on the bog, whatever they tell you."', '"Old Glim\'s out tonight, leading folk round in rings. He\'s got two new lights with him. Gold ones. Showing off, I\'d say."', '"That\'s Sloe\'s cat? No, Sloe hasn\'t got a cat. She\'s been wanting one. Funny. He looks like he belongs to her."'] });
-      gNpc(W, E, 'goosegirl', { x: 14.4, z: 13.2, dir: 3, path: [[14.4, 13.2], [11.4, 14.0]], speed: 0.6, say: ['"Geese! GEESE! Come ON. ...They never come on."', '"Sloe Blackthorn talks to her herbs. My mam says that\'s witchy. Sloe says herbs are better company than my mam. I think she\'s right."'] });
-    }
-  },
-  update(era, dt, t, W) {
-    const rt = W.rt[era]; if (!rt) return; rt.t += dt;
-    if (rt.tussocks && rt.grow) { rt.grow.t += dt; const k = Math.min(1, rt.grow.t / 1.6); rt.tussocks.visible = true; rt.tussocks.children.forEach((c, i) => { const kk = clamp(k * 1.8 - i * 0.04, 0, 1); c.scale.y = (c.geometry.type === 'SphereGeometry' && c.geometry.parameters.radius > 0.5 ? 0.35 : 1) * kk; }); if (k >= 1) rt.grow = null; }
-  },
-  anim(era, t, W) {
-    const rt = W.rt[era]; if (!rt) return;
-    if (rt.motes) rt.motes.anim(t);
-    if (rt.lights) for (const l of rt.lights) { l.m.position.set(l.x + Math.sin(t * 0.5 + l.ph) * 1.2, 0.6 + Math.sin(t * 1.3 + l.ph) * 0.2, 3.6 + Math.cos(t * 0.4 + l.ph) * 0.6); l.m.visible = Math.sin(t * 0.7 + l.ph * 2) > -0.4; }
-    if (rt.sheep) rt.sheep.forEach((s, i) => { s.children[1].position.y = 0.62 + Math.min(0, Math.sin(t * 0.8 + i * 2)) * 0.25; });
-    if (rt.mist) rt.mist.forEach((m, i) => { m.position.x = 3 + i * 4 + Math.sin(t * 0.1 + i) * 2; });
-    if (rt._drift) rt._drift.anim(t);
-  }
-};
-
 /* ================= THE MERE ================= */
 ROOMS.sloe_mere = {
-  id: 'sloe_mere', name: NAMES.sloe, short: 'The Mere', place: 'sloe', map: [26, 4, 12, 10], w: 22, d: 16, wallH: 5, start: [11, 14.4],
+  id: 'sloe_mere', name: NAMES.sloe, short: 'The Mere', place: 'sloe', map: [29.6, 3.4, 12, 9.4], w: 22, d: 16, wallH: 5, start: [11, 14.4],
   times: SLOE_TIMES, eras: SLOE_ERAS,
   doors: [{ id: 'mere-s', side: 's', x: 11, span: 2, to: 'sloe_moor', back: 'moor-n', when: () => Sloe.glimHold() }],
   floorRough: { '1893': 0.95, lost: 0.95 },
@@ -13018,6 +13198,332 @@ ROOMS.sloe_mere = {
     if (rt._drift) rt._drift.anim(t);
   }
 };
+
+/* ---- 34b_moor.js ---- */
+/* ===== THE MOOR: a place with a shape =====
+   (Jacob, Dec 22.) It used to be a flat square with stones on it. Now you leave the cottage down a
+   sunken lane between high banks, with the camera tucked in close, branches over the picture and a
+   green light keeping pace on the far side of the hedge. The lane forks. North, it climbs and comes out
+   on a ridge, and the camera draws right back: the whole mere laid out below, with the moon in it.
+   Straight on, it is a dead end... unless you notice Soot walk through it. Behind the hedge is a walled
+   garden nobody has tended for a long time.
+
+   The lie of the land, looking down (north up; the room is 40 x 38):
+     z 0-2.6 the far bank and the way to the mere; z 2.6-4.6 the bog (Then) with the way over at x 24;
+     z 5-12.5 the open moor, the stones on its east side; z 13-16 the crag; z 16.6-20.5 the ridge;
+     south of that the lanes: in from the cottage at (0, 30), the fork at (10, 30). */
+const MOOR = new Land({
+  bank: 1.9,
+  paths: [
+    { half: 1.3, pts: [[-3, 30, 0], [4, 30.2, 0], [8.5, 30, -0.25], [11, 28, -0.2], [11.4, 24.6, 0.3], [13, 21.8, 1.6], [16.6, 19.2, 3.2], [19, 18.6, 3.2]] },
+    { half: 1.15, pts: [[9, 30, -0.25], [12, 30.3, -0.15], [15.6, 30, 0], [18.8, 30, 0]] },
+    { half: 1.4, pts: [[29, 18.6, 3.2], [32.4, 18.2, 3.1], [35.2, 16.4, 2.1], [36.2, 13.4, 0.5], [35.4, 10.6, 0]] }
+  ],
+  rects: [{ x: 18.6, z: 25.7, w: 10.8, d: 8.1, h: 0, bank: 1.2 }],
+  fields: [
+    // the open moor, its edges wandering; and the top of the ridge
+    { h: 0, bank: 2.4, off: (x, z) => Math.max(1.6 + Math.sin(z * 0.9) * 0.5 - x, x - 38.4 - Math.sin(z * 0.7) * 0.5, z - 12.4 - Math.sin(x * 0.55) * 0.5, -z) },
+    { h: 3.2, bank: 1.6, off: (x, z) => { const k = clamp((x - 18) / 12, 0, 1), dx = x - 18 - k * 12, dz = z - 18.7; return Math.hypot(dx, dz) - 1.95 - Math.sin(x * 1.1) * 0.12; } }
+  ],
+  base(x, z) {
+    const top = 2.3 + 0.9 * sstep(12, 18, x) * (1 - sstep(20.4, 23, z)) + Math.sin(x * 0.8 + z * 0.5) * 0.14 + Math.sin(z * 1.1 - x * 0.35) * 0.12;
+    return lerp(0, top, sstep(12.9, 16, z + Math.sin(x * 0.55) * 0.4)) * (1 - 0.72 * sstep(34.6, 37.2, z));
+  }
+});
+const moorH = (x, z) => MOOR.height(x, z);
+
+/* the paint on the ground: what is underfoot, and what the banks are made of, straight from the shape */
+function moorPaint(x, w, h, F, R) {
+  const r = RNG(851), q = 2, H = moorH, G = F.grass, P = F.peat, S0 = F.stone;
+  const N = Math.ceil(w / q) + 2, row = new Float32Array(N), prev = new Float32Array(N);
+  for (let j = 0; j < h / q; j++) {
+    const z = (j + 0.5) * q / 16;
+    for (let i = 0; i < N; i++) { prev[i] = row[i]; row[i] = H((i + 0.5) * q / 16, z); }
+    for (let i = 0; i < w / q; i++) {
+      const X = (i + 0.5) * q / 16, n = r(), steep = j ? Math.max(Math.abs(row[i] - row[i + 1]), Math.abs(row[i] - prev[i])) * 16 / q : 0;
+      let lane = 1e9; for (const p of MOOR.paths) lane = Math.min(lane, MOOR.near(p, X, z)[0] - p.half);
+      const gar = MOOR.rectOff(MOOR.rects[0], X, z);
+      let c;
+      if (gar < 0.3) c = n < 0.12 ? S0[2] : n < 0.3 ? F.gravel[1] : F.gravel[0];
+      else if (lane < -0.1 + n * 0.5) c = P[n < 0.2 ? 0 : n < 0.72 ? 1 : 2];
+      else if (z < 5 && z > 2.3) c = P[n < 0.6 ? 0 : 1];
+      else if (z > 12.6 && z < 16.6 && steep > 0.9 && X > 13) c = S0[n < 0.3 ? 0 : n < 0.75 ? 1 : 2];             // the crag
+      else if (steep > 0.75) c = n < 0.55 ? P[1] : n < 0.7 ? P[2] : n < 0.8 ? P[0] : n < 0.94 ? G[1] : S0[1];     // cut earth, roots, stones
+      else { const patch = Math.sin(X * 1.3 + Math.sin(z * 0.9) * 2) + Math.sin(z * 1.7 - X * 0.4); c = patch > 0.85 && n < 0.72 ? F.heath[n < 0.25 ? 0 : n < 0.5 ? 1 : 2] : G[n < 0.24 ? 0 : n < 0.8 ? 1 : 2]; }
+      rect(x, c, i * q, j * q, q, q);
+    }
+  }
+  // the garden's two crossing walks, a shade paler, and a ring round the sundial
+  const g0 = MOOR.rects[0];
+  for (let k = 0; k < 900; k++) { const a = r() < 0.5, u = r(), v = (r() - 0.5) * 1.5; rect(x, F.gravel[2], ((a ? g0.x + u * g0.w : 24 + v) * 16) | 0, ((a ? 29.9 + v : g0.z + u * g0.d) * 16) | 0, 2, 1); }
+  // stones and tufts in the lanes and over the moor
+  for (let k = 0; k < w * h / 700; k++) rect(x, S0[r.int(0, 2)], r.int(0, w - 3), r.int(0, h - 2), r.int(2, 3), 2);
+}
+
+/* the mere, seen from above: the sky lying in it, and the moon (Lost: cracked mud, and what pools are left) */
+function merePaint(x, w, h, F, lost) {
+  const r = RNG(867), sky = lost ? LOOKS.sloe.sky : ['#0c1a3c', '#1c3a6a', '#4a78a8'];
+  const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, lost ? '#1a2a20' : sky[2]); gr.addColorStop(0.45, lost ? '#24302a' : sky[1]); gr.addColorStop(1, lost ? '#2c3430' : sky[0]); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+  const mx = w * 0.44, my = h * 0.6;
+  if (lost) {
+    x.strokeStyle = '#141c18'; x.lineWidth = 1.5;
+    for (let i = 0; i < 420; i++) { const cx = r() * w, cy = r() * h, a = r() * TAU, l = 6 + r() * 12; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l * 0.6); x.lineTo(cx + Math.cos(a + 0.9) * l * 1.7, cy + Math.sin(a + 0.9) * l); x.stroke(); }
+    for (const [px, py, a, b] of [[mx, my, 78, 26], [w * 0.2, h * 0.4, 46, 14], [w * 0.72, h * 0.36, 60, 17], [w * 0.8, h * 0.8, 40, 12], [w * 0.1, h * 0.85, 34, 10]]) {
+      x.fillStyle = '#101814'; x.beginPath(); x.ellipse(px, py, a + 5, b + 4, 0, 0, TAU); x.fill();
+      const g2 = x.createLinearGradient(0, py - b, 0, py + b); g2.addColorStop(0, sky[2]); g2.addColorStop(1, sky[1]); x.fillStyle = g2; x.beginPath(); x.ellipse(px, py, a, b, 0, 0, TAU); x.fill();
+      for (let k = 0; k < a / 4; k++) rect(x, '#e8f8b0', px + (r() - 0.5) * a * 1.5, py + (r() - 0.5) * b * 1.3, r.int(3, 9), 1);
+    }
+    return;
+  }
+  for (let i = 0; i < w * h / 500; i++) rect(x, r() < 0.3 ? '#cfe0ff' : '#6a94c8', r.int(0, w), r.int(0, h), r.int(1, 3), 1);          // stars, stretched by the ripples
+  // the moon, and the broken path of light it lays toward you
+  { x.save(); x.translate(mx, my); x.scale(1.3, 1); const hg = x.createRadialGradient(0, 0, 20, 0, 0, 96); hg.addColorStop(0, 'rgba(214,228,255,0.62)'); hg.addColorStop(0.35, 'rgba(150,186,240,0.26)'); hg.addColorStop(1, 'rgba(120,160,230,0)'); x.fillStyle = hg; x.fillRect(-100, -100, 200, 200); x.restore(); }
+  for (let dy = -25; dy <= 25; dy += 2) { const half = Math.sqrt(Math.max(0, 625 - dy * dy)) * 1.12, o = Math.sin(dy * 0.9) * 2.5; rect(x, dy % 8 === 0 ? '#d8d6b0' : '#fbf4d2', mx - half + o, my + dy, half * 2, 2); }
+  for (const [a, b, c] of [[-9, -7, 8], [7, 4, 10], [-4, 11, 6]]) rect(x, '#e2d9ac', mx + a, my + b, c, 3);
+  for (let y = my + 30; y < h; y += 3) { const s = 12 + (y - my) * 0.35; for (let k = 0; k < 4; k++) rect(x, k ? '#e8ecd8' : '#fbf4d2', mx + (r() - 0.5) * s * 2, y, 4 + r() * s, 1); }
+  for (let i = 0; i < 260; i++) rect(x, i % 3 ? '#2a5286' : '#7fa8d4', r.int(0, w), r.int(0, h), r.int(6, 22), 1);
+}
+
+/* the rose on the garden wall: bare canes until somebody asks it nicely */
+const ROSE = [];
+{ const r = RNG(77); for (let i = 0; i < 46; i++) { const a = i / 46, s = Math.sin(a * 21) * 0.5; ROSE.push([-4.6 + a * 9.2 + (r() - 0.5) * 0.5, 0.55 + Math.abs(Math.sin(a * 9.4)) * 1.15 + s * 0.3 + r() * 0.25, 0.12 + r() * 0.12, 0.13 + r() * 0.1]); } }
+
+ROOMS.sloe_moor = {
+  id: 'sloe_moor', name: NAMES.sloe, short: 'The Moor', place: 'sloe', map: [26, 14, 16, 15], w: 40, d: 38, wallH: 5, north: 11, start: [1.6, 30],
+  times: SLOE_TIMES, eras: SLOE_ERAS, land: MOOR,
+  doors: [
+    { id: 'moor-w', side: 'w', z: 30, span: 2, to: 'sloe_cottage', back: 'cot-e' },
+    { id: 'moor-n', side: 'n', x: 24, span: 2, to: 'sloe_mere', back: 'mere-s', noPanel: true, edge: 0.9,
+      when: era => era === 'lost' ? ['A fence across the moor, posts and wire: ENCLOSED BY ORDER, 1801. The moor beyond it was drained long ago.', 'In another time there was no fence. Only the bog.'] : (S.ch.slBridge ? true : ['The bog, black and wide, between here and the mere. The ground shivers when you step near it.', S.ch.slBramble ? '(Bramble said: grow a way across, where the stones point. A Bloom, by the bog.)' : 'Which way is firm? Only a moor cat would know.']) }
+  ],
+  floorRough: { '1893': 0.95, lost: 0.95 },
+  off(x, z) { return MOOR.off(x, z); },
+  /* the map keeps the cat's secret until you have found it yourself */
+  mapHide() { return S && S.ch.slGard ? null : (x, z) => x > 16 && z > 23.5; },
+  heightAt(x, z) { return z < 5.2 ? 0 : MOOR.height(x, z); },
+  /* the camera: close in the lanes, drawn right back on the ridge, easy on the open moor */
+  camAt(x, z, tiles, deep) {
+    const low = Math.max(0.78, 9.4 / tiles), wide = clamp(Math.max(23 / tiles, 20 / deep), 1.45, 1.95), mid = Math.max(1, Math.min(1.2, 16 / tiles));
+    if (MOOR.rectOff(MOOR.rects[0], x, z) < 0.2) return [1, 0, 0.4];
+    if (z < 13) return [mid, 0, lerp(-1.6, -0.4, sstep(5, 11, z))];
+    const k = sstep(15.6, 18.6, x) * (1 - sstep(20.6, 23, z)) * (1 - sstep(32, 35.4, x));           // out onto the ridge: the reveal
+    if (x > 30) return [lerp(mid, wide, k), 0, lerp(-1, -9.2, k)];
+    return [lerp(low, wide, k), 0, lerp(0, -9.2, k)];
+  },
+  build(era, g, W) {
+    const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 }, lost = SS[era].lost;
+    const F = Object.assign({}, SS[era], { gravel: lost ? ['#565264', '#625e70', '#767086'] : ['#7a6e58', '#8e8168', '#b0a284'], leaf: lost ? ['#2e3a34', '#3e4c42', '#566658'] : ['#1e3a1e', '#33581f', '#5c8a34'] });
+    // ---- the ground, the mere beyond it, the far shore ----
+    const vis = (x, z0) => { const wob = Math.abs(x - 24) < 1.6 ? 0 : Math.sin(x * 0.9) * 0.28 + Math.sin(x * 2.3) * 0.12, z = z0 + (z0 > 1 && z0 < 6 ? wob : 0); if (z0 < 1) return lerp(-0.9, 0, sstep(-1.5, 0.3, z0 + wob * 1.6)); const h = MOOR.height(x, z); return z < 5 && !lost ? Math.min(h, -1.1 * sstep(2.3, 2.9, z) * (1 - sstep(4.3, 4.9, z))) : lost && z < 5 ? Math.min(h, -0.12 * sstep(2.3, 2.9, z) * (1 - sstep(4.3, 4.9, z))) : h; };
+    const ft = canvasTex(bake(R.w * 16, R.d * 16, x => moorPaint(x, R.w * 16, R.d * 16, F, R)), { repeat: true });
+    g.add(MOOR.mesh(R, ft, vis, { era, x0: -8, x1: 48, z0: -2, z1: 44 }));
+    const mt = canvasTex(bake(896, 288, x => merePaint(x, 896, 288, F, lost)), {});
+    const mere = rt.mere = new THREE.Mesh(new THREE.PlaneGeometry(56, 18), stdMat('merev' + era, { map: mt, emap: mt, emissive: 0xffffff, ei: lost ? 0.34 : 0.62, rough: 0.4 })); mere.rotation.x = -Math.PI / 2; mere.position.set(20, -0.42, -9.2); g.add(mere);
+    const hill = colMat(lost ? '#25332a' : '#13202a', { rough: 1 }); for (let i = 0; i < 16; i++) b.add(bushGeo(i % 5), hill, -8 + i * 3.8, -0.4, -18.4 - (i % 3) * 0.6, { sx: 3.4, sy: 1.6 + (i * 7 % 5) * 0.3, sz: 1.7 });
+    // the spring's eye, out in the water; reeds round the shore; a drowned (or stranded) boat
+    b.add(boxGeo(1.6, 1.3, 1.1), SProp.stoneMat(F), 27.6, 0.0, -5.6, { cast: true, ry: 0.2 }); b.add(boxGeo(0.5, 0.5, 1.2), colMat('#0a0e14'), 27.6, 0.1, -5.5, { ry: 0.2 });
+    { const wd = SProp.wood(F); b.add(boxGeo(2.4, 0.12, 0.9), wd, 14.4, -0.32, -3.2, { ry: 0.35 }); for (const s of [-1, 1]) b.add(boxGeo(2.6, 0.42, 0.1), wd, 14.4 + s * 0.16, -0.18, -3.2 + s * 0.45, { ry: 0.35, rx: s * 0.2 }); b.add(boxGeo(0.4, 0.08, 1.0), wd, 14.6, 0.0, -3.26, { ry: 0.35 }); }
+    for (let i = 0; i < 26; i++) { const x = 0.6 + i * 1.55; if (Math.abs(x - 24) > 1.7) SProp.reeds(b, F, x, -0.5 - (i * 5 % 4) * 0.25, 5); }
+    for (const [x, z] of [[8, -4.4], [9.2, -5], [19.6, -7.6], [33.4, -4.2], [34.4, -4.8], [31, -8.2], [38.6, -6.4]]) { SProp.reeds(b, F, x, z, 9); b.add(bushGeo(1), colMat(F.grass[1], { rough: 1 }), x, -0.5, z, { sx: 1.1, sy: 0.3, sz: 0.7 }); }
+    if (lost) W.addSource(era, { id: 'hour', x: 22, z: 12, y: 9, color: '#c8f0a0', i: 7, dist: 30, big: true, shadow: true });
+    else W.addSource(era, { id: 'moon', x: 26, z: 4, y: 10, color: '#c8d4ff', i: 8, dist: 32, big: true, shadow: true });
+    W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: lost ? '#c8c0ff' : '#ffe2c0', i: lost ? 1.8 : 1.0, dist: 5, always: true, hero: true });
+    rt.motes = sloeMotes(g, R, F, 170);
+    if (lost) rt._drift = lostDrift(g, R, 9, 1021);
+
+    // ---- hedges: wherever high ground meets a way through, as tall as they can stand without hiding you ----
+    const leaf = stdMat('moorleaf' + era, { map: leafTex('A' + era, F.leaf), rough: 1 }), heath = stdMat('moorheath' + era, { map: leafTex('H' + era, F.heath), rough: 1 }), r = RNG(4127);
+    let n = 0;
+    for (let z = 13.4; z < 39; z += 0.72) for (let x = -4; x < 44; x += 0.72) {
+      const px = x + (r() - 0.5) * 0.6, pz = z + (r() - 0.5) * 0.6, o = MOOR.off(px, pz), h = moorH(px, pz), q = r();
+      if (h < 1.1 || o < 0.8 || MOOR.rectOff(MOOR.rects[0], px, pz) < 0.9) continue;
+      const crest = pz < 21 && px > 14 && px < 36, edge = o < 2.3; if (!edge && q > 0.26) continue;       // thick along the ways, scattered beyond
+      let size = crest ? 0.3 + q * 0.3 : edge ? 0.42 + q * 0.36 : 0.35 + q * 1.1, tall = crest ? 0.4 : edge ? 0.7 + r() * 1.0 : 0.55;
+      const room = MOOR.headroom(px, pz, moorH) - h; tall = Math.min(tall, room / 0.9); if (tall < 0.22) continue; size = Math.min(size, o - 0.25);
+      b.add(bushGeo(n % 5), crest || q < 0.05 ? heath : leaf, px, h + tall * 0.25, pz, { sx: size, sy: tall, sz: size, ry: n * 2.1, cast: !crest && o < 2.3, sec: '|' + Math.floor(px / 10) + ',' + Math.floor(pz / 9) }); n++;
+    }
+    // the crag: broken rock down the north face of the ridge
+    for (let i = 0; i < 34; i++) { const x = 14 + i * 0.68 + r() * 0.4, z = 13.7 + r() * 2.0, h = moorH(x, z); if (MOOR.off(x, z) < 0.55) continue; const s = 0.5 + r() * 0.6; b.add(boxGeo(s * 1.3, s, s), SProp.stoneMat(F), x, h, z, { rx: r() * 0.6, ry: r() * 3, rz: r() * 0.5, cast: true }); }
+    // the way in: two old gateposts and a leaning gate
+    { const st = SProp.stoneMat(F), wd = SProp.wood(F); for (const s of [-1, 1]) { b.add(boxGeo(0.4, 1.5, 0.4), st, 0.25, 0.75, 30 + s * 1.3, { cast: true }); b.add(boxGeo(0.5, 0.16, 0.5), st, 0.25, 1.56, 30 + s * 1.3); } for (const y of [0.35, 0.75, 1.1]) b.add(boxGeo(1.5, 0.1, 0.07), wd, 0.9, y, 28.75, { ry: -0.12 }); }
+
+    // ---- boughs that crowd the picture in the lane, and thin out when they would hide you ----
+    const V = rt.veils = new Veils(), lace = leafTex('L' + era, F.leaf, true), bark = colMat(lost ? '#3a3640' : '#1a1418', { rough: 1 });
+    const bough = (name, x, z, side, o) => {
+      const y0 = moorH(x, z), len = (o && o.len) || 2.4, y = y0 + 2.6, balls = [];
+      if (z < 36) { b.add(cylGeo(0.12, 0.26, 2.9, 7), bark, x + side[0] * 0.15, y0 + 1.3, z + side[1] * 0.15, { rz: -side[0] * 0.12, rx: side[1] * 0.12, cast: true }); b.add(cylGeo(0.05, 0.12, len, 5), bark, x + side[0] * len * 0.45, y + 0.1, z + side[1] * len * 0.45, { rz: -side[0] * 1.25, rx: side[1] * 1.25, cast: true }); }
+      for (let i = 0; i < 7; i++) { const k = i / 6; balls.push([x + side[0] * len * k + (r() - 0.5) * 1.1, y + 0.3 + (r() - 0.5) * 0.8 - k * 0.3, z + side[1] * len * k + (r() - 0.5) * 0.9, 0.62 + r() * 0.35, 0.42 + r() * 0.2]); }
+      return V.add(era, g, name, lace, balls, { lacy: true });
+    };
+    bough('a', 3.6, 26.8, [0.2, 1]); bough('b', 7.6, 26.4, [0.3, 1]); bough('c', 14.4, 27, [-0.9, 0.5]); bough('d', 8.4, 25.4, [1, 0.2]); bough('e', 14.2, 24.4, [-1, 0]); bough('f', 9.4, 21.4, [1, 0.3]);
+    bough('g', 1.8, 36.6, [0.6, -0.3], { len: 1.8 }); bough('h', 6.4, 37, [0.5, -0.4], { len: 1.8 }); bough('i', 12.2, 36.8, [-0.4, -0.4], { len: 1.8 });
+    // the dead end: a wall of leaves like any other, that is only leaves
+    const wall = []; for (let i = 0; i < 15; i++) wall.push([16.5 + (i % 3) * 0.7, 0.35 + Math.floor(i / 5) * 0.75, 28.9 + (i % 5) * 0.58, 0.62, 0.62, 0.55]);
+    rt.secret = V.add(era, g, 'secret', leafTex('S' + era, F.leaf), wall, { min: 0.3 });
+
+    // old yews lean right over the near side of the garden: from the lane it is only more hedge, and when you
+    // come out from under them they lift away
+    const yew = []; for (let z = 25.4; z < 37; z += 0.86) for (let x = 17.6; x < 22.4; x += 0.86) yew.push([x + (r() - 0.5) * 0.5, 3.0 + r() * 0.7, z + (r() - 0.5) * 0.5, 0.66 + r() * 0.3, 0.55 + r() * 0.4]);
+    V.add(era, g, 'yew', leafTex('Y' + era, F.leaf), yew, { min: 0, cast: false, lift: P => P.x > 17.4 && P.z > 24 });
+
+    this.garden(era, g, b, W, rt, F, r);
+
+    // ---- the bog, north (Then): black water, and a way across once something grows there ----
+    if (!lost) {
+      rt.bogPits = [[0, 2.6, 23, 2], [23, 2.6, 2, 2], [25, 2.6, 15, 2]].map(([x, z, w, d]) => W.pits[era][W.pits[era].push({ x, z, w, d }) - 1]);
+      { const wt = canvasTex(bake(448, 24, x => { const q = RNG(871); rect(x, '#0e1a26', 0, 0, 448, 24); for (let i = 0; i < 260; i++) rect(x, ['#16304a', '#1c3e5e', '#0a121c', '#2e5a80'][q.int(0, 3)], q.int(0, 447), q.int(0, 23), q.int(3, 14), 1); for (let i = 0; i < 30; i++) rect(x, '#cfe0ff', q.int(0, 447), q.int(4, 20), q.int(1, 4), 1); }), {}); const m = new THREE.Mesh(new THREE.PlaneGeometry(56, 3.4), stdMat('moorbog', { map: wt, emap: wt, emissive: 0xffffff, ei: 0.4, rough: 0.3 })); m.rotation.x = -Math.PI / 2; m.position.set(20, -0.26, 3.6); g.add(m); }
+      for (let x = 0.8; x < R.w; x += 1.9) if (Math.abs(x - 24) > 1.4) SProp.reeds(b, F, x, 2.45 + (x * 5 % 3) * 0.1, 6);
+      for (let x = 1.4; x < R.w; x += 2.6) if (Math.abs(x - 24) > 1.4) SProp.reeds(b, F, x, 4.75, 5);
+      rt.tussocks = new THREE.Group(); g.add(rt.tussocks);
+      for (let i = 0; i < 5; i++) { const t0 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 6, 0, TAU, 0, Math.PI / 2), colMat(i % 2 ? F.heath[1] : F.grass[2], { rough: 1 })); t0.scale.set(1, 0.35, 0.85); t0.position.set(23.2 + (i % 2) * 1.6, -0.05, 2.7 + i * 0.45); t0.castShadow = true; rt.tussocks.add(t0); for (let k = 0; k < 4; k++) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), glowMat(F.heath[2], 0.6)); fl.position.set(t0.position.x + (k - 1.5) * 0.25, 0.22, t0.position.z + (k % 2 - 0.5) * 0.3); rt.tussocks.add(fl); } }
+      rt.tussocks.visible = !!S.ch.slBridge;
+      if (S.ch.slBridge) W.pits[era].splice(W.pits[era].indexOf(rt.bogPits[1]), 1);
+      rt.lights = []; for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), glowMat('#c8f08a', 2.6)); g.add(m); rt.lights.push({ m, x: 3 + i * 4.8, ph: i * 1.3 }); }
+    } else {
+      SProp.fence(b, W, era, F, 0, R.w, 5.0);
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), stdMat('slfence', { map: signTex(['ENCLOSED 1801'], 64, 14, '#3a3644', '#b8a880', '#5e5440'), rough: 0.8 })); s.position.set(24, 1.0, 5.12); g.add(s);
+      for (let i = 0; i < 46; i++) b.add(boxGeo(0.6 + (i % 3) * 0.3, 0.02, 0.04), colMat('#1e1c26'), (i * 7.3) % R.w, 0.0, 1.2 + (i * 3.1) % 3.4, { ry: i });
+    }
+    // ---- the standing stones ----
+    rt.stones = [
+      SProp.stone(g, b, W, era, F, 27.8, 9.4, 0.9, { w: 1.2, d: 1.2, perch: true }), SProp.stone(g, b, W, era, F, 29.9, 7.85, 1.8, { w: 1.2, d: 1.2, perch: true }), SProp.stone(g, b, W, era, F, 32.0, 6.3, 2.7, { w: 1.4, d: 1.3, perch: true }),
+      SProp.stone(g, b, W, era, F, 33.4, 9.2, 2.0, { perch: true, tilt: lost ? 0.25 : 0.05 }), SProp.stone(g, b, W, era, F, 32.2, 11.4, 1.6, { perch: true }), SProp.stone(g, b, W, era, F, 29.4, 11.6, 1.3, { perch: true, tilt: lost ? -0.3 : 0 })
+    ];
+    // ---- the blackthorn, alone on top of the ridge ----
+    this.tree(era, g, b, W, F, V, lace, bark, r);
+    // tufts and heather over the open moor, so it is never a bare lawn
+    for (let i = 0; i < 74; i++) { const x = 2.5 + r() * 35, z = 5.8 + r() * 6.4; if (Math.abs(x - 24) < 2 && z < 9) continue; const s = 0.16 + r() * 0.24; b.add(bushGeo(i % 5), i % 3 ? heath : leaf, x, 0, z, { sx: s * 1.4, sy: s, sz: s * 1.2, ry: i }); }
+    for (const [x, z, s] of [[5.2, 11.4, 0.7], [15.4, 6.4, 0.55], [21.0, 9.6, 0.5], [36.9, 7.0, 0.8], [3.4, 6.8, 0.6]]) { b.add(boxGeo(s * 1.7, s * 1.3, s * 1.3), SProp.stoneMat(F), x, s * 0.4, z, { rx: 0.2, ry: x, rz: 0.15, cast: true }); W.addSolid(era, x - s * 0.8, z - s * 0.6, s * 1.6, s * 1.2, 'rock').perch = s; }
+    if (!lost) {
+      rt.sheep = [SProp.sheep(g, F, 11.4, 9.2, 0.6), SProp.sheep(g, F, 13.2, 10.6, 2.2), SProp.sheep(g, F, 7.6, 7.6, -0.8)];
+      rt.geese = [SProp.goose(g, 18.0, 10.2, 0.4), SProp.goose(g, 18.6, 10.8, 1.2), SProp.goose(g, 17.2, 11.0, -0.6)];
+    }
+    // ---- the light on the other side of the hedge ----
+    if (!S.ch.slWon) {
+      const w = rt.wisp = { g: new THREE.Group(), x: 4, y: 3.2, z: 26.6 }; w.g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), glowMat('#d8ffa0', 3))); w.halo = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), addMat('#a8f070', 0.22)); w.g.add(w.halo); g.add(w.g);
+      w.src = W.addSource(era, { id: 'wisp', x: 4, z: 26.6, y: 3, color: '#a8f070', i: 5, dist: 7 });
+    }
+    gDoors(R, era, W);
+    pawSpot(g, W, era, 25.7, 11.0, { start: [25.7, 11.0], when: () => era === 'lost' && !!S.ch.slBloom && !S.ch.slBramble });
+    this.dress(era, g, b, W, rt, F);
+    b.finish(g);
+  },
+
+  /* the tree the family is named for (Lost: a grey stump) */
+  tree(era, g, b, W, F, V, lace, bark, r) {
+    const x = 21.4, z = 19.7, y = 3.2;
+    if (F.lost) { b.add(cylGeo(0.34, 0.46, 1.0, 8), bark, x, y + 0.45, z, { cast: true }); b.add(cylGeo(0.1, 0.16, 0.9, 5), bark, x + 0.3, y + 0.95, z, { rz: -0.7, cast: true }); }
+    else {
+      b.add(cylGeo(0.2, 0.4, 1.7, 8), bark, x - 0.06, y + 0.8, z, { rz: 0.16, cast: true }); b.add(cylGeo(0.14, 0.22, 1.5, 7), bark, x + 0.1, y + 2.1, z, { rz: -0.42, cast: true });
+      const balls = []; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, l = 1.1 + r() * 0.5; b.add(cylGeo(0.04, 0.1, l * 1.2, 5), bark, x + 0.35 + Math.cos(a) * l * 0.5, y + 2.6, z + Math.sin(a) * l * 0.4, { rz: -Math.cos(a), rx: Math.sin(a), cast: true }); balls.push([x + 0.4 + Math.cos(a) * l, y + 3.0 + r() * 0.5, z + Math.sin(a) * l * 0.7, 0.75, 0.5]); }
+      balls.push([x + 0.4, y + 3.6, z, 1.0, 0.6]); V.add(era, g, 'thorn', lace, balls, { lacy: true, min: 0.25 });
+      for (let i = 0; i < 22; i++) { const a = r() * TAU, l = 0.6 + r(); b.add(new THREE.SphereGeometry(0.08, 6, 4), colMat('#4a4ab0', { rough: 0.3 }), x + 0.4 + Math.cos(a) * l, y + 2.5 + r() * 0.5, z + Math.sin(a) * l * 0.7); }
+    }
+    W.addSolid(era, x - 0.4, z - 0.35, 0.8, 0.7, 'thorn');
+  },
+
+  /* the walled garden behind the dead end */
+  garden(era, g, b, W, rt, F, r) {
+    const lost = F.lost, st = SProp.stoneMat(F), x0 = 18.3, x1 = 29.7, z0 = 25.35, z1 = 34.2, box = stdMat('moorbox' + era, { map: leafTex('B' + era, lost ? F.leaf : ['#24441f', '#356028', '#558a3a']), rough: 1 });
+    const wall = (ax, az, w, h, d, y) => { b.add(boxGeo(w, h, d), st, ax, h / 2 + (y || -0.1), az, { cast: true }); b.add(boxGeo(w + 0.1, 0.14, d + 0.12), st, ax, h + (y || -0.1) + 0.05, az); };
+    wall((x0 + x1) / 2, z0, x1 - x0 + 0.5, 3.0, 0.5); wall(x1, (z0 + z1) / 2, 0.5, 2.5, z1 - z0); wall(x0, 27.0, 0.5, 2.5, 3.4); wall(x0, 32.9, 0.5, 2.2, 3.2); wall((x0 + x1) / 2, z1, x1 - x0 + 0.5, 0.8, 0.45);
+    b.add(boxGeo(0.7, 0.4, 3.2), st, x0, 2.65, 30, { cast: true });                                  // the arch over the way in
+    // four beds with clipped edges gone shaggy, crossing walks, and in the middle the sundial
+    const beds = [[19.5, 27.3, 2.4, 1.6], [26.1, 27.3, 2.4, 1.6], [19.5, 31.0, 2.4, 2.0], [26.1, 31.0, 2.4, 2.0]]; rt.flowers = new THREE.Group(); g.add(rt.flowers);
+    beds.forEach(([x, z, w, d], k) => {
+      b.add(boxGeo(w, 0.12, d), colMat(F.peat[0], { rough: 1 }), x + w / 2, 0.05, z + d / 2);
+      for (let i = 0; i <= w / 0.42; i++) for (const zz of [z, z + d]) b.add(bushGeo(i % 5), box, x + i * 0.42, 0.2, zz, { sx: 0.3, sy: 0.24 + r() * 0.14, sz: 0.24, ry: i, sec: 'g' });
+      for (let i = 1; i < d / 0.42; i++) for (const xx of [x, x + w]) b.add(bushGeo(i % 5), box, xx, 0.2, z + i * 0.42, { sx: 0.24, sy: 0.24 + r() * 0.14, sz: 0.3, ry: i, sec: 'g' });
+      b.add(bushGeo(k), box, x + w / 2, 0.45, z + d / 2, { sx: 0.5, sy: 0.75, sz: 0.5, cast: true });
+      W.addSolid(era, x - 0.1, z - 0.1, w + 0.2, d + 0.2, 'bed').perch = 0.3;
+      for (let i = 0; i < 11; i++) { const fx = x + 0.4 + r() * (w - 0.8), fz = z + 0.4 + r() * (d - 0.8), h = 0.35 + r() * 0.35, c = ['#ffe9f4', '#ffb8dc', '#c8b0ff', '#fff2b0'][(i + k) % 4]; const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), glowMat(c, 0.55)); f.position.set(fx, h, fz); f.userData.at = Math.hypot(fx - 24, fz - 26); rt.flowers.add(f); b.add(boxGeo(0.03, h, 0.03), colMat(F.herb[0]), fx, h / 2, fz); }
+    });
+    b.add(cylGeo(0.62, 0.72, 0.16, 12), st, 24, 0.08, 29.9, { cast: true }); b.add(cylGeo(0.22, 0.32, 0.8, 10), st, 24, 0.5, 29.9, { cast: true }); b.add(cylGeo(0.5, 0.42, 0.12, 13), st, 24, 0.94, 29.9, { cast: true });
+    b.add(cylGeo(0.42, 0.42, 0.02, 13), colMat(F.brass, { metal: 0.5, rough: 0.4 }), 24, 1.01, 29.9); b.add(boxGeo(0.03, 0.26, 0.34), colMat(F.brass, { metal: 0.5, rough: 0.4 }), 24, 1.12, 29.9, { rx: -0.6 });
+    W.addSolid(era, 23.55, 29.5, 0.9, 0.8, 'sundial').perch = 1.0;
+    // a stone bench under the rose, with a hollow in it exactly the size of a cat
+    b.add(boxGeo(2.2, 0.16, 0.6), st, 24, 0.55, 26.3, { cast: true }); for (const s of [-0.85, 0.85]) b.add(boxGeo(0.24, 0.5, 0.5), st, 24 + s, 0.25, 26.3, { cast: true }); b.add(new THREE.CircleGeometry(0.28, 14), colMat(F.stone[0]), 24.4, 0.64, 26.3, { rx: -Math.PI / 2, sx: 1.2 });
+    W.addSolid(era, 22.9, 26.0, 2.2, 0.6, 'bench').perch = 0.63;
+    // the rose on the north wall: canes, and (once it has been asked) flowers
+    const cane = colMat(lost ? '#4a4050' : '#3a2418', { rough: 1 });
+    for (let i = 0; i < 12; i++) { const a = -4.4 + i * 0.8; b.add(cylGeo(0.035, 0.06, 1.5, 5), cane, 24 + a, 0.9 + (i % 3) * 0.3, z0 + 0.3, { rz: (i % 2 ? 0.9 : -0.8) + a * 0.05 }); } for (const s of [-1, 1]) b.add(cylGeo(0.07, 0.12, 1.6, 6), cane, 24 + s * 1.4, 0.8, z0 + 0.32, { rz: -s * 0.35 });
+    rt.rose = new THREE.Group(); g.add(rt.rose);
+    ROSE.forEach(([x, y, z, s], i) => { const f = new THREE.Mesh(new THREE.SphereGeometry(s, 7, 6), glowMat(i % 4 ? '#fff4fa' : '#ffc8e4', 0.75)); f.position.set(24 + x, y, z0 + 0.27 + z); f.userData.at = Math.abs(x) * 0.6 + y * 0.4; rt.rose.add(f); if (i % 2) { const l = new THREE.Mesh(new THREE.SphereGeometry(s * 1.2, 5, 4), colMat('#4e7a3a', { rough: 1 })); l.position.set(24 + x + 0.18, y - 0.08, z0 + 0.2 + z); l.scale.z = 0.5; l.userData.at = f.userData.at; rt.rose.add(l); } });
+    for (const G of [rt.rose, rt.flowers]) { G.visible = !!S.ch.slRose; }
+    rt.roseSrc = W.addSource(era, { id: 'rose', x: 24, z: 27, y: 1.8, color: '#ffd8ec', i: S.ch.slRose ? 6 : 0, dist: 8 });
+  },
+
+  dress(era, g, b, W, rt, F) {
+    const E = era, lost = F.lost;
+    W.addThing(E, { id: 'thorn', x: 21.4, z: 18.9, y: 3.9, r: 1.3, label: 'Look', act: () => say(lost ? ['A grey stump on top of the ridge, all that is left of a blackthorn tree. Somebody has carved a cat on it, a long time ago.'] : ['A blackthorn tree, crooked as a question, heavy with sloes, with the whole moor at its feet. Sloe says the family will be named after it. She says it as if she\'s just decided.']) });
+    W.addThing(E, { id: 'stones', x: 28.2, z: 10.8, r: 1.2, label: 'Look', act: () => say(lost ? ['Standing stones, some of them fallen. On top of the tallest, something grey is sitting very still, watching you. It has ears like tufts of heather.'] : ['Standing stones, older than anybody knows, silver in the moonlight. The tall one is the King Stone. A grey cat\'s tail hangs down over the edge of it.']) });
+    W.addThing(E, { id: 'bogseed', x: 24, z: 5.4, r: 1.3, bloomR: 1.3, label: 'Look', when: () => !S.ch.slBridge, glint: () => !S.ch.slBridge && !!S.ch.slBramble && E === '1893',
+      act: () => say(lost ? ['Behind the fence: cracked black peat, where the bog was.'] : S.ch.slBramble ? ['The edge of the bog, right where the King Stone\'s shadow points. Bramble said: here.', S.spells.includes('bloom') ? '(Pick Bloom and CAST at it.)' : ''] : ['The bog. Black water, reeds, and lights moving over it. Which way is firm? A moor cat would know.']),
+      onBloom: () => { if (lost || S.ch.slBridge) return false; if (!S.ch.slBramble) { say(['The seed of light sinks into the black water and is gone. Wrong place.', 'Which way is firm? A moor cat would know.']); return true; } Sloe.growBridge(rt); return true; } });
+    // the dead end, and what is behind it
+    W.addThing(E, { id: 'deadend', x: 15.9, z: 30, r: 1.1, label: 'Look', when: () => !S.ch.slGard, act: () => say(['A hedge, thick as a wall. The lane just stops.', 'That\'s odd, though. The ground is worn, right up to the leaves. By something with small feet.']) });
+    W.addThing(E, { id: 'sundial', x: 24, z: 30.6, r: 1.2, label: 'Look', act: () => { S.clues.sundial = 1; say(lost ? ['The sundial. There is no sun here for it to tell, but its shadow is moving anyway. Round and round.'] : ['A sundial, silver with moonlight. It has thirteen lines on it. Twelve are carved.', 'The thirteenth is only a groove, worn into the stone, as if something small has walked that way round it every night for years.']); saveSoon(); } });
+    W.addThing(E, { id: 'catbench', x: 24, z: 27.1, r: 1.2, label: 'Look', bloomR: 1.9, glint: () => !S.ch.slRose && !lost && S.spells.includes('bloom'), find: lost ? 'sl-rose' : undefined, reach: lost ? [24, 28.5] : undefined, when: () => !lost || !!S.ch.slRose || !S.found['sl-rose'],
+      act: () => {
+        if (lost && S.ch.slRose) { if (S.found['sl-rose']) return say(['Hundreds of years, and it is still flowering. It is the only thing in the whole grey moor that is.']); findItem('sl-rose', { keep: 'moonrose' }); return; }
+        say(S.ch.slRose ? ['A stone bench under a wall of moon roses. There is a hollow in the seat, just the size of a cat. ' + NAMES.soot + ' has tried it. It fits.'] : lost ? ['A stone bench, and over it the dead canes of a rose. It died a long, long time ago.', 'If somebody had only looked after it, back Then...'] : ['A stone bench, with a hollow in the seat just the size of a cat. Over it, on the wall, the bare canes of an old rose. Nobody has asked it to flower for years.', S.spells.includes('bloom') ? '(You could ask it. Pick Bloom and CAST.)' : '']);
+      },
+      onBloom: () => { if (S.ch.slRose) return false; if (lost) { say(['Too late, in this time. There is nothing left alive in it to ask.', 'But back Then there might be...']); return true; } R_rose(rt); return true; } });
+    if (lost) {
+      rt.bramble = gNpc(W, E, 'bramble', { x: 32.0, z: 6.4, y: 2.7, dir: 1, cat: true, name: NAMES.bramble, bumps: false, hidden: !!S.ch.home5, talk: () => Sloe.talkBramble() });
+      W.addThing(E, { id: 'bell', x: 12.6, z: 11.2, r: 1.0, label: 'Take', find: 'sl-bell', glint: true, reach: [12.6, 10.6], act: () => { if (S.found['sl-bell']) return say(['Grass. A sheep was here, once. Several sheep. Over about two hundred years.']); findItem('sl-bell', { keep: 'bell' }); } });
+      gMinutes(W, E, [[9, 9, [4, 6.5, 15, 11.4]], [20, 9, [16, 6.5, 24, 11.4]]]);
+      slKitSpot(W, 1, 15.0, 30.4);                                   // at the dead end: and she runs straight through it
+    } else {
+      gNpc(W, E, 'shepherd', { x: 9.4, z: 8.6, dir: 0, path: [[9.4, 8.6], [13.6, 8.2], [10.6, 11.2]], speed: 0.7, say: ['"Evening, miss. All Hallows\' Eve. Don\'t follow the lights on the bog, whatever they tell you."', '"Old Glim\'s out tonight, leading folk round in rings. He\'s got two new lights with him. Gold ones. Showing off, I\'d say."', '"That\'s Sloe\'s cat? No, Sloe hasn\'t got a cat. She\'s been wanting one. Funny. He looks like he belongs to her."', '"There was a garden, up the lane, my gran said. Never found the way in. Lost one of her cats in there every night, and it came back every morning."'] });
+      gNpc(W, E, 'goosegirl', { x: 19.6, z: 11.0, dir: 3, path: [[19.6, 11.0], [16.6, 10.0]], speed: 0.6, say: ['"Geese! GEESE! Come ON. ...They never come on."', '"Sloe Blackthorn talks to her herbs. My mam says that\'s witchy. Sloe says herbs are better company than my mam. I think she\'s right."'] });
+    }
+  },
+  enter() { this.tryT = 1.2; },
+  update(era, dt, t, W) {
+    const rt = W.rt[era]; if (!rt) return; rt.t += dt; const H = Game.hero, so = Game.soot, P = Game.pc();
+    if (rt.tussocks && rt.grow) { rt.grow.t += dt; const k = Math.min(1, rt.grow.t / 1.6); rt.tussocks.visible = true; rt.tussocks.children.forEach((c, i) => { const kk = clamp(k * 1.8 - i * 0.04, 0, 1); c.scale.y = (c.geometry.type === 'SphereGeometry' && c.geometry.parameters.radius > 0.5 ? 0.35 : 1) * kk; }); if (k >= 1) rt.grow = null; }
+    if (rt.roseK) { rt.roseK.t += dt; for (const G of [rt.rose, rt.flowers]) { G.visible = true; for (const f of G.children) { const k = clamp((rt.roseK.t - f.userData.at * 0.32) / 0.5, 0, 1); f.scale.setScalar(Math.max(0.001, k * (1 + Math.sin(k * Math.PI) * 0.4))); } } rt.roseSrc.i = Math.min(6, rt.roseK.t * 2.4); if (rt.roseK.t > 4) rt.roseK = null; }
+    // the cat knows the secret door: stand about at the dead end and he shows you, by just walking through it
+    this.tryT = (this.tryT || 0) - dt;
+    if (this.tryT <= 0 && Game.ctl === 'hero' && !Game.busy() && !Script.active() && H.x > 12.4 && H.x < 16.2 && Math.abs(H.z - 30.1) < 1.6 && Math.hypot(so.x - H.x, so.z - H.z) < 4 && !so.sniffDone && so.state !== 'gone') {
+      this.tryT = 11; so.routeTo(era, 20.2, 29.9); so.state = 'sniff';
+      so.sniffDone = () => { Snd.sfx('meow'); so.say('star', 1.6); if (!S.ch.slGard) Ui.toast('"Mrrow," says the hedge.'); so.state = 'perch'; setTimeout(() => { if (so.state === 'perch') so.state = 'sit'; }, 5000); };
+    }
+    for (const q of [P, so]) if (q && Math.abs(q.x - 17) < 1 && Math.abs(q.z - 30) < 1.4 && rt.secret.shake <= 0 && q.anim > 0) { rt.secret.shake = 0.5; Snd.sfx('patter'); }
+    if (!S.ch.slGard && P.x > 19.2 && MOOR.rectOff(MOOR.rects[0], P.x, P.z) < -0.4 && !Game.busy()) { S.ch.slGard = 1; Snd.sfx('chime'); Ui.toast('A walled garden, behind a hedge, down a lane that goes nowhere!'); S.wisps += 5; Fx.ring(P.x, 0.3, P.z, '#ffe08a'); saveNow('story'); }
+    if (!S.ch.slRidge && P.x > 18 && P.x < 31 && Math.abs(P.z - 18.7) < 2 && !Game.busy()) { S.ch.slRidge = 1; Snd.sfx('chime'); Ui.toast('"Oh," says ' + J() + '.'); saveSoon(); }
+    // Old Glim keeps pace with you on the far side of the hedge, then slips away over the water
+    const w = rt.wisp;
+    if (w) {
+      let tx, tz, ty;
+      if (P.z > 20.8 && P.x < 18) { if (P.z > 28.4) { tx = Math.min(P.x + 2.8, 12.6); tz = 26.7; } else { tx = 14.6; tz = Math.max(20, P.z - 1.8); } ty = moorH(tx, tz) + 1.0; }
+      else if (P.z > 20.8) { tx = 16.4; tz = 25.6; ty = moorH(tx, tz) + 1.4; }
+      else if (P.z > 13) { tx = 22.5 + Math.sin(rt.t * 0.35) * 5; tz = -3.4 + Math.cos(rt.t * 0.5) * 1.6; ty = 0.7; }
+      else { tx = 24 + Math.sin(rt.t * 0.3) * 9; tz = 1.2 + Math.sin(rt.t * 0.7) * 0.8; ty = 1.0; }
+      const d = Math.hypot(tx - w.x, tz - w.z), s = Math.min(d, dt * (2.4 + d * 0.7)); if (d > 0.01) { w.x += (tx - w.x) / d * s; w.z += (tz - w.z) / d * s; } w.y = approach(w.y, ty, dt * 3);
+      w.src.x = w.x; w.src.z = w.z; w.src.y = w.y;
+    }
+  },
+  anim(era, t, W) {
+    const rt = W.rt[era]; if (!rt) return; const dt = Math.min(0.1, Math.max(0, t - (rt.at || t))); rt.at = t;
+    const P = Game.pc(); rt.veils.anim(P, Game.ctl === 'hero' ? Game.soot : null, t, dt);
+    if (rt.motes) rt.motes.anim(t);
+    if (rt.mere) rt.mere.material.emissiveIntensity = (era === 'lost' ? 0.34 : 0.62) + Math.sin(t * 1.1) * 0.05;
+    if (rt.wisp) { const w = rt.wisp; w.g.position.set(w.x + Math.sin(t * 2.1) * 0.25, w.y + Math.sin(t * 3.3) * 0.18, w.z + Math.cos(t * 1.7) * 0.2); w.halo.scale.setScalar(1 + Math.sin(t * 5) * 0.18); }
+    if (rt.lights) for (const l of rt.lights) { l.m.position.set(l.x + Math.sin(t * 0.5 + l.ph) * 1.2, 0.6 + Math.sin(t * 1.3 + l.ph) * 0.2, 3.6 + Math.cos(t * 0.4 + l.ph) * 0.6); l.m.visible = Math.sin(t * 0.7 + l.ph * 2) > -0.4; }
+    if (rt.sheep) rt.sheep.forEach((s, i) => { s.children[1].position.y = 0.62 + Math.min(0, Math.sin(t * 0.8 + i * 2)) * 0.25; });
+    if (rt._drift) rt._drift.anim(t);
+  }
+};
+/* ask the rose: it flowers now, and it goes on flowering, all the way into the Lost time */
+function R_rose(rt) {
+  if (S.ch.slRose) return; S.ch.slRose = 1; S.wisps += 15; saveNow('story'); Snd.sfx('chime');
+  rt.roseK = { t: 0 }; for (const e of World.times) { const o = World.rt[e]; if (o && o !== rt) { o.rose.visible = o.flowers.visible = true; o.roseSrc.i = 6; } }
+  Script.run([{ wait: 2.2 }, { do: () => { Snd.sfx('task'); Fx.confetti(24, 1.6, 26.6); } }, { say: ['The old rose shivers. Then it flowers, all at once, all along the wall, white as moonlight, and the beds underneath it wake up one after another and join in.', '"Nobody ASKED it," says ' + J() + '. (15 Wisps for ' + NAMES.soot + ', who has already gone to sleep on the bench.)'] }]);
+}
+Object.assign(KEEPSAKES, { moonrose: { name: 'Moon Rose', text: 'From the secret garden, picked in the Lost time, where it has been in flower for three hundred years. It still hasn\'t noticed.', icon: 'bloom' } });
+Object.assign(CLUES, { sundial: { title: 'The sundial', text: 'In a garden behind a hedge on the moor: a sundial with thirteen lines. Twelve were carved. The thirteenth was worn by something small, walking round it every night.' } });
 
 /* ---- 35_sloe_story.js ---- */
 /* ===== THE STORY: Chapter Five, Sloe's Cottage =====
@@ -13093,7 +13599,7 @@ const Sloe = {
       return true;
     }
     if (id === 'sloe_cottage' && !c.slIntro) { this.intro(); return true; }
-    if (id === 'sloe_moor' && first && era === '1893' && !loading) { say(['The moor, under a big white moon. Heather, sheep, standing stones, and to the north a bog with little green lights drifting over it.']); return true; }
+    if (id === 'sloe_moor' && first && era === '1893' && !loading) { say(['Out of the cottage, and down into a lane so deep and so old that the hedges nearly meet over it.', 'There\'s a light on the other side of the hedge. It stops when you stop.']); return true; }
     if (id === 'sloe_mere') {
       if (c.slBridge && !c.slWon) this.glimStart(!!c.slgIntro);
       return true;
@@ -13223,7 +13729,7 @@ const Sloe = {
       S.ch.slk = (S.ch.slk || 0) + 1; const n = S.ch.slk;
       Snd.sfx('mew'); Fx.puff(p.x, 0.3, p.z, '#f4f0ea', 6);
       p.fleeing = true;
-      const out = { sloe_cottage: [1.0, 13.4], sloe_moor: [23.4, 11.0], sloe_mere: [21.4, 10.0] }[World.room.id] || [p.x, p.z + 3];
+      const out = { sloe_cottage: [1.0, 13.4], sloe_moor: [20.6, 29.9], sloe_mere: [21.4, 10.0] }[World.room.id] || [p.x, p.z + 3];
       p.walkTo(out[0], out[1], 4.5);
       if (n >= 3) {
         S.cats.thimble = 1; Tasks.done('thimble');
@@ -13414,8 +13920,8 @@ const Sloe = {
     if (!c.slBramble) {
       if (id === 'sloe_cottage') return 'Out onto the moor (east door).';
       if (id !== 'sloe_moor') return 'Back to the moor.';
-      if (era !== 'lost') return 'The grey cat on the King Stone won\'t talk in 1693. In the Lost time she might: flip!';
-      return cat ? 'Pounce up the standing stones to the grey cat on the King Stone, and talk to her (ACT).' : 'A grey cat sits on the tallest standing stone. Cats talk to cats: the gold paw prints by the stones, then ' + SB + '.';
+      if (era !== 'lost') return World.room.id === 'sloe_moor' && Game.pc().z > 13 ? 'Follow the lane to the standing stones, over the ridge.' : 'The grey cat on the King Stone won\'t talk in 1693. In the Lost time she might: flip!';
+      return cat ? 'Pounce up the standing stones to the grey cat on the King Stone, and talk to her (ACT).' : Game.pc().z > 13 ? 'Follow the lane to the standing stones, over the ridge.' : 'A grey cat sits on the tallest standing stone. Cats talk to cats: the gold paw prints by the stones, then ' + SB + '.';
     }
     if (!c.slBridge) {
       if (id === 'sloe_cottage') return 'Out onto the moor (east door).';
@@ -13432,7 +13938,7 @@ const Sloe = {
     if (!isSloe(id)) return undefined;
     if (c.home5) return null;
     if (id === 'sloe_roots') return c.slBolt ? null : T(19.5, 1.6);
-    if (c.slWon) return id === 'sloe_mere' ? T(11, 15.4) : id === 'sloe_moor' ? T(0.6, 8) : id === 'sloe_cottage' ? T(10, 13.4) : null;
+    if (c.slWon) return id === 'sloe_mere' ? T(11, 15.4) : id === 'sloe_moor' ? T(0.6, 30) : id === 'sloe_cottage' ? T(10, 13.4) : null;
     if (B) {
       if (B.era !== era) return null;
       const tp = Glim.pos(B);
@@ -13451,9 +13957,9 @@ const Sloe = {
       return T(19.4, 7);
     }
     if (id === 'sloe_moor') {
-      if (!c.slBramble) return era === 'lost' ? (cat ? T(20.0, 6.3) : T(13.7, 11.0)) : null;
-      if (!c.slBridge) return era === '1893' ? T(12, 6.4) : null;
-      return era === '1893' ? T(12, 1.2) : null;
+      if (!c.slBramble) return era === 'lost' ? (cat ? T(32.0, 6.3) : T(25.7, 11.0)) : T(25.7, 11.0);
+      if (!c.slBridge) return era === '1893' ? T(24, 6.4) : null;
+      return era === '1893' ? T(24, 1.2) : null;
     }
     return null;
   }
@@ -14043,7 +14549,7 @@ const VENTS_MAP = [
   '#####PP###F###........'
 ];
 ROOMS.museum_vents = {
-  id: 'museum_vents', name: NAMES.museum, short: 'The Vents', place: 'museum', map: [2, 2, 10, 6], w: 22, d: 12, wallH: 3, start: [1.5, 11.0],
+  id: 'museum_vents', name: NAMES.museum, short: 'The Vents', place: 'museum', map: [13.6, 5, 8, 5], w: 22, d: 12, wallH: 3, start: [1.5, 11.0],
   times: MUSEUM_TIMES, catOnly: true,
   doors: [{ id: 'vent-in', side: 's', x: 1.5, span: 1.4, cat: true, to: 'museum_gallery', back: 'gal-vent' }],
   eras: { '1893': { light: { key: { color: '#b8ccff', i: 0.55, dir: [-0.6, 1, 0.4] }, hemi: ['#9aa8c8', '#1a2030', 0.95], fog: ['#080a10', 110, 220] }, title: 'Inside the vents: 2193' },
@@ -14102,7 +14608,7 @@ ROOMS.museum_vents = {
 
 /* ================= THE CLOCK ROOM ================= */
 ROOMS.museum_clock = {
-  id: 'museum_clock', name: NAMES.museum, short: 'The Clock Room', place: 'museum', map: [2, 2, 12, 9], w: 22, d: 16, wallH: 5, start: [11, 14.4],
+  id: 'museum_clock', name: NAMES.museum, short: 'The Clock Room', place: 'museum', map: [3, 2, 10, 8.5], w: 22, d: 16, wallH: 5, start: [11, 14.4],
   times: MUSEUM_TIMES, eras: MUSEUM_ERAS,
   doors: [{ id: 'clk-s', side: 's', x: 11, span: 2, to: 'museum_gallery', back: 'gal-n', when: () => Museum.umbraHold() }],
   floorRough: { '1893': 0.3, lost: 0.95 },
@@ -16325,11 +16831,13 @@ const Game = {
     const lx = (xPt * Scr.dpr - Scr.devView.x + off.x) / P, ly = (yPt * Scr.dpr - Scr.devView.y + off.y) / P;
     const ndc = new THREE.Vector2(lx / Gfx.lowW * 2 - 1, 1 - ly / Gfx.lowH * 2);
     const rc = this._rc || (this._rc = new THREE.Raycaster()); rc.setFromCamera(ndc, Gfx.camera);
-    const o = rc.ray.origin, d = rc.ray.direction, k = ((y || 0) - o.y) / d.y;
+    const o = rc.ray.origin, d = rc.ray.direction; let k = ((y || 0) - o.y) / d.y;
+    // where the ground climbs, walk down the line of sight until it goes under it
+    if (World.room && World.room.off) for (let h = 4.5; h > -0.5; h -= 0.1) { const q = ((y || 0) + h - o.y) / d.y; if (World.heightAt(o.x + d.x * q, o.z + d.z * q) >= h) { k = q; break; } }
     return { x: o.x + d.x * k, z: o.z + d.z * k };
   },
   worldDown(rec) { rec.wt = performance.now(); if (Opts.scheme === 'tap' || Opts.easy) { rec.hold = true; } },
-  worldMove(rec) { if (rec.hold && rec.moved > 14 && !this.busy()) { const g = this.screenToGround(rec.x, rec.y); In.walkTo = g; this.pendingAct = null; } },
+  worldMove(rec) { if (rec.hold && rec.moved > 14 && !this.busy()) { const g = this.screenToGround(rec.x, rec.y); In.walkTo = Way.walk(g.x, g.z); this.pendingAct = null; } },
   worldUp(rec) {
     if (this.busy() || rec.moved > 14) return;
     const g = this.screenToGround(rec.x, rec.y), g2 = this.screenToGround(rec.x, rec.y, 0.8);
@@ -16343,9 +16851,9 @@ const Game = {
     if (best) {
       const H = this.pc(), r = best.kind === 'thing' ? (best.t.r || 1) : 1.2;
       if (Math.hypot(best.x - H.x, best.z - H.z) <= r) { this.doAct(best); return; }
-      this.pendingAct = best; In.walkTo = { x: best.x, z: best.z + (best.z < 2 ? 0.7 : 0) }; return;
+      this.pendingAct = best; In.walkTo = Way.walk(best.x, best.z + (best.z < 2 ? 0.7 : 0)); return;
     }
-    if (Opts.scheme === 'tap' || Opts.easy) { In.walkTo = g; this.pendingAct = null; }
+    if (Opts.scheme === 'tap' || Opts.easy) { In.walkTo = Way.walk(g.x, g.z); this.pendingAct = null; }
   },
   worldRelease() { },
 
@@ -16430,14 +16938,19 @@ const Game = {
     const H = this.pc(), R = World.room, c = this.cam;
     const lowW = Gfx.lowW, lowH = Gfx.lowH;
     // close in for exploring (Jacob, Dec 21); a boss gets the whole arena
-    const wantZ = Story.boss ? Math.max(1, Math.min(1.45, 18 / (lowW / TILE))) : 1; Look.zoom += (wantZ - Look.zoom) * Math.min(1, el * 1.6);
+    // a place with a shape says how near to sit: tucked in close down a lane, drawn right back on a hill
+    const Z = !Story.boss && R.camAt ? R.camAt(H.x, H.z, lowW / TILE, lowH / TILE / CAM.sin) : null;
+    const wantZ = Story.boss ? Math.max(1, Math.min(1.45, 18 / (lowW / TILE))) : Z ? Z[0] : 1;
+    if (!c.init) { Look.zoom = wantZ; c.ox = Z ? Z[1] : 0; c.oz = Z ? Z[2] : 0; }
+    Look.zoom += (wantZ - Look.zoom) * Math.min(1, el * 1.6); c.ox += ((Z ? Z[1] : 0) - c.ox) * Math.min(1, el * 1.6); c.oz += ((Z ? Z[2] : 0) - c.oz) * Math.min(1, el * 1.6);
     const zm = Look.zoom, hw = lowW / 32 * zm, hd = (lowH / 32) / CAM.sin * zm;
     let tx = H.x + clamp(H.vx * 0.35, -1.5, 1.5), tz = H.z + clamp(H.vz * 0.35, -1.2, 1.2) - (H.y || 0) * 0.84;
+    tx += c.ox; tz += c.oz; if (Z) { const hg = H.z - (H.y || 0) * 0.84; tz = clamp(tz, hg + 1.4 - hd * 0.8, hg - 2 + hd * 0.8); }   // a long look, but never past yourself
     if (Script.look) { tx = Script.look.x; tz = Script.look.z; }
     else if (Story.boss && Story.boss.cam) { const b = Story.boss.cam; tx = lerp(tx, b.x, b.k); tz = lerp(tz, b.z, b.k); }
     if (!(Script.look && Script.look.free)) {
       const xlo = hw - 1, xhi = R.w + 1 - hw; tx = xlo > xhi ? R.w / 2 : clamp(tx, xlo, xhi);
-      const zlo = hd - 3.6, zhi = R.d + 0.9 - hd; tz = zlo > zhi ? (zlo + zhi) / 2 : clamp(tz, zlo, zhi);
+      const zlo = hd - (R.north || 3.6), zhi = R.d + 0.9 - hd; tz = zlo > zhi ? (zlo + zhi) / 2 : clamp(tz, zlo, zhi);
     }
     if (!c.init) { c.x = tx; c.z = tz; c.init = true; }
     const k = 1 - Math.exp(-el * 3.5); c.x += (tx - c.x) * k; c.z += (tz - c.z) * k;
@@ -16453,7 +16966,7 @@ const Game = {
     cam.lookAt(qx + sx, ty, qz + sz);
     // depth of field: sharp across the whole room, soft only beyond it and in the nearest band
     const u = Gfx.mats.comp.uniforms;
-    u.uFocusFar.value = dist + R.d * CAM.cos + 4; u.uFocusNear.value = dist - 4; u.uDof.value = 1;
+    u.uFocusFar.value = dist + R.d * CAM.cos + 4; u.uFocusNear.value = dist - 4 - Math.abs(c.oz) * 1.1 - (H.y || 0); u.uDof.value = 1;   // whoever you are is always sharp
     return dist;
   },
 
@@ -16477,7 +16990,7 @@ const Game = {
     Magic.draw(t); Fx.draw();
     Gfx.frame(renderEra, this.era, t);
     Ui.draw(el);
-    if (this.fade > 0) { const v = Scr.view; Ui.fill('#000', v.x, v.y, v.w, v.h, Math.min(1, this.fade)); }
+    if (this.fade > 0 && !Ui.page) { const v = Scr.view; Ui.fill('#000', v.x, v.y, v.w, v.h, Math.min(1, this.fade)); }
   }
 };
 
@@ -16499,7 +17012,7 @@ function boot() {
   });
   window.addEventListener('pagehide', () => { if (Game.state === 'play') saveNow('pagehide'); });
   window.BM3 = {
-    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, Toys, Wardrobe, Secrets, Look, WEAR,
+    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan,
     audit: () => Ui.audit, hits: () => Ui.hits.map(h => ({ id: h.id, x: h.x, y: h.y, w: h.w, h: h.h })),
     tap(id) { const h = Ui.hits.find(q => q.id === id); if (!h) return false; if (h.fn) h.fn(); return true; },
     newGame(n) { Game.slot = n || 0; S = newSave(Game.slot); Game.startPlay(true); },
