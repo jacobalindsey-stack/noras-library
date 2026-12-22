@@ -410,6 +410,14 @@ export const S = {
     [262, 330, 392, 523, 659, 784].forEach(f => { tone(t + 1.0, f, 3.2, 'triangle', 0.07, d, 0.05, 0.6); tone(t + 1.0, f * 2, 2.4, 'sine', 0.025, d, 0.05); });
     noise(t + 0.9, 2.5, 'highpass', 7000, 0.7, 0.05, d, 0.2);
   },
+  // a firework over the North Pole: a thud far off, a pop, then crackle
+  firework(pos) {
+    if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 60, roll: 0.5, wet: 0.7 });
+    noise(t, 0.35, 'lowpass', 300, 0.8, 0.5, d, 0.002); tone(t, 90, 0.3, 'sine', 0.4, d);
+    for (let i = 0; i < 9; i++) noise(t + 0.15 + Math.random() * 0.6, 0.03, 'highpass', 3000 + Math.random() * 3000, 1, 0.16, d, 0.001);
+  },
+  // a sled landing in a snowdrift, or a snowman going poof
+  poof(pos, k = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 4, wet: 0.4 }); const n = noise(t, 0.5, 'lowpass', 1800, 0.7, 0.4 * k, d, 0.005); n.bf.frequency.exponentialRampToValueAtTime(300, t + 0.45); tone(t, 110, 0.18, 'sine', 0.3 * k, d); },
   // a gust in the storm
   gust() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.4 }); const n = noise(t, 2.2, 'bandpass', 250, 0.9, 0.35, d, 0.5, 0.4); n.bf.frequency.exponentialRampToValueAtTime(900, t + 1.0); n.bf.frequency.exponentialRampToValueAtTime(220, t + 2.2); },
 };
@@ -479,6 +487,48 @@ export class SleighBells extends Loop {
   constructor() { super(); this.acc = 0; this.rate = 0; this.pos = null; }
   set(rate, pos) { this.rate = rate; this.pos = pos; }
   tick(dt) { if (!ok() || this.rate <= 0) return; this.acc += dt * this.rate; if (this.acc >= 1) { this.acc = Math.min(1, this.acc - 1); S.jingle(this.pos, 0.45 + Math.random() * 0.2, 4); } }
+}
+// the sled's runners: a soft hiss on snow, a thin sing on ice, a wooden rumble in the workshop
+export class Runners extends Loop {
+  constructor() { super(); this.rebuild(); }
+  rebuild() {
+    if (!ctx) return; this.kill && this.kill();
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.7;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240;
+    const g = ctx.createGain(); g.gain.value = 0; const g2 = ctx.createGain(); g2.gain.value = 0;
+    s.connect(bp); bp.connect(g); g.connect(amb); s.connect(lp); lp.connect(g2); g2.connect(amb);
+    s.start(); this.n = { s, bp, lp, g, g2 };
+    this.kill = () => { try { s.stop(); } catch (e) {} };
+  }
+  set(speed, surf, air) {
+    if (!ctx || !this.n || !due(this, 80)) return; const t = ctx.currentTime, k = Math.min(1, speed / 40), on = air ? 0 : 1;
+    const f = surf === 'ice' ? 4200 : surf === 'wood' ? 900 : 1700;
+    this.n.bp.frequency.setTargetAtTime(f * (0.8 + k * 0.4), t, 0.1); this.n.bp.Q.setTargetAtTime(surf === 'ice' ? 2.4 : 0.7, t, 0.1);
+    this.n.g.gain.setTargetAtTime(on * (0.02 + k * 0.08) * (surf === 'wood' ? 0.5 : 1), t, 0.08);
+    this.n.g2.gain.setTargetAtTime(on * (surf === 'wood' ? 0.22 : 0.05) * (0.3 + k), t, 0.08);
+  }
+  mute() { if (!ctx || !this.n) return; const t = ctx.currentTime; this.n.g.gain.setTargetAtTime(0, t, 0.1); this.n.g2.gain.setTargetAtTime(0, t, 0.1); }
+}
+// the giant snowball rolling down behind the sled: a deep rumble that grows as it gets close
+export class Rumble extends Loop {
+  constructor() { super(); this.rebuild(); }
+  rebuild() {
+    if (!ctx) return; this.kill && this.kill();
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 140; lp.Q.value = 0.9;
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 38;
+    const g = ctx.createGain(); g.gain.value = 0; const og = ctx.createGain(); og.gain.value = 0;
+    s.connect(lp); lp.connect(g); g.connect(amb); o.connect(og); og.connect(amb);
+    s.start(); o.start(); this.n = { s, o, lp, g, og };
+    this.kill = () => { try { s.stop(); o.stop(); } catch (e) {} };
+  }
+  set(level, size = 5) {
+    if (!ctx || !this.n || !due(this, 90)) return; const t = ctx.currentTime;
+    this.n.g.gain.setTargetAtTime(level * 0.55, t, 0.2); this.n.og.gain.setTargetAtTime(level * 0.25, t, 0.2);
+    this.n.lp.frequency.setTargetAtTime(220 - Math.min(size, 10) * 9, t, 0.3); this.n.o.frequency.setTargetAtTime(30 + 20 / Math.max(1, size) * 4 + Math.sin(t * 7) * 3, t, 0.1);
+  }
+  mute() { if (!ctx || !this.n) return; const t = ctx.currentTime; this.n.g.gain.setTargetAtTime(0, t, 0.4); this.n.og.gain.setTargetAtTime(0, t, 0.4); }
 }
 export function tickLoops(dt) { loops.forEach(l => l.tick && l.tick(dt)); }
 export function stopLoops(filter) { [...loops].forEach(l => { if (!filter || filter(l)) l.stop(); }); }

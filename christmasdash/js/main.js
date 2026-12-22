@@ -27,6 +27,7 @@ import * as HOF from './scores.js';
 import { Chimneys } from './drop.js';
 import { World } from './world.js';
 import { WrapRun } from './wrap.js';
+import { SledRun } from './sled.js';
 import { Together } from './online.js';
 import { $, clamp } from './util.js';
 
@@ -89,10 +90,10 @@ class Game {
         this.t += dt;
         if (this.mode === 'flight' || this.mode === 'title' || this.mode === 'story') this.flight.update(dt, this.t);
         else if (this.mode === 'house') this.house.update(dt, this.t);
-        else if (this.mode === 'wrap' && this.run && this.run.update) this.run.update(dt);
+        else if ((this.mode === 'wrap' || this.mode === 'sled') && this.run && this.run.update) this.run.update(dt);
       }
       if ((this.mode === 'flight' || this.mode === 'house') && this.save.started) this.save.play = (this.save.play || 0) + dt * steps;
-    }
+    } else if (this.mode === 'sled' && this.run && this.run.ended) this.run.update(dt); // fireworks keep going behind the score card
     if (this.mode !== 'wrap' && (!this.noRender || Math.floor(this.t * 10) % 20 === 0)) this.gfx.render(dt);
     musicTick(); tickLoops(dt);
   }
@@ -127,6 +128,7 @@ class Game {
       fame: () => this.hallOfFame(),
       book: () => this.book(),
       sleighs: () => this.slotPicker(),
+      sled: () => this.findSled(),
       settings: () => { this.titleEl.style.display = 'none'; this.ui.settings(() => { this.titleEl.style.display = ''; }); },
     }, sv.started ? this.slotLine(sv, this.slot) : null);
   }
@@ -247,7 +249,7 @@ class Game {
     this.ui.chapter({ title: c.title, name: c.name, text: tell(c.text), go: () => { this.paused = false; this.last = performance.now(); cb && cb(); } });
   }
   pause() {
-    if (this.mode === 'wrap' && this.run) { this.run.pause(); return; }
+    if ((this.mode === 'wrap' || this.mode === 'sled') && this.run) { this.run.pause(); return; }
     if (this.paused || !(this.mode === 'flight' || this.mode === 'house')) return;
     this.paused = true; this.input.onRelease();
     const resume = () => { this.paused = false; this.last = performance.now(); };
@@ -297,7 +299,7 @@ class Game {
     if (c === 'Escape' || c === 'KeyP') { if (this.paused) return; this.pause(); return; }
     if (c === 'Enter' && this.ui.padMenu(0, true)) return;
     if (this.paused) return;
-    if (this.mode === 'wrap') { this.run.key(c); return; }
+    if (this.mode === 'wrap' || this.mode === 'sled') { this.run.key(c); return; }
     if (this.mode === 'flight') {
       if (c === 'KeyX') this.press('roll');
       if (c === 'KeyC') this.press(this.flight.quest && this.flight.quest.canDrop && this.flight.quest.canDrop() ? 'drop' : 'dash');
@@ -317,7 +319,7 @@ class Game {
     if (this.ui.padMenu(b)) return;
     if (b === 9) { this.pause(); return; }
     if (this.paused) return;
-    if (this.mode === 'wrap') { this.run.pad(b); return; }
+    if (this.mode === 'wrap' || this.mode === 'sled') { this.run.pad(b); return; }
     if (this.mode === 'flight') {
       if (b === 0) { if (this.flight.elfy && this.flight.elfy.state === 'dash') this.flight.elfyTake(); else this.press('drop'); }
       if (b === 2) this.press('roll');
@@ -377,6 +379,12 @@ class Game {
   startRun(run) {
     this.ui.clearScreens(); this.titleEl = null; this.ui.primeSpeech();
     if (run.kind === 'wrap') { this.run = run; this.paused = false; this.ui.questChip(null); run.begin(); return; }
+    if (run.kind === 'sled') {
+      // the first time, the mountain takes a moment to build: do it behind a fade
+      this.run = run; this.paused = false; this.ui.questChip(null);
+      if ($('#fade').classList.contains('on')) run.begin(); else this.fadeTo(true, '', () => { if (this.run === run) run.begin(); });
+      return;
+    }
     if (!this.run) this.storySlot = this.slot;
     const a = SV.fresh('merry'); a.settings = this.settings; a.chapter = 5; a.unlocked = 3; a.team = run.team || 6; a.town = run.town;
     const own = SV.peek(this.slot); a.paint = run.paint || (own && own.paint) || 'classic'; a.paints = [a.paint]; a.magic = 0.4;
@@ -406,7 +414,7 @@ class Game {
   // back to the story save after a quick game
   endRun() {
     if (!this.run) return;
-    if (this.run.kind === 'wrap') { this.run.close(); this.run = null; return; }
+    if (this.run.kind === 'wrap' || this.run.kind === 'sled') { this.run.close(); this.run = null; return; }
     if (this.run.kind === 'net') this.net.clearRemotes();
     if (this.mode === 'house') this.house.exit();
     if (this.flight.race) { this.flight.race.end(); this.flight.race = null; }
@@ -444,7 +452,7 @@ class Game {
       html: `<div class="bigscore">${run.big ? run.big() : Math.round(run.score).toLocaleString('en-US')}</div>
         <div class="tally">${run.tally().map(([i, t]) => `<span>${i}</span><b>${t}</b>`).join('')}</div>
         ${prize.map(p => `<p class="prize">${p}</p>`).join('')}
-        ${place >= 0 ? `<div class="newbest">${place === 0 ? '🏆 New record!' : `🏆 #${place + 1} in the Hall of Fame`}</div>${this.ui.namePicker(picked)}` : this.bestLine(run.board)}`,
+        ${place >= 0 ? `<div class="newbest">${place === 0 ? '🏆 New record!' : `🏆 #${place + 1} in the Hall of Fame`}</div>${this.ui.namePicker(picked, run.who || undefined)}` : this.bestLine(run.board)}`,
       buttons: btns,
       onShow: c => this.ui.wireNamePicker(c, n => { picked = n; }),
     });
@@ -550,10 +558,19 @@ class Game {
       const locked = R.secret && !this.krampusReady();
       L.push({ k: 'race-' + k, name: R.name, what: R.intro.split('. ').slice(-1)[0].replace(/!$/, '!'), icon: icons[k], locked, how: 'Somebody shaggy is watching from the rooftops. Spot him three times...', turns: true, ...fm('race-' + k) });
     });
+    L.push({ k: 'sled', name: 'Sled Run', what: 'Down the North Pole on Santa\'s old sled. Watch out for the snowball!', icon: '🛷', locked: !this.meta.sled, how: 'Something old and wooden is buried in the snow on the title screen...', turns: true, ...fm('sled') });
     return L.concat(this.extraGames ? this.extraGames() : []);
+  }
+  // the little sled in the snow on the title: three taps and it's found
+  findSled() {
+    const first = !this.meta.sled;
+    if (first) { this.meta.sled = true; SV.storeMeta(this.meta); }
+    S.newThing(); S.ho(null, 0.8);
+    this.startRun(new SledRun(this, { found: first }));
   }
   makeRun(k, o = {}) {
     if (k === 'wrap') return new WrapRun(this, o);
+    if (k === 'sled') return new SledRun(this, o);
     if (k === 'drop' || k === 'quick') return new QuickRun(this, { ...o, kind: k, town: o.town ?? this.quickTown });
     if (k.startsWith('race-')) return new RaceRun(this, { ...o, key: k.slice(5) });
     return null;
@@ -588,7 +605,7 @@ class Game {
       if (T.i === 0) {
         this.ui.card({
           title: `${names[0]}: ${show(run)}`,
-          html: `<div class="tally">${run.tally().map(([ic, t]) => `<span>${ic}</span><b>${t}</b>`).join('')}</div><p class="turnnext">Now pass it to <b>${names[1]}</b>.<br>Mrs. Claus's plum sleigh is ready! 🤶</p>`,
+          html: `<div class="tally">${run.tally().map(([ic, t]) => `<span>${ic}</span><b>${t}</b>`).join('')}</div><p class="turnnext">Now pass it to <b>${names[1]}</b>.<br>Mrs. Claus's plum ${run.vehicle || 'sleigh'} is ready! 🤶</p>`,
           buttons: [{ label: `${names[1]}, go!`, cls: 'green', fn: () => { T.i = 1; this.fadeTo(true, '', () => { this.endRun(); T.next(); }); } }],
         });
         return;

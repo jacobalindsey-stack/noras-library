@@ -20,6 +20,7 @@ export const BOARDS = {
   'race-country': { name: 'Race · Befana\'s Rooftops', unit: 'time' },
   'race-krampus': { name: 'Race · Krampus Run', unit: 'time' },
   'wrap': { name: 'Toy Wrap', unit: 'pts' },
+  'sled': { name: 'Sled Run', unit: 'pts' },
   'together': { name: 'Present Drop together', unit: 'pts' },
 };
 const lowWins = b => (BOARDS[b] || {}).unit === 'time';

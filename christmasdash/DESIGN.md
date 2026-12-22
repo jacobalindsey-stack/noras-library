@@ -313,3 +313,55 @@ motion should be a bit smoother."
 - **Saved games.** Jacob found "sleighs" confusing for the save slots. Every screen now says saved games: the title button "💾 Saved games", the card "Saved games" with Game 1-3 (Empty for a free one), "Erase Game 2?", and in Settings "Erase this game". The save keys are unchanged. On upright phones the name gets the whole width and Play/Erase sit underneath.
 - **Flashlights.** The children's beam used to start at their eye height, so it looked like light from their mouths. The flashlight now lies along the right arm with its lens past the fist (`lens`, `lensGlow` in `makeKid()`); the spotlight and the visible beam start at the lens (`beamFrom()` in house.js, the bun's pebble phone in the burrow), the search pose holds the arm level with the beam's dip, the lens glows while it's on, and once a child sees Santa the beam turns to him and stays.
 - **Voices.** Santa's ho-ho-ho, his shh and the children's sounds were oscillators through filters and sounded synthetic. `js/voice.js` is a small formant synthesizer in the style of Dennis Klatt's: KLGLOTT88 throat pulses with jitter, shimmer and drifting pitch, breath noise that puffs with each pulse, a cascade of five resonances plus a nose branch (pole and zero) for m, and a band-passed hiss for sh. A sound is a `Score` of keyframed settings (pitch, voice, breath, resonances...) rendered once into samples. Santa: "HO ho HOOO" (sometimes "ho HOOO"), each with a breathy h and a firm voice onset, pitch hopping up and falling, rounding toward "oo", the last running out of air into a low, gravelly creak. Children (formants of a 6-9 year old, each take a slightly different size): a stirring "mm-hmm?" through the nose, a yawn (long breath in, the voice catching high and sliding down, lips closing to "mm"), and a caught gasp (a sharp breath in, a delighted "Oh!" or "Whoa!", a giggle). audio.js keeps a few takes of each (`say()`, made a few at a time after the first tap by `warmVoices()`), loudness matched to the old sounds. About 10 ms to make a take on a PC.
+
+## The secret Sled Run (Dec 22 2026)
+
+Jacob wanted a hidden level with a crazy adventure for Christmas Eve: a sled
+run at the North Pole. It is its own little game in `js/sled.js`.
+
+- **Finding it.** A small wooden sled pokes out of a snowdrift in the title's
+  bottom-left corner (`.secretsled`, drawn as an inline SVG in ui.js). The
+  first two taps wobble it and jingle; the third sends it skidding off and
+  starts the run (`findSled()`, which sets `meta.sled`, so it stays in Games).
+  Before that its Games entry is locked with a hint.
+- **The track.** A centre line made by turtle steps from `SEGS` (length,
+  turn, drop per metre, kind), sampled every metre and smoothed. The sled
+  sits at `s` metres along it and angle `a` round the trough (0 at the
+  bottom, + to the right); `Track.pt()` and `normal()` turn those into world
+  space. Forest, workshop and chase are open troughs with candy-striped or
+  wooden rims; the cave (`tube`) is a full circle, so the sled can go right
+  round. `KICKERS` lift the track and launch the sled at their lips (the
+  first is the frozen creek, with no floor, and always clears it); a hop just
+  before a lip still gets the whole launch.
+- **Steering.** The stick sets how fast the sled slides round the trough (9
+  m/s open, 12 in the tube) and the sled follows quickly; gravity and the
+  bends add a gentle drift, so it rides up the outside of turns. Forward
+  tucks for speed, back brakes; a tap, Space or A hops. The first version
+  used forces and felt like steering a bathtub: the walls were out of reach.
+- **Stretches.** Forest (lit trees, logs to hop, snowmen to smash), the ice
+  cave (candy canes spiral round the tube, crystals to smash, icicles at the
+  top to dodge), the toy workshop (present piles to smash, giant toy
+  soldiers, a wall of presents at the front door), the chase down the
+  mountain (rocks, trees, candy-cane boost pads, kickers) with the snowball:
+  it rolls off the workshop roof, grows, keeps its own pace, and if it
+  catches the sled it gulps it and spits it out ahead with a boost. Landing
+  zones after kickers are kept clear of things to crash into.
+- **Points.** Candy canes 10, presents 100, golden bells 250, each letter of
+  J O L L Y 500 (all five 2,500 more), smashes, barrel rolls 500, big air,
+  1,000 for a ride with no tumbles. A tumble slows the sled and spins Santa
+  into the snow; it never ends the run. A test bot proved every letter can
+  be reached (`CD.run.plan`).
+- **The end.** Off the ice cliff in slow motion, eight reindeer swoop in from
+  the side, golden reins hook on, and they fly out over the North Pole
+  village; rockets go up, and the snowball sails off the cliff and lands in
+  the square as a giant snowman. Then the score card.
+- **Look and sound.** A fixed light set (hemisphere, a moon that casts the
+  sled's shadow, the sled's lantern, a fill light for the cave) whose
+  colours and fog change by stretch; candy-cane lamp posts, light arches,
+  lantern posts, lit trees, the aurora. Runner sounds change with the
+  surface (snow hiss, ice sing, wooden rumble, `Runners`), the snowball
+  rumbles closer (`Rumble`), the music speeds up with the sled and goes up a
+  key for the chase, and the finale plays the wish song with fireworks.
+- **Players.** Its own Hall of Fame board; two players take turns (Player 2
+  is Mrs. Claus with plum runners). It runs on no save at all, so the story's
+  saved games are never touched.

@@ -34,6 +34,8 @@ export const ICON = {
   glass: '<svg viewBox="0 0 24 24"><path d="M6 2h12v2l-5 8 5 8v2H6v-2l5-8-5-8z" fill="#ffd34a" stroke="#7a4a24" stroke-width="1.4"/><path d="M8.5 19h7l-3.5-4z" fill="#c88a14"/></svg>',
   drop: '<svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="11" rx="1.5" fill="#fff"/><path d="M11 9h2v11h-2z" fill="#d42636"/><path d="M12 2v5M9 4.5l3 3 3-3" stroke="#fff" stroke-width="2" fill="none"/></svg>',
 };
+// the little sled in the snow on the title screen (the way into the Sled Run)
+const SLED_SVG = '<svg viewBox="0 0 64 40" width="64" height="40"><g transform="rotate(-14 32 20)"><path d="M6 27h40q8 0 8-8" fill="none" stroke="#d42636" stroke-width="3.4" stroke-linecap="round"/><path d="M8 21h38" stroke="#7a4a24" stroke-width="2" /><rect x="8" y="14" width="40" height="5" rx="1.5" fill="#c88a4c" stroke="#7a4a24" stroke-width="1.2"/><path d="M14 19v8M28 19v8M42 19v7" stroke="#d42636" stroke-width="2.4"/><circle cx="54" cy="18" r="2.4" fill="#f2b838"/></g></svg>';
 const STAR_URL = "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#ffd34a" stroke="#8a4a00" stroke-width="1.2" d="m12 2 3 7 7 .6-5.4 4.7 1.7 7.2L12 17.8 5.7 21.5l1.7-7.2L2 9.6 9 9z"/></svg>') + "')";
 const ELF_ICONS = ['squeak', 'hush', 'fix', 'snooze'];
 
@@ -259,10 +261,20 @@ export class UI {
       <div class="qtown"><button class="arw" data-a="prevTown" aria-label="Other town">◀</button><span><b>${o.town}</b><small>${o.best}</small></span><button class="arw" data-a="nextTown" aria-label="Other town">▶</button></div>
       <div class="row main"><button class="btn green tb" data-a="story"><b>📖 Story</b><small>${o.storyLine}</small></button><button class="btn ghost tb" data-a="games"><b>🎮 Games</b><small>Races &amp; more</small></button><button class="btn ghost tb" data-a="together"><b>🤝 Together</b><small>With Mrs. Claus</small></button></div>
       <div class="row"><button class="btn small ghost" data-a="fame">🏆 Hall of Fame</button><button class="btn small ghost" data-a="book">📖 Book</button>${o.any ? '<button class="btn small ghost" data-a="sleighs">💾 Saved games</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div>
-      <div class="kbd">Click or press Enter · works with a game controller too</div></div>`, 'title');
+      <div class="kbd">Click or press Enter · works with a game controller too</div></div>
+      <button class="secretsled" aria-label="Something in the snow">${SLED_SVG}<span class="drift"></span></button>`, 'title');
     $('.play', s).addEventListener('click', e => { e.stopPropagation(); S.click(); o.quick(); });
     const fc = $('.fscorner', s); if (fc) fc.addEventListener('click', e => { e.stopPropagation(); S.click(); this.toggleFull(); });
     s.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); o[b.dataset.a](); }));
+    // a sled poking out of a snowdrift: tap it, tap it again, and once more...
+    const sl = $('.secretsled', s); let taps = 0, tt = 0;
+    sl.addEventListener('click', e => {
+      e.stopPropagation(); const now = performance.now(); if (now - tt > 4000) taps = 0; tt = now; taps++;
+      sl.classList.remove('wob1', 'wob2'); void sl.offsetWidth;
+      if (taps === 1) { sl.classList.add('wob1'); S.jingle(null, 0.8, 4); }
+      else if (taps === 2) { sl.classList.add('wob2'); S.jingle(null, 1.2, 7); S.boing(null); }
+      else { sl.classList.add('gone'); S.whee(); setTimeout(() => o.sled(), 450); }
+    });
     return s;
   }
   // names for the Hall of Fame: the ones used before, or a new one

@@ -389,6 +389,15 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #wrap canvas{display:block}
 #wrap .wpause{position:absolute;top:calc(10px + var(--st,0px));right:calc(12px + var(--sr,0px));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:rgba(20,10,40,.6);color:#fff;font:700 18px Fredoka,sans-serif;cursor:pointer}
 .scrawl{font-family:var(--hand);font-weight:700;color:#ff9a4a;font-size:26px;line-height:1.25;transform:rotate(-3deg);margin:6px 0}
+/* the sled in the snow on the title: the way into the secret Sled Run */
+.secretsled{position:absolute;left:calc(10px + var(--sl));bottom:calc(4px + var(--sb));width:84px;height:54px;border:0;padding:0;background:none;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent;transform-origin:50% 90%}
+.secretsled svg{position:absolute;left:12px;bottom:10px;width:58px;height:36px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.secretsled .drift{position:absolute;left:0;right:0;bottom:0;height:26px;border-radius:50% 50% 6px 6px / 90% 90% 6px 6px;background:radial-gradient(ellipse at 40% 20%,#ffffff,#dfe8fb 60%,#b8c6ea);box-shadow:0 -2px 6px rgba(255,255,255,.35)}
+.secretsled.wob1{animation:sledwob .45s}.secretsled.wob2{animation:sledwob2 .6s}
+.secretsled.gone svg{animation:sledgo .5s ease-in forwards}
+@keyframes sledwob{25%{transform:rotate(-8deg)}60%{transform:rotate(6deg)}}
+@keyframes sledwob2{20%{transform:rotate(-12deg) translateY(-6px)}50%{transform:rotate(10deg) translateY(-10px)}80%{transform:rotate(-5deg)}}
+@keyframes sledgo{30%{transform:translate(-6px,-14px) rotate(-10deg)}100%{transform:translate(120vw,-30px) rotate(8deg)}}
 .pop{position:absolute;transform:translate(-50%,-50%);font-weight:700;font-size:calc(22px * var(--bs));color:#fff;text-shadow:0 2px 0 #3a0810,0 0 10px rgba(255,200,80,.8);pointer-events:none;animation:popup 1.1s ease-out forwards;white-space:nowrap}
 .pop.big{font-size:calc(30px * var(--bs));color:#ffe070}
 .pop.miss{color:#c8d4ff;font-size:calc(18px * var(--bs))}
