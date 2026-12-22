@@ -25,12 +25,42 @@ function init() {
 // iPhone: audio only starts from a finger lift or click, and the ring/silent
 // switch would mute it unless the page says it is playing media.
 export function unlock() {
+  gestured = true;
+  // a phone call, FaceTime or a lock can leave Safari's sound engine stuck for
+  // good: a fresh one made during a tap always works
+  if (ctx && stuck >= 2) rebuild();
   if (!init()) return;
+  if (!speechPrimed) { speechPrimed = true; wakeSpeech(); }
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
   try { const b = ctx.createBuffer(1, 1, 22050); const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) {}
   silentLoop();
+  setTimeout(health, 250);
 }
+let gestured = false, stuck = 0, lastTime = -1, speechPrimed = false;
+const soundSubs = new Set();
+export function onSoundState(f) { soundSubs.add(f); return () => soundSubs.delete(f); }
+// true while the browser is holding the sound back until somebody taps
+export const soundBlocked = () => prefs.sound && !(ctx && ctx.state === 'running' && stuck < 2);
+function rebuild() {
+  const song = mus && mus.name;
+  stopMusic();
+  try { ctx.close(); } catch (e) {}
+  ctx = null; stuck = 0; lastTime = -1;
+  if (song) setTimeout(() => music(song), 60);
+}
+// once a second: is the sound really running? (Safari can say "running" while
+// its clock stands still, or stay "interrupted" after a call)
+function health() {
+  if (ctx && gestured && document.visibilityState === 'visible') {
+    const bad = ctx.state !== 'running' || ctx.currentTime === lastTime;
+    lastTime = ctx.currentTime;
+    if (!bad) stuck = 0;
+    else { stuck++; try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  }
+  for (const f of [...soundSubs]) f();
+}
+setInterval(() => health(), 1000);
 let silentEl = null;
 function silentLoop() {
   if (silentEl || navigator.audioSession || !/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return;
@@ -362,22 +392,50 @@ function voiceFor(lang) {
   return v;
 }
 // onDone(ok) runs once when the voice finishes (ok = true) or can't speak (ok = false).
+// Safari often forgets to say that it finished (or that it never started), so
+// this also watches the voice itself and gives up after a sensible time.
+let talking = null; // kept here, or Safari throws the utterance away mid-sentence
 export function speak(text, onDone, lang = 'en') {
-  let done = false;
-  const finish = ok => { if (done) return; done = true; if (onDone) onDone(ok); };
+  let done = false, poll = 0;
+  const finish = ok => { if (done) return; done = true; clearInterval(poll); if (onDone) onDone(ok); };
   if (!('speechSynthesis' in window) || !prefs.sound || !text) { finish(false); return; }
   try {
-    speechSynthesis.cancel();
+    const S = speechSynthesis;
+    const busy = S.speaking || S.pending;
+    S.cancel();
     const v = voiceFor(lang);
     if (v === null && lang !== 'en') { finish(false); return; } // no voice for this language on this device
     const u = new SpeechSynthesisUtterance(text);
     u.lang = SPEECH[lang] || lang;
     if (v) u.voice = v;
     u.rate = 1.0; u.pitch = 1.05; u.volume = 1;
+    let started = false;
+    u.onstart = () => { started = true; };
     u.onend = () => finish(true);
     u.onerror = () => finish(false);
-    speechSynthesis.speak(u);
+    talking = u;
+    const go = () => {
+      if (done || talking !== u) { finish(false); return; }
+      const t0 = performance.now(), longest = 1500 + 115 * text.length;
+      let quiet = 0;
+      S.speak(u);
+      poll = setInterval(() => {
+        const el = performance.now() - t0;
+        if (S.speaking === true && !S.pending) started = true;
+        if (started && S.speaking === false && !S.pending) { if (++quiet >= 2) finish(true); } else quiet = 0;
+        if (!started && el > 1600 && S.speaking !== undefined) { try { S.cancel(); } catch (e) {} finish(false); }
+        else if (el > longest) finish(started);
+      }, 80);
+    };
+    if (busy) setTimeout(go, 90); else go();   // Safari drops a line spoken straight after a cancel
   } catch (e) { finish(false); }
+}
+function wakeSpeech() {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    if (speechSynthesis.speaking || speechSynthesis.pending) return;
+    const u = new SpeechSynthesisUtterance('a'); u.volume = 0; u.rate = 2; speechSynthesis.speak(u);
+  } catch (e) {}
 }
 // iPhone and iPad only let a page talk after it has talked during a tap.
 export function primeSpeech(text = '', lang = 'en') {
@@ -393,4 +451,4 @@ export function primeSpeech(text = '', lang = 'en') {
   } catch (e) {}
 }
 if ('speechSynthesis' in window) { try { speechSynthesis.onvoiceschanged = () => { voices = {}; }; } catch (e) {} }
-export function hush() { try { speechSynthesis.cancel(); } catch (e) {} }
+export function hush() { talking = null; try { speechSynthesis.cancel(); } catch (e) {} }

@@ -10,12 +10,15 @@ import { loadTopics, pickQuestions, markSeen } from './topics.js';
 import { setupForm, wireSetup } from './team.js';
 import { t, tn, lang, setLang, onLang, langSwitch, loc, qx, LANGS } from './i18n.js';
 
+import { howHTML, inviteLinks, canShare, shareInvite, copyInvite } from './guide.js';
+
 const T = t; // for the places where `t` is a team
 
 const SAVE = 'slaphappy.host.v1';
 const MAX_TEAMS = 8;
 const ms = s => s * 1000 * SPEED;
 const now = () => performance.now();
+const BEAT = 700;                 // one light of the 3-2-1 countdown
 
 export function savedShow() {
   try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && Date.now() - s.t < 3 * 3600e3 && isCode(s.room)) return s; } catch (e) {}
@@ -24,18 +27,23 @@ export function savedShow() {
 
 let H = null;
 
-export async function startHost(app, { fresh }) {
+// mode: 'solo'   just one player on this device
+//       'one'    everyone around this one device
+//       'screen' this is the big screen, phones are the buzzers
+//       'each'   everyone on their own device; this one plays too
+// far:  some of the players are somewhere else (shows the invite buttons)
+export async function startHost(app, { fresh, mode = 'screen', far = false }) {
   if (H) H.stop();
   H = {
-    app, room: null, key: null, link: null, net: 'connecting', netSince: now(), teams: [], topics: [],
+    app, mode, far, room: null, key: null, link: null, net: 'connecting', netSince: now(), teams: [], topics: [],
     settings: { count: 10, slap: 20, answer: 10, topics: null, voice: true },
     g: null, loop: null, screen: null, screens: new Set(), pingT: null, offLang: onLang(() => relang()),
-    stop() { clearInterval(this.loop); clearInterval(this.pingT); if (this.link) this.link.close(); SND.stopMusic(); SND.hush(); this.offLang(); },
+    stop() { clearInterval(this.loop); clearInterval(this.pingT); if (this.link) this.link.close(); SND.stopMusic(); SND.hush(); this.offLang(); clearTimeout(this.goT); if (this.offSound) this.offSound(); },
   };
   window.SLAP = window.SLAP || {}; window.SLAP.host = H;
   const s = !fresh && savedShow();
   if (s) {
-    H.room = s.room; H.key = s.key;
+    H.room = s.room; H.key = s.key; H.mode = s.mode || 'screen'; H.far = !!s.far;
     Object.assign(H.settings, s.settings || {});
     if (!H.settings.voiceSet) H.settings.voice = true;
     H.teams = (s.teams || []).map(t => ({ ...t, online: !!t.local }));
@@ -48,13 +56,32 @@ export async function startHost(app, { fresh }) {
   const ids = H.topics.map(t => t.id);
   H.settings.topics = (H.settings.topics || ids).filter(id => ids.includes(id));
   if (!H.settings.topics.length) H.settings.topics = ids.slice();
-  connect();
+  if (H.mode === 'solo' || H.mode === 'one') H.net = 'off'; else connect();
+  if (!H.teams.length) firstTeams();
   lobby();
   H.loop = setInterval(tick, 50);
+  H.offSound = SND.onSoundState(soundPill);
   H.pingT = setInterval(pingPhones, 4000);
   stayAwake();
   addEventListener('keydown', onKey);
   if (s && s.g && s.g.qs && s.g.i < s.g.qs.length) offerResume(s.g);
+  else if (H.mode === 'each' && !H.teams.length) addLocal(null, true);   // this device plays too: who are you?
+}
+
+// teams that are there before anyone joins
+function firstTeams() {
+  const add = name => { const tm = { id: 'l' + rid(10), name, sound: SND.BUZZERS[H.teams.length].id, score: 0, local: true, online: true }; tm.color = freeColor(COLORS[H.teams.length * 3].id, tm); H.teams.push(tm); };
+  if (H.mode === 'solo') add(t('you'));
+  if (H.mode === 'one') { add(randomName()); add(randomName(H.teams.map(x => x.name))); }
+}
+
+// Browsers keep a page silent until somebody taps it. Say so, on the screen.
+function soundPill() {
+  const scr = H && H.app.firstElementChild; if (!scr) return;
+  let el = $('.soundpill', scr);
+  const need = SND.soundBlocked();
+  if (!need) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'soundpill'; el.textContent = t('tap_sound'); scr.appendChild(el); }
 }
 
 // ---------- the relay ----------
@@ -81,15 +108,21 @@ function onNet(m) {
   } else if (m.t === 'peer') {
     const t = byId(m.id);
     if (m.on) { if (t) { t.online = true; sendView(t, true); } send(m.id, info()); }
-    else { if (t) t.online = false; H.screens.delete(m.id); if (H.g && H.g.readers && H.g.readers.delete(m.id)) readDone(); }
+    else { if (t) t.online = false; H.screens.delete(m.id); if (H.g && H.g.readers && H.g.readers.delete(m.id)) readDone(); cleared(m.id); }
     renderTeams();
   } else if (m.f && m.m) fromTeam(m.f, m.m);
 }
 
-function info() { return { t: 'info', taken: H.teams.map(t => t.color), names: H.teams.map(t => t.name), sounds: H.teams.map(t => t.sound), started: !!H.g }; }
+function info() { return { t: 'info', taken: H.teams.map(t => t.color), names: H.teams.map(t => t.name), sounds: H.teams.map(t => t.sound), started: !!H.g, each: H.mode === 'each' }; }
 function broadcastInfo() { send('*', info()); }
 
 function cleanName(n) { return String(n || '').trim().replace(/\s+/g, ' ').slice(0, 22) || randomName(H.teams.map(t => t.name)); }
+// two teams with one name would be hopeless to follow: the second gets a 2
+function ownName(n, self) {
+  const base = cleanName(n), used = H.teams.filter(x => x !== self).map(x => x.name.toLowerCase());
+  let s = base; for (let k = 2; used.includes(s.toLowerCase()); k++) s = base.slice(0, 19) + ' ' + k;
+  return s;
+}
 function freeColor(want, self) {
   const taken = H.teams.filter(t => t !== self).map(t => t.color);
   if (COLORS.some(c => c.id === want) && !taken.includes(want)) return want;
@@ -101,19 +134,22 @@ function fromTeam(id, msg) {
   // a watch screen finished reading the question aloud (in its own language)
   if (msg.t === 'read') { const g = H.g; if (g && g.readers && msg.r === g.seq && g.readers.delete(id)) readDone(); return; }
   let t = byId(id);
-  if (msg.t === 'pong') { if (t && isFinite(msg.s)) { const r = Math.max(0, now() - msg.s); t.rtt = t.rtt ? t.rtt * 0.6 + r * 0.4 : r; } return; }
+  if (msg.t === 'pong') { if (t && isFinite(msg.s)) { const r = Math.max(0, now() - msg.s); t.rtt = t.rtt ? t.rtt * 0.6 + r * 0.4 : r; const was = t.err; t.err = isFinite(msg.err) && msg.err !== null ? msg.err : null; if ((was == null) !== (t.err == null)) renderTeams(); } return; }
+  if (msg.t === 'clr') { const g = H.g; if (g && msg.r === g.seq && msg.a === g.att) cleared(id); return; }
   if (msg.t === 'join') {
     const sound = SND.BUZZERS.some(b => b.id === msg.sound) ? msg.sound : 'boing';
     if (!t) {
       if (H.teams.length >= MAX_TEAMS) { send(id, { t: 'full' }); return; }
-      t = { id, name: cleanName(msg.name), sound, score: 0, local: false, online: true };
+      t = { id, name: ownName(msg.name), sound, score: 0, local: false, online: true };
       t.color = freeColor(msg.color, t);
       H.teams.push(t);
       SND.play('join');
       setTimeout(() => SND.buzzer(t.sound), 280);
     } else {
-      t.name = cleanName(msg.name); t.sound = sound; t.color = freeColor(msg.color, t); t.online = true;
+      t.name = ownName(msg.name, t); t.sound = sound; t.color = freeColor(msg.color, t); t.online = true;
     }
+    t.full = !!msg.full; t.loud = !!msg.loud;   // shows the questions itself / reads them aloud
+    pingPhones();
     save(); renderTeams(); wiggle(t); broadcastInfo(); sendView(t, true);
     return;
   }
@@ -121,7 +157,9 @@ function fromTeam(id, msg) {
   if (msg.t === 'slap') {
     const g = H.g;
     if (!g || g.over) { SND.buzzer(t.sound); wiggle(t); sendFx({ k: 'buzz', id: t.id }); return; } // testing the buzzer in the lobby
-    if (g.phase === 'armed' && msg.r === g.seq && (msg.a || 1) === g.att && !g.paused) registerSlap(t, +msg.rt);
+    if (msg.r !== g.seq || (msg.a || 1) !== g.att || g.paused) return;
+    if (g.phase === 'count' && now() > g.goAt - 300) arm();   // that phone's light came on a hair before ours
+    if (g.phase === 'armed') registerSlap(t, +msg.rt);
   } else if (msg.t === 'pick') {
     const g = H.g;
     if (g && g.phase === 'up' && !g.paused && g.buzz === id && msg.r === g.seq && (msg.a || 1) === g.att) choose(msg.i);
@@ -146,13 +184,21 @@ function viewFor(t) {
   const said = g.pick && q ? inAll(q, x => `${LTR[g.pick.i]}: ${x.choices[g.pick.i]}`) : '';
   const tr = q ? Object.fromEntries(Object.entries(q.tr || {}).map(([id, x]) => [id, { q: x.q, choices: x.choices }])) : null;
   const mine = t.id === g.buzz, out = g.out.includes(t.id);
+  // a phone that is somebody's only screen gets the whole question
+  if (t.full && q && !['intro', 'howto', 'splash', 'final', 'over'].includes(g.phase)) {
+    const shown = g.revealed && ['result', 'answer'].includes(g.phase);
+    v.fq = { q: q.q, choices: q.choices, tr: q.tr || {}, gone: g.gone, fact: shown ? q.fact : '', right: shown ? q.answer : -1 };
+  }
+  const slap = () => ({ go: toShared(g.goAt), goIn: Math.round(g.goAt - now()), ms: slapMs(), steal: g.att > 1 });
   switch (g.phase) {
+    case 'howto': return { ...v, v: 'howto' };
     case 'intro': return { ...v, v: 'intro' };
     case 'splash': return { ...v, v: 'next' };
     case 'ready': return { ...v, v: 'get', voice: !!H.settings.voice };
     case 'steal': return out ? { ...v, v: 'sit' } : { ...v, v: 'get', steal: true };
-    case 'armed': return out ? { ...v, v: 'sit' } : { ...v, v: 'slap', ms: left(), steal: g.att > 1 };
-    case 'up': return mine ? { ...v, v: 'pick', ms: left(), q: q.q, choices: q.choices, tr, gone: g.gone } : { ...v, v: 'out', by, choosing: true };
+    case 'count': return out ? { ...v, v: 'sit' } : { ...v, v: 'count', ...slap() };
+    case 'armed': return out ? { ...v, v: 'sit' } : { ...v, v: 'slap', ...slap(), ms: left() };
+    case 'up': return mine ? { ...v, v: 'pick', ms: left(), q: q.q, choices: q.choices, tr, gone: g.gone } : { ...v, v: 'out', by, choosing: true, gap: gapOf(t) };
     case 'checking': return mine ? { ...v, v: 'pick', locked: g.pick.i, q: q.q, choices: q.choices, tr, gone: g.gone.filter(i => i !== g.pick.i) } : { ...v, v: 'out', by, said };
     case 'miss': {
       const more = q.choices.length - g.gone.length > 1 && H.teams.some(canPlay); // a steal is coming
@@ -178,12 +224,16 @@ function inAll(q, f) {
 function sendView(t, force) {
   if (H.mirror) return;
   const v = viewFor(t);
-  const k = JSON.stringify({ ...v, ms: 0 });
+  const k = JSON.stringify({ ...v, ms: 0, goIn: 0 });
   if (!force && t._k === k) return;
   t._k = k;
   if (t.local) renderPad(t, v);
   else if (t.online) send(t.id, v);
 }
+const slapMs = () => ms(H.g.att > 1 ? Math.min(H.settings.slap, 10) : H.settings.slap); // steals are quicker
+const toShared = at => H.link && at ? H.link.clock.shared(at) : null;
+// how much later than the winner this team slapped, in ms
+function gapOf(t) { const g = H.g, me = g.slaps.find(x => x.id === t.id), w = g.slaps.find(x => x.id === g.buzz); return me && w ? Math.max(1, Math.round(me.rt - w.rt)) : null; }
 function pushViews(force) { if (H.mirror) return; for (const t of H.teams) sendView(t, force); syncScreens(force); }
 
 // ---------- far-away screens: a live copy of the show ----------
@@ -192,10 +242,10 @@ function snapshot() {
   return {
     t: 'show', screen: H.screen, room: H.room,
     settings: { count: H.settings.count, slap: H.settings.slap, answer: H.settings.answer, topics: H.settings.topics, voice: !!H.settings.voice },
-    teams: H.teams.map(({ id, name, color, sound, score, local, online }) => ({ id, name, color, sound, score, local, online })),
+    teams: H.teams.map(({ id, name, color, sound, score, local, online, err }) => ({ id, name, color, sound, score, local, online, err: err == null ? null : 0 })),
     g: g ? {
       i: g.i, total: g.qs.length, seq: g.seq, att: g.att, phase: g.phase, dur: g.dur || 0, paused: !!g.paused, buzz: g.buzz, result: g.result,
-      revealed: !!g.revealed, over: !!g.over, slapped: g.slaps.map(x => x.id), out: g.out, gone: g.gone, pick: g.pick,
+      revealed: !!g.revealed, over: !!g.over, slapped: g.slaps.map(({ id, rt }) => ({ id, rt })), go: toShared(g.goAt), goIn: g.goAt ? Math.round(g.goAt - now()) : 0, endAt: g.paused || !g.end ? null : toShared(g.end), slapMs: slapMs(), out: g.out, gone: g.gone, pick: g.pick,
       left: g.paused ? Math.round(g.left || 0) : (g.end ? Math.max(0, Math.round(g.end - now())) : 0),
       q: q ? { id: q.id, q: q.q, choices: q.choices, answer: q.answer, answerText: q.answerText, fact: q.fact, bonus: q.bonus, tr: q.tr || {} } : null,
     } : null,
@@ -204,32 +254,25 @@ function snapshot() {
 function syncScreens(force) {
   if (!H || H.mirror || !H.screens || !H.screens.size) return;
   const s = snapshot();
-  const k = JSON.stringify({ ...s, g: s.g ? { ...s.g, left: 0 } : null });
+  const k = JSON.stringify({ ...s, g: s.g ? { ...s.g, left: 0, goIn: 0, go: 0, endAt: 0 } : null });
   if (!force && k === H._sk) return;
   H._sk = k;
   send([...H.screens], s);
 }
 function sendFx(fx) { if (H && !H.mirror && H.screens && H.screens.size) send([...H.screens], { t: 'fx', ...fx }); }
 
-// How long to wait after the first slap for slaps still on their way: long
-// enough for the slowest phone's connection (Croatia is a long way from home).
 function pingPhones() {
   if (!H || H.mirror) return;
   const s = Math.round(now());
   for (const t of H.teams) if (!t.local && t.online) send(t.id, { t: 'ping', s });
 }
-function slapWindow() {
-  const r = H.teams.filter(t => !t.local && t.online && t.rtt).map(t => t.rtt);
-  return Math.round(Math.min(700, Math.max(260, (r.length ? Math.max(...r) : 0) + 100)));
-}
-
 // ---------- saving, so a reload or a sleepy iPad doesn't end the show ----------
 let saveT = null;
 function save() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
     const g = H.g;
-    const s = { t: Date.now(), room: H.room, key: H.key, settings: H.settings,
+    const s = { t: Date.now(), room: H.room, key: H.key, mode: H.mode, far: H.far, settings: H.settings,
       teams: H.teams.map(({ id, name, color, sound, score, local }) => ({ id, name, color, sound, score, local })),
       g: g && !g.over ? { qs: g.qs, i: g.i, seq: g.seq } : null };
     try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) {}
@@ -245,19 +288,74 @@ const ICON = {
 };
 
 // ---------- the lobby ----------
-function joinURL() { return location.origin + location.pathname.replace(/index\.html$/, '') + '?join=' + H.room; }
+function joinURL() { return location.origin + location.pathname.replace(/index\.html$/, '') + '?join=' + H.room + (H.mode === 'each' && !H.mirror ? '&full=1' : ''); }
 function shortURL() { return (location.host + location.pathname.replace(/index\.html$/, '').replace(/\/$/, '')).replace(/^www\./, ''); }
 function qrSVG(text) {
   try { const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make(); return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { return ''; }
 }
 
+function settingsLine() {
+  const S = H.settings, tp = H.topics.filter(x => S.topics.includes(x.id));
+  return [t('n_questions', { n: S.count }), tp.length === 1 ? qx(tp[0]).title : tp.length === H.topics.length ? t('all_topics') : t('n_topics', { n: tp.length }), S.voice ? t('voice_on') : t('voice_off')].map(esc).join(', ');
+}
+function joinCard() {
+  const online = H.net !== 'off';
+  if (!online) return `<section class="join-card marquee howcard">${howHTML(H.mode === 'solo')}</section>`;
+  const how = H.mirror ? t('join_mirror') : H.mode === 'each' ? t('join_each') : t('join_phone');
+  return `<section class="join-card marquee chase${H.far ? ' far' : ''}">
+        <div class="how">${how}</div>
+        <div class="qr">${qrSVG(joinURL())}</div>
+        <div class="codebox">
+          <div class="url">${esc(shortURL())}</div>
+          <div class="code-label">${t('room_letters')}</div>
+          <div class="code${H.net === 'open' ? '' : ' pending'}">${H.room}</div>
+          <div class="netwarn"></div>
+        </div>
+        ${H.mirror ? '' : H.far ? inviteHTML() : `<button class="btn ghost small" data-act="far">${t('inv_open')}</button>`}
+      </section>`;
+}
+function inviteHTML() {
+  const id = H.invLang || lang(), L = inviteLinks(H.room, id);
+  return `<div class="invite">
+    <div class="inv-head"><b>${t('inv_title')}</b><div class="langs small">${LANGS.map(l => `<button class="lg${l.id === id ? ' on' : ''}" data-act="invlang" data-arg="${l.id}" aria-pressed="${l.id === id}">${l.short}</button>`).join('')}</div></div>
+    <div class="inv-btns"><a class="btn pink small" href="${esc(L.sms)}">${t('inv_sms')}</a><a class="btn pink small" href="${esc(L.mail)}">${t('inv_mail')}</a>${canShare() ? `<button class="btn ghost small" data-act="share">${t('inv_share')}</button>` : ''}<button class="btn ghost small" data-act="copy">${t('inv_copy')}</button></div>
+    <div class="farnote">${t('inv_note')}</div>
+  </div>`;
+}
+function settingsBox() {
+  const S = H.settings;
+  const ov = document.createElement('div');
+  ov.className = 'overlay set-ov';
+  const draw = () => {
+    const pool = H.topics.filter(x => S.topics.includes(x.id)).reduce((n, x) => n + x.questions.length, 0);
+    ov.innerHTML = `<div class="card marquee"><h2>${t('settings')}</h2>
+      <div class="optgroup"><div class="lbl">${t('topics')}</div><div class="topics">${H.topics.map(tp => `<button class="topic${S.topics.includes(tp.id) ? ' on' : ''}" data-act="topic" data-arg="${tp.id}"><span class="e">${esc(tp.emoji)}</span>${esc(qx(tp).title)} <small>${tp.questions.length}</small></button>`).join('') || `<span class="netwarn">${t('no_topics')}</span>`}</div></div>
+      <div class="row spread">
+      <div class="optgroup"><div class="lbl">${t('questions')}</div><div class="pills">${[10, 15, 20].map(n => `<button class="pill${S.count === n ? ' on' : ''}" data-act="count" data-arg="${n}" ${n > pool ? 'disabled style="opacity:.3"' : ''}>${n}</button>`).join('')}</div></div>
+      ${H.mode === 'solo' ? '' : `<div class="optgroup"><div class="lbl">${t('time_slap')}</div><div class="pills">${[10, 20, 30].map(n => `<button class="pill${S.slap === n ? ' on' : ''}" data-act="slaptime" data-arg="${n}">${n}s</button>`).join('')}</div></div>`}
+      <div class="optgroup"><div class="lbl">${t('read_aloud')}</div><div class="pills"><button class="pill${S.voice ? '' : ' on'}" data-act="voice" data-arg="0">${t('off')}</button><button class="pill${S.voice ? ' on' : ''}" data-act="voice" data-arg="1">${t('on')}</button></div></div>
+      </div>
+      <div class="row"><button class="btn gold" data-act="close">${t('done')}</button></div></div>`;
+  };
+  const upd = () => { SND.play('pop'); save(); draw(); syncScreens(); const l = $('.setline span', H.app); if (l) l.textContent = settingsLine(); };
+  draw();
+  H.app.firstElementChild.appendChild(ov);
+  const close = () => ov.remove();
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
+  bindTaps(ov, {
+    topic: id => { const on = S.topics.includes(id); if (on && S.topics.length === 1) return; S.topics = on ? (S.topics.length === H.topics.length ? [id] : S.topics.filter(x => x !== id)) : [...S.topics, id]; const pool = H.topics.filter(x => S.topics.includes(x.id)).reduce((n, x) => n + x.questions.length, 0); if (S.count > pool) S.count = 10; upd(); },
+    count: n => { S.count = +n; upd(); },
+    slaptime: n => { S.slap = +n; upd(); },
+    voice: n => { S.voice = n === '1'; S.voiceSet = true; upd(); if (S.voice) SND.primeSpeech(t('say_welcome'), lang()); },
+    close,
+  });
+}
+
 function lobby() {
   H.screen = 'lobby';
   H.g = null;
-  const S = H.settings;
-  const pool = H.topics.filter(t => S.topics.includes(t.id)).reduce((n, t) => n + t.questions.length, 0);
   H.app.innerHTML = `
-  <div class="screen host lobby">
+  <div class="screen host lobby m-${H.mode || 'screen'}">
     <div class="rays turn"></div>
     <header>
       <div class="mini-logo">Slap <b>Happy</b></div>
@@ -270,29 +368,16 @@ function lobby() {
       </div>
     </header>
     <div class="lobby-main">
-      <section class="join-card marquee chase">
-        <div class="how">${t('join_phone')}</div>
-        <div class="qr">${qrSVG(joinURL())}</div>
-        <div class="codebox">
-          <div class="url">${esc(shortURL())}</div>
-          <div class="code-label">${t('room_letters')}</div>
-          <div class="code${H.net === 'open' ? '' : ' pending'}">${H.room}</div>
-          <div class="netwarn"></div>
-          ${H.mirror ? '' : `<div class="farnote">${t('farnote')}</div>`}
-        </div>
-      </section>
-      <section class="teams-card">
-        <div class="teams-head"><h2>${t('teams')}</h2><div class="grow"></div><button class="btn ghost small" data-act="addlocal">${t('add_local')}</button></div>
+      ${joinCard()}
+      <section class="teams-card"${H.mode === 'solo' ? ' hidden' : ''}>
+        <div class="teams-head"><h2>${t('teams')}</h2><div class="grow"></div><button class="btn ghost small" data-act="addlocal">${H.mode === 'one' ? t('add_team') : t('add_local')}</button></div>
         <div class="podiums lobby-podiums scroll"></div>
       </section>
     </div>
     <footer class="lobby-foot">
-      <div class="optgroup"><div class="lbl">${t('topics')}</div><div class="topics">${H.topics.map(tp => `<button class="topic${S.topics.includes(tp.id) ? ' on' : ''}" data-act="topic" data-arg="${tp.id}"><span class="e">${esc(tp.emoji)}</span>${esc(qx(tp).title)} <small>${tp.questions.length}</small></button>`).join('') || `<span class="netwarn">${t('no_topics')}</span>`}</div></div>
-      <div class="optgroup"><div class="lbl">${t('questions')}</div><div class="pills">${[10, 15, 20].map(n => `<button class="pill${S.count === n ? ' on' : ''}" data-act="count" data-arg="${n}" ${n > pool ? 'disabled style="opacity:.3"' : ''}>${n}</button>`).join('')}</div></div>
-      <div class="optgroup"><div class="lbl">${t('time_slap')}</div><div class="pills">${[10, 20, 30].map(n => `<button class="pill${S.slap === n ? ' on' : ''}" data-act="slaptime" data-arg="${n}">${n}s</button>`).join('')}</div></div>
-      <div class="optgroup"><div class="lbl">${t('read_aloud')}</div><div class="pills"><button class="pill${S.voice ? '' : ' on'}" data-act="voice" data-arg="0">${t('off')}</button><button class="pill${S.voice ? ' on' : ''}" data-act="voice" data-arg="1">${t('on')}</button></div></div>
+      <button class="setline" data-act="settings"><span>${settingsLine()}</span><b>${t('change')}</b></button>
       <div class="grow"></div>
-      <button class="btn big gold start" data-act="start">${t('start')}</button>
+      <button class="btn big gold start" data-act="start"></button>
     </footer>
     ${H.mirror ? `<div class="mirror-wait">${t('waiting_host')}</div>` : ''}
   </div>`;
@@ -305,15 +390,18 @@ function lobby() {
     exit: () => H.mirror ? leaveMirror() : confirmBox(t('leave_q'), t('leave_note'), t('leave'), () => { endShow(); }),
     addlocal: () => addLocal(),
     remove: id => { const t = byId(id); if (!t) return; if (!t.local) H.link.send({ kick: id }); H.teams = H.teams.filter(x => x !== t); SND.play('pop'); save(); renderTeams(); broadcastInfo(); },
-    topic: id => { const on = S.topics.includes(id); if (on && S.topics.length === 1) return; S.topics = on ? S.topics.filter(x => x !== id) : [...S.topics, id]; SND.play('pop'); save(); lobby(); },
-    count: n => { S.count = +n; SND.play('pop'); save(); lobby(); },
-    slaptime: n => { S.slap = +n; SND.play('pop'); save(); lobby(); },
-    voice: n => { S.voice = n === '1'; S.voiceSet = true; SND.play('pop'); save(); lobby(); if (S.voice) SND.primeSpeech(t('say_welcome'), lang()); },
+    settings: () => settingsBox(),
+    rename: id => { const x = byId(id); if (x && !H.mirror) addLocal(x); },
+    far: () => { H.far = true; SND.play('pop'); save(); lobby(); },
+    invlang: id => { H.invLang = id; SND.play('pop'); lobby(); },
+    share: () => shareInvite(H.room, H.invLang || lang()),
+    copy: async (a, b) => { const ok = await copyInvite(H.room, H.invLang || lang()); b.textContent = ok ? t('inv_copied') : inviteLinks(H.room, lang()) && H.room; },
     start: () => startGame(),
   });
   wirePads(scr);
   renderTeams();
   renderNet();
+  soundPill();
   SND.music('lobby');
 }
 
@@ -331,7 +419,9 @@ function podiumHTML(t, { lobbyMode } = {}) {
     <div class="p-light"></div>
     ${lobbyMode ? `<button class="p-x" data-act="remove" data-arg="${t.id}" aria-label="${T('remove', { name: esc(t.name) })}">×</button><span class="p-sound">${b ? b.e : ''}</span>` : ''}
     <span class="p-off">${T('phone_asleep')}</span>
-    <div class="p-name">${esc(t.name)}</div>
+    <span class="p-rt"></span>
+    <div class="p-name"${lobbyMode && t.local && !H.mirror ? ` data-act="rename" data-arg="${t.id}"` : ''}>${esc(t.name)}</div>
+    ${lobbyMode && !t.local && t.online ? `<div class="p-sync${t.err == null ? '' : ' ok'}">${t.err == null ? T('syncing') : T('in_sync')}</div>` : ''}
     <div class="p-score">${t.score}</div>
     <div class="p-act"></div>
   </div>`;
@@ -341,7 +431,7 @@ function renderTeams() {
   if (H.screen === 'lobby') {
     const box = $('.lobby-podiums', H.app); if (!box) return;
     box.innerHTML = H.teams.length ? H.teams.map(t => podiumHTML(t, { lobbyMode: true })).join('') : `<div class="empty-teams">${T('empty_teams')}</div>`;
-    const start = $('[data-act="start"]', H.app); if (start) start.disabled = !H.teams.length;
+    const start = $('[data-act="start"]', H.app); if (start) { start.disabled = !H.teams.length; start.textContent = H.teams.length ? t('start') : t('wait_team'); }
     if (!H.mirror) for (const t of H.teams) if (t.local) renderPad(t, viewFor(t));
   } else if (H.screen === 'show') {
     const foot = $('.show-foot .podiums', H.app); if (!foot) return;
@@ -372,15 +462,16 @@ function wirePads(scr) {
   scr.addEventListener('pointerup', e => {
     const c = e.target.closest('.choice.tappable'); if (H.mirror || !c) return;
     const g = H.g;
-    if (g && g.phase === 'up' && !g.paused) { const t = byId(g.buzz); if (t && t.local) choose(+c.dataset.i); }
+    if (g && !g.paused) { const t = H.mode === 'solo' ? H.teams[0] : byId(g.buzz); if (t && t.local) choose(+c.dataset.i); }
   });
 }
 function padSlap(t) {
   if (H.mirror) return;
   const g = H.g;
   if (!g) { SND.buzzer(t.sound); wiggle(t); sendFx({ k: 'buzz', id: t.id }); return; }
+  if (g.phase === 'armed' && now() < (t.lockUntil || 0)) { SND.play('early'); return; }   // slapped too early: a short time-out
   if (g.phase === 'armed' && !g.paused && canPlay(t) && !g.slaps.some(s => s.id === t.id)) { SND.buzzer(t.sound); haptic('slap'); registerSlap(t, now() - g.armedAt); renderPad(t, viewFor(t)); }
-  else if (g.phase === 'ready' || g.phase === 'splash' || g.phase === 'steal') { SND.play('early'); }
+  else if (g.phase === 'ready' || g.phase === 'splash' || g.phase === 'steal' || g.phase === 'count') { SND.play('early'); t.lockUntil = now() + 800; }
 }
 function renderPad(t, v) {
   const p = $(`.podium[data-id="${t.id}"] .p-act`, H.app); if (!p) return;
@@ -388,7 +479,7 @@ function renderPad(t, v) {
   let h = '';
   switch (v.v) {
     case 'lobby': h = `<button class="p-tap" data-pad="test">${T('test')}</button>`; break;
-    case 'next': case 'get': case 'intro': h = `<button class="p-tap calm" data-pad="slap">${v.steal ? T('steal_coming') : T('wait_for_it')}</button>`; break;
+    case 'next': case 'get': case 'intro': case 'howto': case 'count': h = H.mode === 'solo' ? '' : `<button class="p-tap calm" data-pad="slap">${v.steal ? T('steal_coming') : T('wait_for_it')}</button>`; break;
     case 'slap': h = g && g.slaps.some(s => s.id === t.id) ? `<button class="p-tap calm" disabled>${T('slapped')}</button>` : `<button class="p-tap live" data-pad="slap">${T('slap')}</button>`; break;
     case 'pick': h = v.locked === undefined ? `<span class="p-hint">${T('tap_answer')}</span>` : `<span class="p-hint">${LTR[v.locked]}!</span>`; break;
     case 'sit': h = `<span class="p-hint">${T('sitting_out')}</span>`; break;
@@ -397,18 +488,20 @@ function renderPad(t, v) {
   if (p.innerHTML !== h) p.innerHTML = h;
 }
 
-function addLocal() {
-  if (H.teams.length >= MAX_TEAMS) return;
+function addLocal(edit, first) {
+  if (!edit && H.teams.length >= MAX_TEAMS) return;
+  const others = H.teams.filter(x => x !== edit);
   const ov = document.createElement('div');
   ov.className = 'overlay';
-  ov.innerHTML = `<div class="card marquee"><div class="join">${setupForm({ title: T('team_here'), takenColors: H.teams.map(t => t.color), takenNames: H.teams.map(t => t.name), takenSounds: H.teams.map(t => t.sound), button: T('add_team') })}<button class="btn ghost small back" data-act="cancel">${T('cancel')}</button></div></div>`;
+  ov.innerHTML = `<div class="card marquee"><div class="join">${setupForm({ title: first ? T('your_team') : T('team_here'), ...(edit || {}), takenColors: others.map(t => t.color), takenNames: others.map(t => t.name), takenSounds: others.map(t => t.sound), button: first ? T('ready') : edit ? T('done') : T('add_team') })}${first ? '' : `<button class="btn ghost small back" data-act="cancel">${T('cancel')}</button>`}</div></div>`;
   H.app.firstElementChild.appendChild(ov);
   bindTaps(ov, { cancel: () => ov.remove() });
-  ov.addEventListener('pointerdown', e => { if (e.target === ov) ov.remove(); });
+  ov.addEventListener('pointerdown', e => { if (e.target === ov && !first) ov.remove(); });
   wireSetup(ov, {
     takenNames: () => H.teams.map(t => t.name),
     onReady: ({ name, color, sound }) => {
-      const t = { id: 'l' + rid(10), name: cleanName(name), sound, score: 0, local: true, online: true };
+      if (edit) { Object.assign(edit, { name: ownName(name, edit), sound, color: freeColor(color, edit) }); ov.remove(); save(); renderTeams(); broadcastInfo(); return; }
+      const t = { id: 'l' + rid(10), name: ownName(name), sound, score: 0, local: true, online: true };
       t.color = freeColor(color, t);
       H.teams.push(t);
       ov.remove();
@@ -468,13 +561,35 @@ function startGame({ resume, again } = {}) {
   }
   H.g = { qs, i, seq: seq + 1, att: 1, phase: 'intro', end: 0, onEnd: null, paused: false, left: 0, buzz: null, slaps: [], out: [], gone: [], pick: null, decideT: null, result: null, armedAt: 0, lastTick: -1, over: false };
   buildShow();
+  if (!resume && !again && !seenHow()) { howto(); broadcastInfo(); save(); return; }
+  intro();
+  broadcastInfo();
+  save();
+}
+const HOW = 'slaphappy.howto.v1';
+function seenHow() { try { return localStorage.getItem(HOW) === (H.mode === 'solo' ? 'solo' : 'all') || localStorage.getItem(HOW) === 'both'; } catch (e) { return true; } }
+// the first show on this device opens with the three rules, on every screen
+function howto() {
+  try { const w = H.mode === 'solo' ? 'solo' : 'all', had = localStorage.getItem(HOW); localStorage.setItem(HOW, had && had !== w ? 'both' : w); } catch (e) {}
+  SND.stopMusic();
+  setPhase('howto', ms(14), intro);
+  howCard();
+}
+function howCard() {
+  const scr = H.app.firstElementChild; if (!scr || $('.how-ov', scr)) return;
+  const ov = document.createElement('div');
+  ov.className = 'overlay how-ov';
+  ov.innerHTML = `<div class="card marquee">${howHTML(H.mode === 'solo')}<div class="row"><button class="btn big gold" data-act="ok">${t('got_it')}</button></div></div>`;
+  scr.appendChild(ov);
+  bindTaps(ov, { ok: () => { if (H.g && H.g.phase === 'howto') intro(); } });
+}
+function intro() {
+  $$('.how-ov', H.app).forEach(el => el.remove());
   setPhase('intro', ms(3.4), nextQuestion);
   splash([['3', '']]);
   SND.stopMusic();
   [0, 1, 2].forEach(k => setTimeout(() => { if (!H || !H.g || H.g.phase !== 'intro') return; splash([[String(3 - k), '']]); SND.play('beep'); }, ms(k * 1)));
   setTimeout(() => { if (!H || !H.g || H.g.phase !== 'intro') return; splash([[t('go'), 'pink']]); SND.play('go'); }, ms(3));
-  broadcastInfo();
-  save();
 }
 
 function setPhase(name, dur, onEnd) {
@@ -487,13 +602,14 @@ function setPhase(name, dur, onEnd) {
   g.lastTick = -1;
   renderShow();
   pushViews();
+  if (H.screen === 'show') fitStage();      // the pads may have changed size
 }
 
 function nextQuestion() {
   const g = H.g;
   g.i++;
   if (g.i >= g.qs.length) { final(); return; }
-  g.seq++; g.att = 1; g.buzz = null; g.slaps = []; g.out = []; g.gone = []; g.pick = null; g.result = null; g.revealed = false;
+  g.seq++; g.att = 1; g.buzz = null; g.slaps = []; g.wait = null; g.goAt = 0; clearTimeout(H.goT); g.out = []; g.gone = []; g.pick = null; g.result = null; g.revealed = false;
   clearTimeout(g.decideT); g.decideT = null;
   const q = g.qs[g.i];
   markSeen([q.id]);
@@ -515,41 +631,71 @@ const longest = q => Math.max(q.q.length, ...Object.values(q.tr || {}).map(x => 
 function readTime(q) {
   const all = [q, ...Object.values(q.tr || {})];
   const len = Math.max(...all.map(x => x.q.length + (x.choices ? x.choices.join('').length * 0.6 : 0)));
-  return Math.min(6000, Math.max(2500, 1200 + 32 * len));
+  return Math.min(5000, Math.max(1600, 300 + 30 * len));   // the 3-2-1 comes on top of this
 }
 function readQuestion(q) {
   const g = H.g, seq = g.seq, started = now();
   g.readers = new Set(); g.hostAt = null;
-  if (!H.settings.voice) { setPhase('ready', readTime(q) * SPEED, arm); return; }
+  if (!H.settings.voice) { setPhase('ready', readTime(q) * SPEED, countIn); return; }
   const mine = qx(q).q;
-  const guess = 900 + 70 * mine.length;                     // how long this voice should take
-  const fallback = Math.min(14000, Math.max(4000, (900 + 70 * longest(q)) * 1.5 + 1500));
-  g.readers = new Set(H.screens);
-  setPhase('ready', fallback * SPEED, arm);
+  const guess = 600 + 45 * mine.length;                     // even a quick voice needs this long
+  const fallback = Math.min(20000, 4000 + 115 * longest(q));
+  // everyone who reads aloud somewhere else: watch screens, and phones that are somebody's only screen
+  g.readers = new Set([...H.screens, ...H.teams.filter(x => x.full && x.loud && x.online).map(x => x.id)]);
+  setPhase('ready', fallback * SPEED, countIn);
   SND.speak(mine, ok => {
     if (!H || H.g !== g || g.seq !== seq || g.phase !== 'ready') return;
     const took = now() - started;
     // a voice that "finished" far too fast didn't really speak: give reading time instead
-    g.hostAt = ok && took > guess * 0.4 ? Math.max(started + 2500 * SPEED, now() + 350 * SPEED) : started + readTime(q) * SPEED;
+    g.hostAt = ok && took > guess * 0.4 ? now() + 120 * SPEED : started + readTime(q) * SPEED;
+    // never keep everyone waiting long for a far-away screen that has gone quiet
+    g.end = Math.min(g.end, Math.max(g.hostAt, now()) + 5000 * SPEED);
     readDone();
   }, lang());
 }
-// unlock once this screen and every watch screen have finished reading
+// on to the countdown once this screen and every other reader have finished
 function readDone() {
   const g = H.g;
   if (!g || g.phase !== 'ready' || g.paused || g.hostAt == null || (g.readers && g.readers.size)) return;
-  g.end = Math.min(g.end, Math.max(g.hostAt, now() + 350 * SPEED));
+  g.end = Math.min(g.end, Math.max(g.hostAt, now() + 60 * SPEED));
 }
+
+// 3, 2, 1, SLAP. The moment of the "slap" is fixed here, on the clock every
+// device shares, and sent out well before it comes. Each phone and screen then
+// counts down by itself and lights up at that same moment, so a slow
+// connection can't make anybody's buzzer late.
+function countIn() {
+  const g = H.g;
+  SND.hush();
+  if (H.mode === 'solo') { soloUp(); return; }
+  const slow = Math.max(0, ...H.teams.filter(x => !x.local && x.online).map(x => x.rtt || 0));
+  const lead = Math.min(900, 100 + slow);                  // time for the news to reach the farthest phone
+  g.goAt = now() + (lead + 3 * BEAT) * SPEED;
+  g.lamp = 0;
+  setPhase('count', g.goAt - now() + 400, arm);            // the clock's own end is only a safety net
+  clearTimeout(H.goT);
+  H.goT = setTimeout(() => { if (H && H.g === g && g.phase === 'count' && !g.paused) arm(); }, Math.max(0, g.goAt - now()));
+}
+// how many of the three lights are on
+function lampsAt(goAt) { const left = goAt - now(); return left <= 0 ? 4 : Math.max(0, 3 - Math.floor(left / (BEAT * SPEED))); }
 
 function arm() {
   const g = H.g;
-  g.armedAt = now();
-  SND.hush();
-  const secs = g.att > 1 ? Math.min(H.settings.slap, 10) : H.settings.slap; // steals are quicker
-  setPhase('armed', ms(secs), () => { if (g.slaps.length) decide(); else timeUp(); });
+  clearTimeout(H.goT);
+  g.armedAt = g.goAt;
+  g.wait = null;
+  setPhase('armed', slapMs(), () => { if (g.slaps.length) decide(); else timeUp(); });
   SND.play('ding');
   SND.music('think');
   goFlash();
+}
+// playing alone there's nobody to beat to the buzzer: the choices open up and
+// a quick answer is worth more
+function soloUp() {
+  const g = H.g;
+  g.buzz = H.teams[0].id;
+  setPhase('up', ms(15), () => missed());
+  SND.play('ding'); SND.music('think');
 }
 function goFlash() {
   const scr = H.app.firstElementChild; if (!scr) return;
@@ -559,15 +705,33 @@ function goFlash() {
   setTimeout(() => f.remove(), 900);
 }
 
-// Slaps are judged by reaction time (from when each buzzer lit up to the
-// slap), not by arrival, so a phone on slower Wi-Fi isn't cheated. The big
-// screen waits a quarter second after the first slap to hear from the rest.
+// Slaps are timed on each phone, from the shared "go" to the finger, so the
+// winner is whoever really slapped first, not whose message arrived first.
+// After the first slap the big screen asks every other phone "anything from
+// you?". Messages arrive in order, so once they've all answered, nobody's
+// earlier slap can still be on its way.
 function registerSlap(t, rt) {
   const g = H.g;
   if (g.phase !== 'armed' || !canPlay(t) || g.slaps.some(s => s.id === t.id)) return;
   if (!isFinite(rt) || rt < 0) rt = now() - g.armedAt;
   g.slaps.push({ id: t.id, rt: Math.min(rt, 600000), at: now() });
-  if (!g.decideT) g.decideT = setTimeout(decide, slapWindow());
+  if (!g.wait) {
+    SND.stopMusic(); SND.play('thunk');
+    askSlaps();
+  } else cleared(t.id);
+}
+function askSlaps() {
+  const g = H.g;
+  g.wait = new Set(H.teams.filter(x => !x.local && x.online && canPlay(x) && !g.slaps.some(s => s.id === x.id)).map(x => x.id));
+  clearTimeout(g.decideT);
+  if (!g.wait.size) { decide(); return; }
+  send([...g.wait], { t: 'chk', r: g.seq, a: g.att });
+  g.decideT = setTimeout(decide, 1200);                    // a phone that has gone quiet doesn't hold up the show
+}
+function cleared(id) {
+  const g = H.g;
+  if (!g || !g.wait || g.phase !== 'armed' || g.paused || !g.wait.delete(id) || g.wait.size) return;
+  decide();
 }
 function decide() {
   const g = H.g;
@@ -593,16 +757,19 @@ function buzzed(t) {
 // a team on this screen). A short drumroll, then right or wrong.
 function choose(i) {
   const g = H.g, q = g && g.qs[g.i];
-  if (!g || g.phase !== 'up' || !q || !Number.isInteger(i) || i < 0 || i >= q.choices.length || g.gone.includes(i)) return;
+  if (H.mode === 'solo' && g && g.phase === 'ready') g.buzz = H.teams[0].id;   // sure already? answer while it's being read
+  else if (g && g.phase !== 'up') return;
+  if (!g || !q || !Number.isInteger(i) || i < 0 || i >= q.choices.length || g.gone.includes(i)) return;
+  g.quick = g.phase === 'up' && g.dur ? Math.max(0, g.end - now()) / g.dur : 1;
   g.pick = { id: g.buzz, i };
-  SND.stopMusic();
+  SND.stopMusic(); SND.hush();
   SND.drumroll(0.6 * SPEED);
   setPhase('checking', ms(0.75), () => i === q.answer ? right() : missed());
 }
 
 function right() {
   const g = H.g, t = byId(g.buzz), q = g.qs[g.i];
-  const pts = q.bonus ? 200 : 100;
+  const pts = (q.bonus ? 2 : 1) * (H.mode === 'solo' ? 50 + 10 * Math.round(5 * (g.quick || 0)) : 100);
   if (t) t.score += pts;
   g.result = { ok: true, pts, stolen: g.att > 1 };
   g.revealed = true;
@@ -630,11 +797,11 @@ function afterMiss() {
 }
 function steal() {
   const g = H.g;
-  g.att++; g.buzz = null; g.pick = null; g.slaps = [];
+  g.att++; g.buzz = null; g.pick = null; g.slaps = []; g.wait = null;
   clearTimeout(g.decideT); g.decideT = null;
   SND.play('whoosh');
   splash([[t('steal_it'), 'pink'], [t('slap_when'), 'small']]);
-  setPhase('steal', ms(1.4), () => { splash(null); arm(); });
+  setPhase('steal', ms(1), () => { splash(null); countIn(); });
 }
 function showAnswer() {
   const g = H.g;
@@ -661,9 +828,9 @@ function final() {
 
 function skip() {
   const g = H.g; if (!g) return;
-  clearTimeout(g.decideT); g.decideT = null;
+  clearTimeout(g.decideT); g.decideT = null; clearTimeout(H.goT);
   SND.hush(); SND.stopMusic();
-  if (['splash', 'ready', 'armed', 'up', 'checking', 'miss', 'steal', 'timeout'].includes(g.phase)) { g.result = { ok: false, why: 'skip' }; splash(null); g.revealed = true; setPhase('answer', ms(4.5), nextQuestion); }
+  if (['splash', 'ready', 'count', 'armed', 'up', 'checking', 'miss', 'steal', 'timeout'].includes(g.phase)) { g.result = { ok: false, why: 'skip' }; splash(null); g.revealed = true; setPhase('answer', ms(4.5), nextQuestion); }
   else nextQuestion();
 }
 
@@ -672,6 +839,10 @@ function tick() {
   const g = H && H.g; if (!g || g.paused) return;
   const t = now();
   if (g.onEnd && g.end && t >= g.end) { const f = g.onEnd; g.onEnd = null; f(); return; }
+  if (g.phase === 'count') {
+    const n = Math.min(3, lampsAt(g.goAt));
+    if (n !== g.lamp) { g.lamp = n; if (n) SND.play('beep'); showLamps(n); }
+  }
   // timer ring and countdown ticks
   const tm = $('.timer', H.app);
   if (tm && (g.phase === 'armed' || g.phase === 'up')) {
@@ -689,13 +860,19 @@ function tick() {
   if (nb && g.end && g.dur) nb.style.transform = `scaleX(${Math.max(0, (g.end - t) / g.dur)})`;
 }
 
+const lampsHTML = n => `<div class="lamps" data-n="${n}"><i></i><i></i><i></i></div>`;
+function showLamps(n) {
+  const el = $('.statusline .lamps', H.app); if (el) el.dataset.n = n;
+  const tn = $('.timer .tnum', H.app); if (tn) tn.textContent = n ? 4 - n : '';
+}
+
 function onKey(e) {
   if (!H || e.target.closest && e.target.closest('input')) return;
   const g = H.g;
   if (e.key === ' ' && g && !g.over) { e.preventDefault(); g.paused ? resume() : pause(); }
   if (e.key === 'Enter' && g && (g.phase === 'result' || g.phase === 'answer')) nextQuestion();
   const k = 'abcd'.indexOf(String(e.key).toLowerCase());
-  if (k >= 0 && g && g.phase === 'up' && !g.paused) { const t = byId(g.buzz); if (t && t.local) choose(k); }
+  if (k >= 0 && g && !g.paused && (g.phase === 'up' || (H.mode === 'solo' && g.phase === 'ready'))) { const t = H.mode === 'solo' ? H.teams[0] : byId(g.buzz); if (t && t.local) choose(k); }
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= 8) { const locals = H.teams.filter(t => t.local); if (locals[n - 1]) padSlap(locals[n - 1]); }
 }
@@ -708,15 +885,16 @@ function buildShow() {
   const tp = H.topics.filter(t => topicIds.includes(t.id));
   const chip = tp.length === 1 ? `${esc(tp[0].emoji)} ${esc(qx(tp[0]).title)}` : tp.length <= 4 ? `${tp.map(x => esc(x.emoji)).join(' ')} ${t('mixed')}` : t('mixed_n', { n: tp.length });
   H.app.innerHTML = `
-  <div class="screen host show">
+  <div class="screen host show m-${H.mode || 'screen'}${H.teams.some(x => x.local) ? ' pads' : ''}">
     <div class="rays"></div>
     <header class="show-head">
       <div class="mini-logo">Slap <b>Happy</b></div>
       <div class="round"></div>
       <div class="topic-chip">${chip}</div>
       <div class="grow"></div>
-      <div class="roomcode">${t('join_at')} ${esc(shortURL())} · <b>${H.room}</b></div>
+      ${H.net === 'off' ? '' : `<div class="roomcode">${t('join_at')} ${esc(shortURL())} · <b>${H.room}</b></div>`}
       ${langSwitch('small')}
+      <button class="iconbtn mirror-only${SND.prefs.sound ? '' : ' off'}" data-act="sound" aria-label="${t('sound_onoff')}">${ICON.sound(SND.prefs.sound)}</button>
       <button class="iconbtn" data-act="pause" aria-label="${t('pause')}">${ICON.pause}</button>
     </header>
     <main class="stage">
@@ -735,6 +913,7 @@ function buildShow() {
   if (H.mirror) scr.classList.add('mirror');
   bindTaps(scr, {
     lang: id => setLang(id),
+    sound: (a, b) => { SND.setSound(!SND.prefs.sound); if (!SND.prefs.sound) SND.hush(); b.innerHTML = ICON.sound(SND.prefs.sound); b.classList.toggle('off', !SND.prefs.sound); },
     pause: () => pause(),
     next: () => { const g = H.g; if (g && (g.phase === 'result' || g.phase === 'answer')) nextQuestion(); },
   });
@@ -771,7 +950,8 @@ function renderShow() {
   if (buzzT) teamStyle(scr, buzzT.color);
   // choices: crossed out after a wrong pick, lit while a pick is checked, green when right
   const gone = g.gone || [], pick = g.pick;
-  const localUp = g.phase === 'up' && buzzT && buzzT.local && !H.mirror && !g.paused;
+  const solo = H.mode === 'solo';
+  const localUp = !H.mirror && !g.paused && ((g.phase === 'up' && buzzT && buzzT.local) || (solo && g.phase === 'ready'));
   $$('.choice', scr).forEach((c, i) => {
     c.classList.toggle('right', showAns && i === q.answer);
     c.classList.toggle('wrongout', showAns && i !== q.answer && !gone.includes(i));
@@ -790,6 +970,8 @@ function renderShow() {
   if (g.phase === 'ready') { $('.tnum', tm).textContent = H.settings.slap; $('.arc', tm).style.strokeDashoffset = '0'; }
   if (g.phase === 'up') { $('.arc', tm).style.strokeDashoffset = '0'; }
   if (['timeout', 'answer', 'checking', 'miss', 'steal'].includes(g.phase)) $('.tnum', tm).textContent = '';
+  tm.classList.toggle('counting', g.phase === 'count');
+  if (g.phase === 'count') { const n = Math.min(3, lampsAt(g.goAt)); $('.tnum', tm).textContent = n ? 4 - n : ''; }
   // the line under the question
   const sl = $('.statusline', scr);
   const name = buzzT ? esc(buzzT.name) : '';
@@ -797,19 +979,20 @@ function renderShow() {
   const why = g.result && g.result.why;
   let h = '';
   switch (g.phase) {
+    case 'count': h = lampsHTML(Math.min(3, lampsAt(g.goAt))); break;
     case 'ready': h = `<div class="signal wait"><i></i>${H.settings.voice ? t('listen') : t('read_it')}</div>`; break;
     case 'steal': h = `<div class="signal wait"><i></i>${t('steal_soon')}</div>`; break;
     case 'armed': h = `<div class="signal go"><i></i>${g.att > 1 ? t('slap_steal') : t('slap_now')}</div>`; break;
-    case 'up': h = `<div class="call">${t(localUp ? 'pick_board' : 'pick_phone', { name })}</div>`; break;
-    case 'checking': h = `<div class="call">${t('says', { name, L })}</div>`; break;
+    case 'up': h = `<div class="call">${solo ? t('solo_pick') : t(localUp ? 'pick_board' : 'pick_phone', { name })}</div>`; break;
+    case 'checking': h = `<div class="call">${solo ? L + '...' : t('says', { name, L })}</div>`; break;
     case 'miss': h = `<div class="call">${pick ? t('not_L', { L }) : t('late_name', { name })}</div>`; break;
-    case 'result': h = `<div class="call go">${g.result.stolen ? t('stolen_pre') : ''}${t('plus_for', { pts: g.result.pts, name })}</div>` + nextHTML(); break;
+    case 'result': h = `<div class="call go">${g.result.stolen ? t('stolen_pre') : ''}${solo ? '+' + g.result.pts : t('plus_for', { pts: g.result.pts, name })}</div>` + nextHTML(); break;
     case 'timeout': h = `<div class="call">${t('times_up')}</div>`; break;
-    case 'answer': h = `<div class="call">${t(why === 'noslap' ? 'ans_noslap' : why === 'nosteal' ? 'ans_nosteal' : why === 'skip' ? 'ans_skip' : 'ans_nobody')}</div>` + nextHTML(); break;
+    case 'answer': h = `<div class="call">${t(why === 'noslap' ? 'ans_noslap' : why === 'nosteal' ? 'ans_nosteal' : why === 'skip' || solo ? 'ans_skip' : 'ans_nobody')}</div>` + nextHTML(); break;
   }
   sl.innerHTML = h;
   scr.classList.toggle('reveal', showAns);
-  scr.classList.toggle('locked', g.phase === 'ready' || g.phase === 'splash' || g.phase === 'steal');
+  scr.classList.toggle('locked', g.phase === 'ready' || g.phase === 'splash' || g.phase === 'steal' || g.phase === 'count');
   scr.classList.toggle('live', g.phase === 'armed' && !g.paused);
   renderPodiums();
   fitStage();
@@ -842,11 +1025,15 @@ function renderPodiums() {
     p.classList.toggle('lit', !!lit);
     p.classList.toggle('dimmed', !!(g && g.buzz && !lit && ['up', 'checking', 'miss'].includes(g.phase)));
     p.classList.toggle('sitout', !!(g && g.out && g.out.includes(t.id) && ['miss', 'steal', 'armed', 'up', 'checking'].includes(g.phase) && !lit));
-    p.classList.toggle('crown', leaders.includes(t));
+    // everyone's slap time, so it's plain who was first and by how much
+    const sl = g && g.slaps.find(x => x.id === t.id), rt = $('.p-rt', p);
+    rt.textContent = sl && isFinite(sl.rt) && ['up', 'checking', 'miss', 'result'].includes(g.phase) && H.mode !== 'solo' ? secs(sl.rt) : '';
+    p.classList.toggle('crown', leaders.includes(t) && H.mode !== 'solo');
     p.classList.toggle('offline', !t.local && !t.online);
     countScore(t, $('.p-score', p));
   }
 }
+const secs = v => (v / 1000).toFixed(2).replace('.', lang() === 'hr' ? ',' : '.') + ' s';
 function countScore(t, el) {
   if (!el) return;
   if (t._shown === undefined) t._shown = t.score;
@@ -894,7 +1081,7 @@ function pause() {
   const g = H.g; if (!g || g.paused || g.over) return;
   g.paused = true;
   g.left = g.onEnd && g.end ? Math.max(0, g.end - now()) : 0;
-  clearTimeout(g.decideT);
+  clearTimeout(g.decideT); clearTimeout(H.goT);
   SND.hush(); SND.stopMusic();
   pushViews();
   pauseMenu();
@@ -937,18 +1124,30 @@ function resume(quiet) {
   const g = H.g; if (!g || !g.paused) return;
   g.paused = false;
   $$('.pause-ov', H.app).forEach(o => o.remove());
-  if (g.phase === 'ready') g.left = Math.min(g.left, 1500 * SPEED); // the voice was cut off by the pause: unlock soon after
+  if (g.phase === 'ready') g.left = Math.min(g.left, 900 * SPEED); // the voice was cut off by the pause: unlock soon after
   if (g.onEnd) g.end = now() + g.left;
   if (!quiet) {
-    if (g.phase === 'armed') SND.music('think');
-    if (g.phase === 'armed' && g.slaps.length) g.decideT = setTimeout(decide, slapWindow());
+    if (g.phase === 'count') { countIn(); return; }        // count in again from three
+    if (g.phase === 'armed' && !g.slaps.length) { countIn(); return; }
+    if (g.phase === 'armed') askSlaps();
   }
   pushViews(true);
   renderShow();
 }
 
 // ---------- the winners ----------
+const BEST = 'slaphappy.solo.v1';
+function soloBest() { try { return +(JSON.parse(localStorage.getItem(BEST) || '{}')[H.settings.count] || 0); } catch (e) { return 0; } }
+function soloEnd() {
+  const s = H.teams[0].score;
+  if (H.newBest === undefined) {
+    const b = soloBest(); H.newBest = s > b; H.oldBest = b;
+    if (H.newBest) { try { localStorage.setItem(BEST, JSON.stringify({ ...JSON.parse(localStorage.getItem(BEST) || '{}'), [H.settings.count]: s })); } catch (e) {} }
+  }
+  return `<span>${H.newBest ? t('solo_new') : t('solo_best', { n: H.oldBest })}</span>${tn('pts', s)}`;
+}
 function podiumScreen(quiet) {
+  if (!quiet) H.newBest = undefined;
   H.screen = 'over';
   const ranked = [...H.teams].sort((a, b) => b.score - a.score);
   const placeOf = t => 1 + H.teams.filter(o => o.score > t.score).length;
@@ -961,8 +1160,8 @@ function podiumScreen(quiet) {
     <div class="rays turn"></div>
     <header><div class="mini-logo">Slap <b>Happy</b></div><div class="grow"></div>${langSwitch()}</header>
     <div class="winbox">
-      <div class="champ">${winners.length > 1 ? `<span>${t('tie')}</span>${winners.map(w => esc(w.name)).join(' & ')}` : `<span>${t('winner_short')}</span>${esc(winners[0].name)}`}</div>
-      <div class="steps">${order.map(t => { const p = placeOf(t); return `<div class="step p${Math.min(p, 4)}" style="--tc:${colorOf(t.color)};--tink:${inkOn(colorOf(t.color))}"><div class="who">${esc(t.name)}</div><div class="pts">${t.score}</div><div class="block">${p}</div></div>`; }).join('')}</div>
+      <div class="champ">${H.mode === 'solo' ? soloEnd() : winners.length > 1 ? `<span>${t('tie')}</span>${winners.map(w => esc(w.name)).join(' & ')}` : `<span>${t('winner_short')}</span>${esc(winners[0].name)}`}</div>
+      <div class="steps">${H.mode === 'solo' ? '' : order.map(t => { const p = placeOf(t); return `<div class="step p${Math.min(p, 4)}" style="--tc:${colorOf(t.color)};--tink:${inkOn(colorOf(t.color))}"><div class="who">${esc(t.name)}</div><div class="pts">${t.score}</div><div class="block">${p}</div></div>`; }).join('')}</div>
       ${rest.length ? `<div class="rest">${rest.map(t => `<span style="--tc:${colorOf(t.color)};--tink:${inkOn(colorOf(t.color))}">${placeOf(t)}. ${esc(t.name)} · ${t.score}</span>`).join('')}</div>` : ''}
     </div>
     <div class="acts">
@@ -1018,11 +1217,12 @@ function relang() {
 export async function startMirror(app, { code, back }) {
   if (H) H.stop();
   H = {
-    app, mirror: true, back, room: code, key: null, link: null, net: 'connecting', netSince: now(), teams: [], topics: [],
+    app, mirror: true, mode: 'screen', back, room: code, key: null, link: null, net: 'connecting', netSince: now(), teams: [], topics: [],
     settings: { count: 10, slap: 20, answer: 10, topics: [], voice: false },
     g: null, loop: null, screen: null, introT: [], hostOn: true, setKey: '', redraw: null, offLang: onLang(() => relang()),
-    stop() { clearInterval(this.loop); (this.introT || []).forEach(clearTimeout); if (this.link) this.link.close(); SND.stopMusic(); SND.hush(); this.offLang(); },
+    stop() { clearInterval(this.loop); (this.introT || []).forEach(clearTimeout); if (this.link) this.link.close(); SND.stopMusic(); SND.hush(); this.offLang(); clearTimeout(this.goT); if (this.offSound) this.offSound(); },
   };
+  H.offSound = SND.onSoundState(soundPill);
   window.SLAP = window.SLAP || {}; window.SLAP.host = H;
   if (!isCode(code)) { watchLetters(''); return; }
   watchURL(code); // a reload (or a sleepy TV) comes straight back to the show
@@ -1168,8 +1368,18 @@ function applyShow(s) {
   Object.assign(g, {
     i: sg.i, seq: sg.seq, att: sg.att || 1, phase: sg.phase, dur: sg.dur, paused: sg.paused, buzz: sg.buzz, result: sg.result,
     revealed: sg.revealed, over: sg.over, onEnd: null, left: sg.left, out: sg.out || [], gone: sg.gone || [], pick: sg.pick || null,
-    end: sg.left ? now() + sg.left : 0, slaps: (sg.slapped || []).map(id => ({ id })),
+    end: sg.left ? now() + sg.left : 0, slaps: sg.slapped || [],
   });
+  // the same moments the big screen has, on the shared clock
+  const at = (shared, inMs) => { const l = H.link && H.link.clock.local(shared); return l === null || l === undefined ? now() + inMs : l; };
+  if (sg.endAt) g.end = at(sg.endAt, sg.left);
+  g.goAt = sg.goIn || sg.go ? at(sg.go, sg.goIn) : 0;
+  clearTimeout(H.goT);
+  if (g.phase === 'count' && !g.paused) {
+    const light = () => { g.phase = 'armed'; g.dur = sg.slapMs; g.end = g.goAt + sg.slapMs; };
+    if (now() >= g.goAt) light();
+    else H.goT = setTimeout(() => { if (!H || H.g !== g || g.phase !== 'count') return; light(); mirrorPhase(g, q, false); renderShow(); }, g.goAt - now());
+  }
   if (q) g.qs = new Array(Math.max(1, sg.total)).fill(q);
   else if (!g.qs.length) g.qs = new Array(Math.max(1, sg.total)).fill({ q: '', fact: '', answerText: '', choices: [] });
   H.g = g;
@@ -1179,7 +1389,7 @@ function applyShow(s) {
   if (H.screen !== 'show') { buildShow(); if (q) renderQuestion(q); }
   else if (sg.seq !== prevSeq && q) renderQuestion(q);
   const prevAtt = prevG ? prevG._att : null; g._att = g.att;
-  if (sg.phase !== prevPhase || sg.seq !== prevSeq || g.att !== prevAtt || (prevPaused && !sg.paused)) mirrorPhase(g, q, prevPaused && !sg.paused);
+  if (g.phase !== prevPhase || sg.seq !== prevSeq || g.att !== prevAtt || (prevPaused && !sg.paused)) mirrorPhase(g, q, prevPaused && !sg.paused);
   mirrorPaused(sg.paused);
   renderShow();
 }
@@ -1191,7 +1401,10 @@ function mirrorPhase(g, q, resumed) {
   if (g.phase !== 'up') $$('.buzzname, .burst', H.app).forEach(el => el.remove());
   if (g.paused) { SND.stopMusic(); return; }
   switch (g.phase) {
+    case 'howto': SND.stopMusic(); howCard(); break;
+    case 'count': splash(null); SND.hush(); g.lamp = 0; break;
     case 'intro': {
+      $$('.how-ov', H.app).forEach(el => el.remove());
       SND.stopMusic();
       const step = 1000 * SPEED, el = Math.max(0, (g.dur || 0) - (g.left || 0));
       const n = Math.min(3, Math.floor(el / step));
@@ -1243,6 +1456,7 @@ function mirrorRead(g, q) {
 
 function mirrorPaused(on) {
   const scr = H.app.firstElementChild; if (!scr) return;
+  if (H.g && H.g.phase !== 'howto') $$('.how-ov', scr).forEach(el => el.remove());
   let ov = $('.mpause', scr);
   if (on && !ov) {
     ov = document.createElement('div');

@@ -25,7 +25,8 @@ function tick() {
 const PATTERNS = {
   tap: [12],
   slap: [35, 40, 70],
-  armed: [25],
+  count: [30],
+  armed: [90],
   out: [90],
   up: [60, 50, 60, 50, 140],
   win: [40, 60, 40, 60, 40, 60, 220],

@@ -99,6 +99,9 @@ export class SlapRoom {
     let o;
     try { o = JSON.parse(msg); } catch (e) { return; }
     if (!o || typeof o !== 'object') return;
+    // the shared clock: every device asks the relay for the time, so all of
+    // them can agree on the exact moment the buzzers unlock
+    if (typeof o.clk === 'number') { try { ws.send('{"t":"clk","c":' + o.clk + ',"s":' + now + '}'); } catch (e) {} return; }
 
     if (a.host) {
       // { to: '*' | id | [ids], m: {...} }  or  { kick: id }

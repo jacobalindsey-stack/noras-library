@@ -16,6 +16,34 @@ const KEY = 'slaphappy.lang.v1';
 const D = {
   en: {
     language: 'Language',
+    // starting up
+    start_game: 'Start a game', join_game: 'Join a game', how_btn: 'How to play',
+    who_q: 'Who’s playing?', who_solo: 'Just me', who_solo_s: 'Answer fast, beat your best score',
+    who_here: 'We’re all here', who_here_s: 'Together in one room',
+    who_far: 'Some of us are far away', who_far_s: 'Send them an invite by text or email',
+    on_q: 'What will you play on?', on_q_far: 'What will you use at your house?',
+    on_one: 'Just this one', on_one_s: 'Each team gets a buzzer on this screen',
+    on_screen: 'This screen, with phones as buzzers', on_screen_s: 'Best on an iPad, computer or TV',
+    on_each: 'Everyone on their own phone', on_each_s: 'No big screen needed. This one plays too',
+    on_each_far: 'Just this one', on_each_far_s: 'It’s your screen and your buzzer',
+    role_q: 'You’re invited!', role_q2: 'What is this one for?', role_room: 'Game {room}',
+    role_buzz: 'My buzzer', role_buzz_s: 'We have another screen showing the game',
+    role_screen: 'The big screen', role_screen_s: 'An iPad, computer or TV. Phones are the buzzers',
+    role_both: 'Screen and buzzer in one', role_both_s: 'This is the only device I’m using',
+    got_it: 'Got it', done: 'Done', change: 'Change', you: 'You', settings: 'Game settings',
+    how_title: 'How to play',
+    how1: 'Listen to the question', how1s: 'Buzzers stay locked while it’s read.',
+    how2: 'Watch the lights: 3, 2, 1', how2s: 'When it turns green, slap! Too early and you’re locked out for a moment.',
+    how3: 'First slap picks the answer', how3s: 'Wrong? The other teams can steal it.',
+    how_solo2: 'Tap A, B, C or D', how_solo2s: 'The faster you answer, the more points you get.',
+    solo_pick: 'Tap your answer!', solo_new: 'New best score!', solo_best: 'Your best is {n}',
+    join_each: 'Everyone else: scan with your phone', join_mirror: 'Your phones: scan to be buzzers', wait_team: 'Waiting for a team',
+    n_questions: '{n} questions', all_topics: 'all topics', n_topics: '{n} topics', voice_on: 'read aloud', voice_off: 'not read aloud',
+    inv_open: 'Invite someone far away', inv_title: 'Invite family far away', inv_sms: 'Text it', inv_mail: 'Email it', inv_share: 'Share', inv_copy: 'Copy link', inv_copied: 'Copied',
+    inv_note: 'They tap the link and pick what they’re using. For FaceTime, use a different device from the game.',
+    inv_text: 'Play Slap Happy with us! Tap the link to join game {room}:', inv_subject: 'Play Slap Happy with us!',
+    syncing: 'Syncing...', in_sync: 'In sync', gap: '{s} seconds behind', tap_sound: 'Tap anywhere to turn the sound on',
+    fullq_on: 'Questions on this phone: on', fullq_off: 'Questions on this phone: off',
     // title
     host_btn: 'Host the show', host_sub: 'on the big screen',
     join_btn: 'Join a team', join_sub: 'with your phone',
@@ -92,6 +120,33 @@ const D = {
   },
   hr: {
     language: 'Jezik',
+    start_game: 'Nova igra', join_game: 'Uđi u igru', how_btn: 'Kako se igra',
+    who_q: 'Tko igra?', who_solo: 'Samo ja', who_solo_s: 'Odgovaraj brzo i obori svoj rekord',
+    who_here: 'Svi smo ovdje', who_here_s: 'Zajedno u istoj sobi',
+    who_far: 'Neki su daleko', who_far_s: 'Pošalji im pozivnicu porukom ili e-poštom',
+    on_q: 'Na čemu ćete igrati?', on_q_far: 'Što ćete koristiti kod kuće?',
+    on_one: 'Samo na ovom uređaju', on_one_s: 'Svaka ekipa ima tipku na ovom ekranu',
+    on_screen: 'Ovaj ekran, a mobiteli su tipke', on_screen_s: 'Najbolje na iPadu, računalu ili televizoru',
+    on_each: 'Svatko na svom mobitelu', on_each_s: 'Ne treba veliki ekran. I ovaj uređaj igra',
+    on_each_far: 'Samo ovaj uređaj', on_each_far_s: 'On je i ekran i tipka',
+    role_q: 'Pozvani ste!', role_q2: 'Čemu služi ovaj uređaj?', role_room: 'Igra {room}',
+    role_buzz: 'Moja tipka', role_buzz_s: 'Igru gledamo na drugom ekranu',
+    role_screen: 'Veliki ekran', role_screen_s: 'iPad, računalo ili televizor. Mobiteli su tipke',
+    role_both: 'I ekran i tipka', role_both_s: 'Ovo je jedini uređaj koji koristim',
+    got_it: 'Jasno', done: 'Gotovo', change: 'Promijeni', you: 'Ti', settings: 'Postavke igre',
+    how_title: 'Kako se igra',
+    how1: 'Poslušaj pitanje', how1s: 'Dok se čita, tipke su zaključane.',
+    how2: 'Gledaj svjetla: 3, 2, 1', how2s: 'Kad se upali zeleno, lupi! Tko lupi prerano, nakratko je zaključan.',
+    how3: 'Najbrži bira odgovor', how3s: 'Netočno? Druge ekipe mogu ukrasti pitanje.',
+    how_solo2: 'Dodirni A, B, C ili D', how_solo2s: 'Što brže odgovoriš, to više bodova dobiješ.',
+    solo_pick: 'Dodirni odgovor!', solo_new: 'Novi rekord!', solo_best: 'Tvoj rekord je {n}',
+    join_each: 'Ostali: skenirajte mobitelom', join_mirror: 'Vaši mobiteli: skenirajte i postaju tipke', wait_team: 'Čekamo ekipu',
+    n_questions: 'Broj pitanja: {n}', all_topics: 'sve teme', n_topics: 'broj tema: {n}', voice_on: 'čita se naglas', voice_off: 'ne čita se naglas',
+    inv_open: 'Pozovi nekoga tko je daleko', inv_title: 'Pozovi obitelj koja je daleko', inv_sms: 'Poruka', inv_mail: 'E-pošta', inv_share: 'Podijeli', inv_copy: 'Kopiraj link', inv_copied: 'Kopirano',
+    inv_note: 'Dodirnu link i odaberu što koriste. Za FaceTime uzmite drugi uređaj, a ne onaj na kojem igrate.',
+    inv_text: 'Igraj Slap Happy s nama! Dodirni link i uđi u igru {room}:', inv_subject: 'Igraj Slap Happy s nama!',
+    syncing: 'Usklađujem...', in_sync: 'Usklađeno', gap: '{s} sekundi iza', tap_sound: 'Dodirni ekran da uključiš zvuk',
+    fullq_on: 'Pitanja na ovom mobitelu: da', fullq_off: 'Pitanja na ovom mobitelu: ne',
     host_btn: 'Vodi kviz', host_sub: 'na velikom ekranu',
     join_btn: 'Uđi u ekipu', join_sub: 'svojim mobitelom',
     watch_btn: 'Gledaj na drugom ekranu',
@@ -191,8 +246,8 @@ export function onLang(f) { listeners.add(f); return () => listeners.delete(f); 
 
 // t('says', { name, L }): fills {name} and {L}. Values go in as given, so
 // escape anything a player typed before passing it.
-export function t(key, vars) {
-  let s = (D[cur] && D[cur][key]) ?? D.en[key] ?? key;
+export function t(key, vars, id = cur) {
+  let s = (D[id] && D[id][key]) ?? D.en[key] ?? key;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
   return s;
 }
