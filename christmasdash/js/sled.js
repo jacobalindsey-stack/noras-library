@@ -29,20 +29,20 @@ import { holdButton } from './input.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = new THREE.Vector3(0, 1, 0);
-const _x = V(), _z = V(), _sv = V(), _a = V(), _b = V(), _c = V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _col = new THREE.Color(), _x = V(), _z = V(), _sv = V(), _a = V(), _b = V(), _c = V(), _d = V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const TAU = Math.PI * 2;
 const wrapA = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 
 // ------------------------------------------------------------------ the track
 // each stretch: length (m), turn over it (degrees, + = left), drop per metre, kind
 const KINDS = {
-  start: { R: 9, tm: 1.05, surf: 'snow' },
-  forest: { R: 9, tm: 1.05, surf: 'snow' },
-  yard: { R: 9, tm: 1.0, surf: 'snow' },
-  cave: { R: 6, tm: Math.PI, surf: 'ice', tube: true },
-  hall: { R: 7, tm: 0.95, surf: 'wood' },
-  chase: { R: 10, tm: 1.1, surf: 'snow' },
-  ramp: { R: 8, tm: 0.9, surf: 'snow' },
+  start: { R: 9, tm: 1.05, surf: 'snow', vc: 32 },
+  forest: { R: 9, tm: 1.05, surf: 'snow', vc: 42 },
+  yard: { R: 9, tm: 1.0, surf: 'snow', vc: 38 },
+  cave: { R: 6, tm: Math.PI, surf: 'ice', tube: true, vc: 46 },
+  hall: { R: 7, tm: 0.95, surf: 'wood', vc: 38 },
+  chase: { R: 10, tm: 1.1, surf: 'snow', vc: 50 },
+  ramp: { R: 8, tm: 0.9, surf: 'snow', vc: 0 },
 };
 const KN = Object.keys(KINDS);
 const OFF = 40; // the track starts this far behind s = 0, under the shed
@@ -253,7 +253,28 @@ function buildWorld() {
   addVillage(W, TK, R);
   addMountains(W, TK, R);
   W.puffs = new Puffs(sc, 500, false); W.sparks = new Puffs(sc, 900, true);
+  // the pieces of the mountain that can be hidden once the fog has swallowed them (each with a ball round it),
+  // and none of them moves, so their positions are worked out once
+  W.cull = [];
+  const box = new THREE.Box3(), ball = new THREE.Sphere();
+  sc.updateMatrixWorld(true);
+  for (const o of sc.children) {
+    if (o.isLight || o === W.sky || o === W.snow || o.isPoints || o === W.moon.target) continue;
+    if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); ball.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); }
+    else { box.setFromObject(o); if (box.isEmpty()) continue; box.getBoundingSphere(ball); }
+    o.matrixAutoUpdate = false; o.traverse(c => { c.matrixAutoUpdate = false; }); o.matrixWorldAutoUpdate = false;
+    if (ball.radius > 320) continue; // mountains and the valley floor are meant to show through the fog
+    W.cull.push({ o, c: ball.center.clone(), r: ball.radius });
+  }
   return W;
+}
+// hide what's past the fog (nearly all fog colour there anyway); keep: false when the game itself has hidden it
+function fogCull(list, cam, fog) {
+  const far = 2.15 / fog.density, p = cam.position;
+  for (const e of list) {
+    const near = p.distanceTo(e.c) - e.r < far;
+    e.o.visible = near && (!e.keep || e.keep());
+  }
 }
 // the colour of the track surface
 function surfCol(F, a, am, s, j, R, col, c2) {
@@ -332,15 +353,25 @@ function addForest(W, TK, F, R) {
       if (Math.abs(d) < gd.dRim + 2) continue;
       const p = V().copy(F.C).addScaledVector(F.r, d); p.y = gd.y - 0.3;
       const sc = 0.8 + R() * 1.3;
-      spots.push({ p, sc, yaw: R() * TAU });
+      spots.push({ p, sc, yaw: R() * TAU, s });
       if (near && R() < 0.55) lit.push(spots.length - 1);
     }
   }
-  const im = new THREE.InstancedMesh(tg.geometry(), MAT.vc, spots.length), il = new THREE.InstancedMesh(lg.geometry(), MAT.glow, lit.length);
-  spots.forEach((o, i) => { _q.setFromAxisAngle(UP, o.yaw); _m.compose(o.p, _q, _sv.set(o.sc, o.sc, o.sc)); im.setMatrixAt(i, _m); });
-  lit.forEach((k, i) => { const o = spots[k]; _q.setFromAxisAngle(UP, o.yaw); _m.compose(o.p, _q, _sv.set(o.sc, o.sc, o.sc)); il.setMatrixAt(i, _m); });
-  im.receiveShadow = true; W.scene.add(im, il);
-  W.treeGeo = tg.geometry(); W.treeLights = lg.geometry(); W.treeGeo.userData.keep = W.treeLights.userData.keep = true;
+  // in stretches of track, so only the trees near enough to see are drawn
+  const treeG = tg.geometry(), lightG = lg.geometry(), litSet = new Set(lit);
+  for (let s0 = TK.S0; s0 < TK.L; s0 += 120) {
+    const here = spots.map((o, k) => [o, k]).filter(([o]) => o.s >= s0 && o.s < s0 + 120); if (!here.length) continue;
+    const lights = here.filter(([, k]) => litSet.has(k));
+    const im = new THREE.InstancedMesh(treeG, MAT.vc, here.length);
+    here.forEach(([o], i) => { _q.setFromAxisAngle(UP, o.yaw); _m.compose(o.p, _q, _sv.set(o.sc, o.sc, o.sc)); im.setMatrixAt(i, _m); });
+    im.receiveShadow = true; im.computeBoundingSphere(); W.scene.add(im);
+    if (lights.length) {
+      const il = new THREE.InstancedMesh(lightG, MAT.glow, lights.length);
+      lights.forEach(([o], i) => { _q.setFromAxisAngle(UP, o.yaw); _m.compose(o.p, _q, _sv.set(o.sc, o.sc, o.sc)); il.setMatrixAt(i, _m); });
+      il.computeBoundingSphere(); W.scene.add(il);
+    }
+  }
+  W.treeGeo = treeG; W.treeLights = lightG; W.treeGeo.userData.keep = W.treeLights.userData.keep = true;
 }
 // a rock face with an arch of lights round the cave's door
 function addPortal(W, TK, s, dir) {
@@ -590,7 +621,9 @@ const ZONE_LOOK = {
   hall: look('#ffd0a0', '#7a5030', 0.95, '#3a2418', 0.0075, 5, 0),
   chase: look('#8a90ff', '#5a5a9a', 1.0, '#1c2260', 0.0032, 7, 0),
 };
-const G_ = 9.8, DRAG = 0.0029, FRIC = 0.35, VMIN = 9, VMAX = 44;
+// Jacob (Dec 23): "it feels like the sled has its brakes on". Cruising is now about 40 m/s in the forest and
+// 48 on the mountain (it was 23 and 29), tucking takes it near 60; jumps fall faster so they don't float for ages
+const G_ = 9.8, PULL = 1.5, DRAG = 0.00165, FRIC = 0.2, VMIN = 14, VMAX = 64, GA = 13, BOOSTV = 74;
 const PTS = { cane: 10, gift: 100, bell: 250, letter: 500, jolly: 2500, snowman: 50, pile: 150, roll: 500, clean: 1000 };
 const LETTERS = ['J', 'O', 'L', 'L', 'Y'];
 
@@ -668,6 +701,7 @@ export class SledRun {
     W.scene.add(rig);
     // the things that move or get smashed, rebuilt each run
     const dyn = this.dyn = new THREE.Group(); W.scene.add(dyn);
+    this.lines = makeLines(); dyn.add(this.lines);
     this.ballMesh = makeSnowball(); dyn.add(this.ballMesh);
     // presents, hats and boxes that fly when something is smashed
     this.debris = [];
@@ -679,28 +713,29 @@ export class SledRun {
     const TK = this.TK, dyn = this.dyn, r = rng(2026), F = newFrame();
     const items = this.items = [], obs = this.obs = [];
     const addO = (type, s, a, o = {}) => obs.push({ type, s, a, w: o.w ?? 1.1, len: o.len ?? 1.2, h: o.h ?? 2.5, crash: o.crash ?? true, smash: !!o.smash, auto: !!o.auto, alive: true, boost: !!o.boost });
-    const addI = (type, s, a, h = 0.9, o = {}) => { if (obs.some(b => b.crash && !b.smash && Math.abs(b.s - s) < 3 && Math.abs(wrapA(b.a - a)) * 8 < b.w + 1.5)) return; items.push({ type, s, a, h, got: false, ...o }); };
+    const addI = (type, s, a, h = 0.9, o = {}) => { if (obs.some(b => b.crash && !b.smash && Math.abs(b.s - s) < 6 && Math.abs(wrapA(b.a - a)) * 8 < b.w + 1.5)) return; items.push({ type, s, a, h, got: false, ...o }); };
     const line = (s0, n, gap, a, h = 0.9) => { for (let i = 0; i < n; i++) addI('cane', s0 + i * gap, a, h); };
     const arc = (s0, n, gap, a0, a1, h = 0.9) => { for (let i = 0; i < n; i++) addI('cane', s0 + i * gap, lerp(a0, a1, Math.sin(i / (n - 1) * Math.PI / 2)), h); };
     const spiral = (s0, n, gap, turns, dir = 1) => { for (let i = 0; i < n; i++) addI('cane', s0 + i * gap, wrapA(dir * i / n * turns * TAU), 0.9); };
-    const hopArc = (s0, v, vz, h0 = 0) => { for (let i = 1; i <= 7; i++) { const t = i * 0.17; const hh = h0 + vz * t - 4.9 * t * t; if (hh > 0.6) addI('cane', s0 + v * t, 0, hh + 0.4); } };
+    // canes along the path of a hop or a jump, for a sled going v
+    const hopArc = (s0, v, vz, h0 = 0, n = 7, step = 0.17) => { for (let i = 1; i <= n; i++) { const t = i * step; const hh = h0 + vz * t - GA / 2 * t * t; if (hh > 0.6) addI('cane', s0 + v * t, 0, hh + 0.4); } };
     // ---- the forest
-    [90, 128, 176, 236, 290, 440, 480, 530, 590, 628].forEach((s, i) => addO('tree', s, (i % 2 ? 0.5 : -0.5) + (r() - 0.5) * 0.25, { w: 1.4, h: 9 }));
-    [210, 318, 505].forEach(s => addO('log', s, 0, { w: 4.6, len: 0.7, h: 0.9 }));
-    [150, 250, 400, 460, 560, 612].forEach(s => addO('snowman', s, (r() - 0.5) * 1.2, { smash: true, w: 1.0, h: 3 }));
-    line(60, 6, 5, 0); arc(100, 8, 5, 0.1, -0.8); line(140, 6, 5, 0.6); hopArc(202, 20, 6); arc(258, 8, 5, -0.2, 0.95); hopArc(310, 20, 6);
-    for (let i = 0; i < 9; i++) addI('cane', 356 + i * 2.8, 0, 2.2 + Math.sin(i / 8 * Math.PI) * 3.6); // over the creek
-    line(390, 6, 5, -0.4); arc(420, 9, 5, 0.6, -0.6); hopArc(497, 22, 6); line(540, 8, 5, 0.3); arc(600, 8, 4, -0.9, 0.2);
-    [[170, 0.9], [300, -0.9], [430, 0], [575, 0.8]].forEach(([s, a]) => addI('gift', s, a, 0.9));
+    [90, 128, 176, 236, 275, 472, 492, 580, 605, 632].forEach((s, i) => addO('tree', s, (i % 2 ? 0.5 : -0.5) + (r() - 0.5) * 0.25, { w: 1.4, h: 9 }));
+    [210, 305, 515].forEach(s => addO('log', s, 0, { w: 4.6, len: 0.7, h: 0.9 }));
+    [150, 250, 448, 462, 560, 612].forEach(s => addO('snowman', s, (r() - 0.5) * 1.2, { smash: true, w: 1.0, h: 3 }));
+    line(60, 6, 5, 0); arc(100, 8, 5, 0.1, -0.8); line(140, 6, 5, 0.6); hopArc(197, 40, 7.6); arc(258, 8, 4, -0.2, 0.95); hopArc(292, 40, 7.6);
+    hopArc(352, 44, 10.5, 1.5, 9, 0.15); // over the frozen creek
+    line(436, 5, 5, -0.4); arc(470, 8, 4, 0.1, -0.1); hopArc(502, 40, 7.6); line(545, 8, 5, -0.2); arc(612, 6, 4, 0, -0.45);
+    [[170, 0.9], [285, -0.9], [455, -0.6], [592, 0]].forEach(([s, a]) => addI('gift', s, a, 0.9));
     addI('bell', 268, 0.98, 1.1);
     addI('letter', 262, -0.98, 1.0, { n: 0 });
     // ---- the ice cave: crystals on the walls, icicles up top, canes all the way round
     [690, 740, 810, 870, 960, 1020, 1080, 1130].forEach((s, i) => addO('crystal', s, (i % 2 ? 1 : -1) * (0.9 + r() * 1.1), { smash: true, w: 1.3, h: 2 }));
-    [790, 900, 1000, 1110].forEach((s, i) => addO('icicle', s, Math.PI + (i % 2 ? 0.5 : -0.5), { w: 1.2, h: 2.5 }));
-    line(660, 6, 5, 0); spiral(700, 13, 3.4, 0.5); for (let i = 0; i < 5; i++) addI('cane', 745 + i * 2.6, Math.PI, 0.9); line(775, 4, 5, 0.5); spiral(830, 20, 3, 1, -1); arc(905, 8, 5, 0, 2.4); spiral(960, 24, 2.6, 1.5);
-    line(1040, 6, 5, -0.3); spiral(1070, 16, 3, 1, -1);
-    [[880, Math.PI], [1050, Math.PI]].forEach(([s, a]) => addI('gift', s, a, 0.9));
-    addI('bell', 935, 2.6, 0.9); addI('letter', 760, Math.PI, 0.9, { n: 1 }); addI('letter', 990, -1.6, 0.9, { n: 2 });
+    [840, 905, 1000, 1110].forEach((s, i) => addO('icicle', s, Math.PI + (i % 2 ? 0.5 : -0.5), { w: 1.2, h: 2.5 }));
+    line(660, 6, 5, 0); spiral(700, 13, 4.6, 0.5); for (let i = 0; i < 4; i++) addI('cane', 759 + i * 3, Math.PI, 0.9); arc(782, 6, 6, 2.9, 1.4); spiral(826, 20, 4, 1, -1); arc(912, 8, 5, 0, 2.4); spiral(960, 24, 3.4, 1.5);
+    line(1044, 5, 5, -0.3); spiral(1070, 16, 4, 1, -1);
+    [[880, Math.PI], [1060, Math.PI]].forEach(([s, a]) => addI('gift', s, a, 0.9));
+    addI('bell', 945, 2.6, 0.9); addI('letter', 774, Math.PI, 0.9, { n: 1 }); addI('letter', 990, -1.6, 0.9, { n: 2 });
     // ---- the workshop: present piles to smash, giant toy soldiers to dodge
     [1240, 1262, 1290, 1318, 1346, 1372, 1398].forEach((s, i) => addO('pile', s, [-0.35, 0.3, 0, -0.3, 0.4, 0, -0.2][i], { smash: true, w: 1.6, h: 2.2 }));
     [1252, 1305, 1360].forEach((s, i) => addO('soldier', s, i % 2 ? -0.62 : 0.62, { w: 1.1, h: 4 }));
@@ -708,20 +743,24 @@ export class SledRun {
     arc(1228, 8, 4, -0.6, 0.6); line(1280, 5, 4, -0.6); line(1335, 5, 4, 0.65); arc(1380, 8, 4, 0.5, -0.5);
     addI('gift', 1300, 0.75, 0.9); addI('letter', 1318, -0.3, 2.5, { n: 3 });
     // ---- the chase down the mountain: rocks, trees, snowmen, candy-cane boosts, kickers
-    [1490, 1530, 1650, 1700, 1735, 1850, 1890, 1925, 2045, 2100].forEach((s, i) => addO('rock', s, (r() - 0.5) * 1.4, { w: 1.6, h: 1.6 }));
-    [1520, 1690, 1870, 2060, 2090].forEach((s, i) => addO('tree', s, (i % 2 ? 1 : -1) * (0.75 + r() * 0.2), { w: 1.4, h: 9 }));
-    [1510, 1625, 1800, 1915, 2060].forEach(s => addO('snowman', s, (r() - 0.5) * 1.0, { smash: true, w: 1.0, h: 3 }));
-    [1475, 1550, 1660, 1750, 1840, 1940, 2120].forEach((s, i) => addO('boost', s, [0, -0.5, 0.4, 0, -0.3, 0, 0][i], { crash: false, boost: true, w: 1.8, len: 2, h: 0.3 }));
-    line(1480, 6, 5, 0); hopArc(1562, 28, 8.2, 1.2); arc(1610, 8, 5, -0.8, 0.5); hopArc(1762, 30, 8.6, 1.3); line(1850, 6, 5, 0.6); hopArc(1952, 31, 8.4, 1.2);
-    arc(1890, 9, 5, 0.9, -0.6); line(2050, 6, 5, -0.5); line(2130, 6, 5, 0);
-    [[1640, -0.95], [1830, 1.0], [2000, 0]].forEach(([s, a]) => addI('gift', s, a, 0.9));
-    addI('bell', 1720, -1.0, 1.0); addI('bell', 2070, 0.9, 1.0);
-    addI('letter', 1786, 0, 5.4, { n: 4 });
+    // (each kicker sends the sled 40-110 m, so nothing to crash into lands there: lips 1560, 1760, 1950)
+    [[1490, 0.5], [1530, -0.4], [1700, -0.3], [1738, 0.5], [1900, 0.3], [1925, -0.5], [2094, -0.5], [2120, 0.4], [2146, -0.2]].forEach(([s, a]) => addO('rock', s, a, { w: 1.6, h: 1.6 }));
+    [1520, 1715, 1910, 2100, 2135].forEach((s, i) => addO('tree', s, (i % 2 ? 1 : -1) * (0.75 + r() * 0.2), { w: 1.4, h: 9 }));
+    [1510, 1692, 1893, 2082, 2128].forEach(s => addO('snowman', s, (r() - 0.5) * 1.0, { smash: true, w: 1.0, h: 3 }));
+    [1475, 1545, 1688, 1745, 1888, 1935, 2112].forEach((s, i) => addO('boost', s, [0, -0.5, 0.4, 0, -0.3, 0, 0][i], { crash: false, boost: true, w: 1.8, len: 2, h: 0.3 }));
+    line(1480, 6, 5, 0); hopArc(1560, 52, 10.5, 1.2, 9, 0.18); arc(1690, 8, 5, -0.8, 0.5); hopArc(1760, 52, 10.5, 1.3, 9, 0.18); line(1888, 6, 5, 0.6); hopArc(1950, 52, 10.5, 1.2, 9, 0.18);
+    arc(2078, 8, 5, 0.9, -0.6); line(2132, 5, 5, 0.5);
+    [[1730, -0.95], [1920, 1.0], [2118, -0.9]].forEach(([s, a]) => addI('gift', s, a, 0.9));
+    addI('bell', 1722, -0.8, 1.0); addI('bell', 2126, 0.9, 1.0);
+    // Y floats at the top of the jump off the second kicker
+    items.splice(0, items.length, ...items.filter(it => !(it.type === 'cane' && Math.abs(it.s - 1802) < 4)));
+    addI('letter', 1802, 0, 5.5, { n: 4 });
     items.sort((p, q) => p.s - q.s); obs.sort((p, q) => p.s - q.s);
     // ---- meshes for all of it
     const caneG = caneGeo(1.15), giftGs = [0, 1, 2, 4].map(i => makePresent(0.8, ...GIFT_COLORS[i]).geometry), bellG = makeBell();
     const byType = t => items.filter(i => i.type === t);
-    const inst = (geo, mat, list, key) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); m.frustumCulled = false; list.forEach((it, i) => { it[key] = m; it.ii = i; }); m.count = list.length; dyn.add(m); return m; };
+    this.itemMeshes = [];
+    const inst = (geo, mat, list, key) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); m.frustumCulled = false; list.forEach((it, i) => { it[key] = m; it.ii = i; }); m.count = 0; m.userData.n = 0; dyn.add(m); this.itemMeshes.push(m); return m; };
     inst(caneG, MAT.glowSoft, byType('cane'), 'im');
     const gifts = byType('gift'); [0, 1, 2, 3].forEach(k => inst(giftGs[k], MAT.vc, gifts.filter((_, i) => i % 4 === k), 'im'));
     inst(bellG, MAT.glow, byType('bell'), 'im');
@@ -734,7 +773,6 @@ export class SledRun {
     items.forEach(it => {
       TK.at(it.s, F); it.p = TK.pt(F, it.a, it.h, V()); it.n = it.n; it.up = TK.normal(F, it.a, V()); it.fw = V().copy(F.t);
       if (it.obj) it.obj.position.copy(it.p);
-      if (it.im) { it.im.setMatrixAt(it.ii, orient(it.p, it.up, it.fw, 1, _m)); it.im.instanceMatrix.needsUpdate = true; }
     });
     // obstacles
     const og = { tree: WORLD.treeGeo, log: makeLog(), snowman: makeSnowman(), rock: makeRock(1), crystal: makeCrystal(), icicle: makeIcicle(), soldier: makeSoldier(), boost: makeBoostPad(), pile0: makePile(1), pile1: makePile(2) };
@@ -776,6 +814,10 @@ export class SledRun {
     for (let k = 0; k < 8; k++) { const s = ZONES.hall0 + 14 + k * 23, d = (k % 2 ? 1 : -1) * 11; TK.at(s, F); elfAt(s, d, 4.1 + 0.0, k, d > 0 ? 1.2 : -1.2); }
     this.pushers = [elfAt(4, -1.3, 0, 2), elfAt(4, 1.3, 0, 3)];
     this.pushers.forEach(e => { this.elves.pop(); });
+    this.cull = [];
+    [...this.elves.map(o => o.e), ...this.pushers].forEach(e => this.cull.push({ o: e, c: e.position, r: 2.5 }));
+    items.forEach(it => { if (it.obj) this.cull.push({ o: it.obj, c: it.p, r: 3, keep: () => !it.got }); });
+    obs.forEach(o => { if (o.mesh) this.cull.push({ o: o.mesh, c: o.p, r: o.type === 'wall' ? 12 : 4, keep: () => o.alive !== false }); });
     // fresh state
     this.items.forEach(it => { it.got = false; if (it.obj) it.obj.visible = true; });
   }
@@ -814,7 +856,7 @@ export class SledRun {
   pad(b) { if (b === 0 || b === 1) this.jump(); }
   jump() {
     if (this.state !== 'ride' || this.air || this.tumbleT > 0) return;
-    this.air = true; this.vh = 6.2; this.airT = 0; S.boing(null); S.jingle(null, 0.8, 4);
+    this.air = true; this.vh = 7.6; this.airT = 0; S.boing(null); S.jingle(null, 0.8, 4);
   }
   pause() {
     const G = this.G; if (G.paused) return;
@@ -885,6 +927,8 @@ export class SledRun {
     this.updateDebris(dt);
     W.puffs.update(dt); W.sparks.update(dt);
     this.updateCamera(dt);
+    fogCull(W.cull, this.camera, W.fog); fogCull(this.cull, this.camera, W.fog);
+    this.windLines(dt);
     W.sky.update(this.camera, this.t); W.snow.update(this.camera, this.t);
     // the moon's shadow and the lantern follow the sled
     const rp = this.rig.position;
@@ -897,7 +941,7 @@ export class SledRun {
     const k = Math.floor(this.t);
     if (this.t > 0.6 && this.lastCount !== k && k >= 1 && k <= 3) { this.lastCount = k; this.G.ui.countdown(String(4 - k)); S.bell(null, [523, 659, 784][k - 1], 0.6); }
     if (this.t >= 4) {
-      this.state = 'ride'; this.v = 8; this.G.ui.countdown('GO!'); S.dash(); S.ho(null, 0.9);
+      this.state = 'ride'; this.v = 16; this.G.ui.countdown('GO!'); S.dash(); S.ho(null, 0.9);
       this.say(this.touch ? 'Steer with your thumb · tap to jump' : (this.G.input.pad && this.G.input.pad.on ? 'Stick to steer · A to jump' : '← → steer · ↑ tuck · Space to jump'), 3);
       this.firework(this.rig.position.clone().add(_sv.set(-20, 30, 40))); this.firework(this.rig.position.clone().add(_sv.set(25, 34, 50)));
     }
@@ -910,16 +954,18 @@ export class SledRun {
     const { sx, sy } = this.tumbleT > 0 ? { sx: 0, sy: 0 } : this.steer(dt);
     this.tuck = Math.max(0, sy); this.brake = Math.max(0, -sy);
     // ---- along the track
-    let acc = G_ * Math.sin(F.pit) - DRAG * this.v * this.v - FRIC + this.tuck * 2.4 - this.brake * 9;
+    let acc = G_ * PULL * Math.sin(F.pit) - DRAG * this.v * this.v - FRIC + this.tuck * 3 - this.brake * 12;
+    // and it always pushes on towards a good cruising speed, so a gentle stretch or a tumble never feels like the brakes are on
+    if (this.brake < 0.2) acc += Math.max(0, (F.kind.vc || 0) - this.v) * 0.55;
     if (this.air) acc = -DRAG * this.v * this.v * 0.5;
-    this.v = clamp(this.v + acc * dt, this.rideT < 2 ? 0 : VMIN, this.boostT > 0 ? VMAX + 8 : VMAX);
+    this.v = clamp(this.v + acc * dt, this.rideT < 1.5 ? 0 : VMIN, this.boostT > 0 ? BOOSTV : VMAX);
     if (this.boostT > 0) this.boostT -= dt;
     const s0 = this.s; this.s += this.v * dt;
     // ---- round the trough
     const tube = F.tube, R = F.R;
     if (!this.air) {
       // the stick sets how fast the sled slides round the trough; gravity and the bends add a gentle drift
-      const gEff = G_ * Math.cos(F.pit) * (tube ? 0.55 : 1), VL = tube ? 12 : 9;
+      const gEff = G_ * Math.cos(F.pit) * (tube ? 0.55 : 1), VL = tube ? 15 : 12;
       let dda = (sx * VL / R - this.da) * 5.5 + (-gEff * Math.sin(this.a) + this.v * this.v * F.kap * Math.cos(this.a)) / R * 0.6;
       // the last stretch of the cave sets the sled the right way up again
       if (tube && this.s > ZONES.cave1 - 46) { const tgt = Math.round(this.a / TAU) * TAU; dda += -(this.a - tgt) * 7 - this.da * 3; }
@@ -937,8 +983,8 @@ export class SledRun {
     KICKERS.forEach(K => {
       // a hop just before the lip still gets the whole launch
       if (s0 < K.lip && this.s >= K.lip && (!this.air || (this.h - K.h < 1.2 && this.tumbleT <= 0))) {
-        let vz = this.v * (K.h / K.up) * 1.15 + 2.2;
-        if (K.gap) { const tn = (K.gap + 3) / this.v, need = (4.9 * tn * tn - K.h + 0.6) / tn; vz = Math.max(vz, need); }
+        let vz = Math.min(10.5, this.v * (K.h / K.up) * 1.15 + 2.2);
+        if (K.gap) { const tn = (K.gap + 3) / this.v, need = (GA / 2 * tn * tn - K.h + 0.6) / tn; vz = Math.max(vz, need); }
         if (this.air && this.vh > vz) return;
         this.air = true; this.vh = vz; this.h = Math.max(this.h, K.h); this.airT = 0; S.whoosh();
         if (K.gap) this.say('Over the frozen creek!', 1.6);
@@ -946,13 +992,13 @@ export class SledRun {
     });
     const bump = F.bump;
     if (this.air) {
-      this.airT += dt; this.vh -= G_ * dt; this.h += this.vh * dt;
+      this.airT += dt; this.vh -= GA * dt; this.h += this.vh * dt;
       if (F.gap && this.h < 0.8) { this.vh = Math.max(this.vh, 5); this.h = 0.8; }
       if (!F.gap && this.h <= bump && this.vh < 0) this.land(bump);
     } else this.h = bump;
     // ---- what's around
-    this.collide(F);
-    this.collect(F);
+    this.collide(F, s0);
+    this.collect(F, s0);
     if (this.tumbleT > 0) { this.tumbleT -= dt; }
     if (this.safeT > 0) this.safeT -= dt;
     if (this.streakT > 0) { this.streakT -= dt; if (this.streakT <= 0) this.streak = 0; }
@@ -961,9 +1007,9 @@ export class SledRun {
     this.trail(dt, F);
     this.hints(F);
     // sound
-    this.runners.set(this.v, F.kind.surf, this.air);
-    this.wind.set(this.v * 1.2, sx);
-    if (Math.floor(this.rideT * 2) !== this.tempoTick) { this.tempoTick = Math.floor(this.rideT * 2); setTempo(1 + clamp((this.v - 14) / 26, 0, 1) * 0.3); }
+    this.runners.set(this.v * 0.72, F.kind.surf, this.air); // (the sounds were tuned for the slower sled: keep their rise across the new speeds)
+    this.wind.set(this.v * 0.85, sx);
+    if (Math.floor(this.rideT * 2) !== this.tempoTick) { this.tempoTick = Math.floor(this.rideT * 2); setTempo(1 + clamp((this.v - 20) / 38, 0, 1) * 0.3); }
     this.timeEl.textContent = fmtT(this.rideT, true);
     // off the end of the ice cliff
     if (this.s >= TK.L - 0.5) this.launch();
@@ -982,12 +1028,12 @@ export class SledRun {
     this.shake = Math.max(this.shake, clamp(hard / 30, 0, 0.35));
   }
   // ---------------------------------------------------------------- bumping into things
-  collide(F) {
+  collide(F, s0 = this.s) {
     const s = this.s, R = F.R;
     for (const o of this.obs) {
-      if (o.s < s - 3) continue; if (o.s > s + 3) break;
+      if (o.s < s0 - 3) continue; if (o.s > s + 3) break;
       if (!o.alive) continue;
-      if (Math.abs(o.s - s) > o.len + 1.0) continue;
+      if ((o.s < s0 ? s0 - o.s : o.s > s ? o.s - s : 0) > o.len + 1.0) continue;
       const da = Math.abs(wrapA(o.a - this.a)) * R;
       if (da > o.w + 0.75) continue;
       if (this.h - F.bump > o.h) continue;
@@ -998,7 +1044,7 @@ export class SledRun {
     }
   }
   boost() {
-    this.boostT = 1.4; this.v = Math.min(VMAX + 8, this.v + 9); S.boost(); S.magic(null, true);
+    this.boostT = 1.4; this.v = Math.min(BOOSTV, this.v + 12); S.boost(); S.magic(null, true);
     this.setScore(0, 'ZOOM!', null, false);
     for (let i = 0; i < 20; i++) this.W.sparks.emit(this.rig.position.x, this.rig.position.y + 0.5, this.rig.position.z, (Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6, 0.3, 0.8, i % 2 ? '#ff4060' : '#ffffff', 0, 2);
   }
@@ -1051,11 +1097,11 @@ export class SledRun {
     this.say(['Oof! Ho ho... oh.', 'Whoops-a-daisy!', 'Snow in my beard!', 'Hold on, Elfy!'][this.parts.tumbles % 4], 1.4);
   }
   // ---------------------------------------------------------------- picking things up
-  collect(F) {
+  collect(F, s0 = this.s) {
     const s = this.s, R = F.R, hh = this.h - F.bump;
     for (const it of this.items) {
-      if (it.s < s - 2) continue; if (it.s > s + 2) break;
-      if (it.got || Math.abs(it.s - s) > 1.8) continue;
+      if (it.s < s0 - 2) continue; if (it.s > s + 2) break;
+      if (it.got || (it.s < s0 ? s0 - it.s : it.s > s ? it.s - s : 0) > 1.8) continue;
       if (Math.abs(wrapA(it.a - this.a)) * R > 1.7) continue;
       if (Math.abs(hh + 0.9 - it.h) > 1.9) continue;
       it.got = true; this.got(it);
@@ -1080,21 +1126,20 @@ export class SledRun {
     }
     for (let i = 0; i < 6; i++) this.W.sparks.emit(p.x, p.y, p.z, (Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4, 0.22, 0.6, '#ffe070', 0, 1);
   }
+  // only the things just behind and ahead are drawn: each frame they're packed into the front of their instance list
   updateItems(dt) {
-    const s = this.s, t = this.t, F = this.CF;
-    const touched = new Set();
+    const s = this.s, t = this.t;
+    for (const m of this.itemMeshes) m.userData.n = 0;
     for (const it of this.items) {
+      if (it.s > s + 320) break;
       if (!it.im) { if (it.obj && !it.got) { it.obj.position.copy(it.p).addScaledVector(it.up, Math.sin(t * 3 + it.s) * 0.15); } continue; }
-      if (it.s < s - 30 && it.done) continue;
-      if (it.s > s + 220) break;
-      if (it.got) { if (!it.done) { it.im.setMatrixAt(it.ii, _m.makeScale(0, 0, 0)); touched.add(it.im); it.done = true; } continue; }
-      if (it.s < s - 30) continue;
+      if (it.got || it.s < s - 30) continue;
       const spin = t * 3 + it.s * 0.7;
       _c.copy(it.fw).multiplyScalar(Math.cos(spin)).addScaledVector(_b.crossVectors(it.up, it.fw), Math.sin(spin));
       _a.copy(it.p).addScaledVector(it.up, Math.sin(t * 3 + it.s) * 0.12);
-      it.im.setMatrixAt(it.ii, orient(_a, it.up, _c, 1, _m)); touched.add(it.im);
+      it.im.setMatrixAt(it.im.userData.n++, orient(_a, it.up, _c, 1, _m));
     }
-    touched.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    for (const m of this.itemMeshes) { m.count = m.userData.n; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
   }
   updateDebris(dt) {
     for (const d of this.debris) {
@@ -1133,16 +1178,16 @@ export class SledRun {
     const prog = clamp((B.s - ZONES.hall1) / (TK.L - ZONES.hall1), 0, 1);
     B.r = 1.4 + prog * 8;
     // the snowball keeps its own pace: slow down (or tumble) and it catches up
-    const want = lerp(30, 17, prog), gap = this.s - B.s;
+    const want = lerp(46, 26, prog), gap = this.s - B.s;
     B.pace = damp(B.pace ?? this.v, this.v, this.v < (B.pace ?? 0) ? 0.45 : 3, dt);
-    const vb = clamp(B.pace + (gap - want) * 0.7, 8, 56);
+    const vb = clamp(B.pace + (gap - want) * 0.7, 12, 84);
     if (this.state === 'ride') B.s += vb * dt;
     B.spin += vb * dt / B.r;
     const BF = TK.at(Math.min(B.s, TK.L - 1), this.CF);
     _a.copy(BF.C).addScaledVector(BF.u, B.r);
     this.ballMesh.position.copy(_a); this.ballMesh.scale.setScalar(B.r);
     this.ballMesh.quaternion.setFromAxisAngle(BF.r, B.spin);
-    const near = clamp(1 - (gap - B.r) / 45, 0, 1);
+    const near = clamp(1 - (gap - B.r) / 60, 0, 1);
     this.rumble.set(near, B.r);
     this.shake = Math.max(this.shake, near * near * 0.22);
     this.ballBar.style.width = Math.round(near * 100) + '%';
@@ -1152,11 +1197,30 @@ export class SledRun {
   }
   gobble() {
     const B = this.ball; this.parts.gobbled++;
-    B.s = this.s - 45; B.pace = this.v; this.v = Math.min(VMAX, this.v + 8); this.boostT = 1.2; this.flash = 1;
+    B.s = this.s - 65; B.pace = this.v; this.v = Math.min(VMAX, this.v + 10); this.boostT = 1.2; this.flash = 1;
     S.thump(null, 1); S.snowSlide(null); S.whee();
     this.say('Gobbled! ...and spat out the front!', 2.2); this.setScore(0, 'PTOO!', null, true);
     const p = this.rig.position;
     for (let i = 0; i < 40; i++) this.W.puffs.emit(p.x, p.y + 1, p.z, (Math.random() - 0.5) * 10, Math.random() * 7, (Math.random() - 0.5) * 10, 0.9, 1.3, '#f4f8ff', 1.4, 2);
+  }
+  // streaks of wind rushing past when the sled is really going (and a little rumble at top speed)
+  windLines(dt) {
+    const m = this.lines; if (!m) return;
+    const go = this.state === 'ride' && !this.ended && this.tumbleT <= 0;
+    const k = go ? clamp((this.v - 30) / 22, 0, 1) * 0.55 + (this.boostT > 0 ? 0.35 : 0) : 0;
+    m.material.opacity = damp(m.material.opacity, k, 5, dt); m.visible = m.material.opacity > 0.01;
+    if (go && this.v > 50 && !this.air) this.shake = Math.max(this.shake, (this.v - 50) * 0.004);
+    if (!m.visible) return;
+    m.position.copy(this.camera.position); m.quaternion.copy(this.camera.quaternion);
+    const L = clamp(this.v * 0.08, 0.6, 6), P = m.userData.p;
+    for (let i = 0; i < P.length; i++) {
+      const q = P[i]; q.z += this.v * dt;
+      if (q.z > 1) { q.z -= 48; lineSpot(q); }
+      _m.makeScale(1, 1, L).setPosition(q.x, q.y, q.z); m.setMatrixAt(i, _m);
+      // each fades in far away and out again before it gets close enough to look like a scratch on the screen
+      const f = clamp((q.z + 48) / 12, 0, 1) * clamp((-q.z - 4) / 8, 0, 1); m.setColorAt(i, _col.setScalar(f));
+    }
+    m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
   }
   // snow spray from the runners, ice glitter in the cave
   trail(dt, F) {
@@ -1172,7 +1236,7 @@ export class SledRun {
   }
   hints(F) {
     if (this.hintN >= 3) { if (!this.hintEl.hidden) this.hint(null); return; }
-    const log = this.obs.find(o => o.type === 'log' && o.s > this.s && o.s < this.s + 38 && o.alive);
+    const log = this.obs.find(o => o.type === 'log' && o.s > this.s && o.s < this.s + Math.max(38, this.v * 1.5) && o.alive);
     if (log && !this.air) { this.hint(this.touch ? 'JUMP!  Tap the screen' : 'JUMP!  Press Space'); this.jumpBtn.classList.add('pulse'); this.hinting = log; }
     else if (this.hinting && this.s > this.hinting.s) { this.hinting = null; this.hintN++; this.hint(null); this.jumpBtn.classList.remove('pulse'); }
   }
@@ -1324,7 +1388,7 @@ export class SledRun {
     if (!(air || fly)) { e.arms[0].rotation.x = e.arms[1].rotation.x = -1.1; }
     e.body.position.y = air || fly ? 0.1 : 0;
     // elves cheer as the sled goes by
-    this.elves.forEach(o => { const d = Math.abs(o.s - this.s); animElf(o.e, dt, d < 26 ? 'cheer' : (Math.sin(this.t + o.s) > 0.6 ? 'wave' : 'idle')); });
+    this.elves.forEach(o => { if (!o.e.visible) return; const d = Math.abs(o.s - this.s); animElf(o.e, dt, d < 26 ? 'cheer' : (Math.sin(this.t + o.s) > 0.6 ? 'wave' : 'idle')); });
     // the two pushers run after the sled at the start, then flop into the snow
     if (this.pushers) this.pushers.forEach((p, i) => {
       if (this.state === 'count') { animElf(p, dt, 'idle'); const F = this.TK.at(this.s - 1.6, this.CF); p.position.copy(F.C).addScaledVector(F.r, i ? 0.7 : -0.7); p.rotation.set(0, F.yaw, 0); return; }
@@ -1341,7 +1405,7 @@ export class SledRun {
     const aspect = innerWidth / innerHeight;
     // a wider view on tall screens, and a little wider still at speed
     const base = aspect < 1 ? clamp(2 * Math.atan(Math.tan(36 * Math.PI / 180) / aspect) * 180 / Math.PI, 62, 92) : 62;
-    const fov = base + clamp((this.v - 18) * 0.35, 0, 10) + (this.boostT > 0 ? 6 : 0);
+    const fov = base + clamp((this.v - 22) * 0.36, 0, 14) + (this.boostT > 0 ? 6 : 0);
     if (Math.abs(cam.fov - fov) > 0.05 || cam.aspect !== aspect) { cam.fov = damp(cam.fov, fov, 4, dt); cam.aspect = aspect; cam.updateProjectionMatrix(); }
     const rp = this.rig.position;
     if (this.state === 'fly') {
@@ -1358,9 +1422,11 @@ export class SledRun {
     }
     const F = TK.at(this.s, this.F), tube = F.tube;
     this.camA = damp(this.camA, this.a * (tube ? 0.9 : 0.55), tube ? 6 : 4, dt);
-    const back = (aspect < 1 ? 8.2 : 7) + this.v * 0.04, upH = aspect < 1 ? 3.6 : 3.1;
+    const back = (aspect < 1 ? 8.2 : 7) + this.v * 0.03, upH = aspect < 1 ? 3.6 : 3.1;
     const CF = TK.at(Math.max(0, this.s - back), this.CF);
     const want = TK.pt(CF, this.camA, upH * (tube ? 0.85 : 1), this._want || (this._want = V()));
+    // up in the air the camera rises with the sled (most of the way), so a big jump stays in the picture
+    if (this.air && this.state === 'ride') want.addScaledVector(UP, Math.max(0, this.h - F.bump) * 0.75);
     if (this.state === 'count') {
       // swing round the sled from the front to behind it during 3, 2, 1
       const e = smooth(clamp((this.t - 0.3) / 3.4, 0, 1)), th = lerp(0.8, Math.PI, e), d = lerp(6.5, back, e), hh = lerp(1.4, upH, e);
@@ -1368,9 +1434,11 @@ export class SledRun {
       const orb = TK.pt(OF, Math.sin(th) * 0.6, hh + 0.5 + Math.sin(e * Math.PI) * 1.6, _b);
       want.lerp(orb, 1 - e * e * e);
     }
-    if (!this.camPos) this.camPos = want.clone();
-    this.camPos.lerp(want, 1 - Math.exp(-(tube ? 9 : 7) * dt));
-    cam.position.copy(this.camPos);
+    // smoothed as an offset from the sled, so speed doesn't leave the camera behind
+    _d.subVectors(want, rp);
+    if (!this.camPos) this.camPos = _d.clone();
+    this.camPos.lerp(_d, 1 - Math.exp(-(tube ? 9 : 7) * dt));
+    cam.position.copy(rp).add(this.camPos);
     // a quick look back at the snowball when it starts rolling
     let look = _c.copy(rp).addScaledVector(F.t, 6).addScaledVector(TK.normal(F, this.a, _b), 1.1);
     if (this.state === 'count') look.lerp(_b.copy(rp).add(_sv.set(0, 0.9, 0)), 1 - smooth(clamp(this.t / 3.6, 0, 1)));
@@ -1387,6 +1455,15 @@ export function fmtT(s, short) { const m = Math.floor(s / 60), sec = s - m * 60;
 export const SLED = { get world() { return WORLD; }, KICKERS, ZONES };
 export const sledReady = () => !!WORLD;
 function W_fog(W, d) { W.fog.density = d; }
+// wind streaks: thin lines in a ring round the view (clear of the sled in the middle)
+function lineSpot(q) { const a = Math.random() * TAU, r = 2.6 + Math.random() * 4.5; q.x = Math.cos(a) * r; q.y = Math.sin(a) * r * 0.7 + 0.9; }
+function makeLines(n = 44) {
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.035, 0.035, 1), new THREE.MeshBasicMaterial({ color: '#d8ecff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), n);
+  m.frustumCulled = false; m.renderOrder = 7; m.visible = false;
+  for (let i = 0; i < n; i++) m.setColorAt(i, _col.setScalar(0));
+  m.userData.p = Array.from({ length: n }, () => { const q = { x: 0, y: 0, z: -2 - Math.random() * 46 }; lineSpot(q); return q; });
+  return m;
+}
 // the run's look on screen
 const CSS = `
 #sledHud{position:absolute;inset:0;pointer-events:none;--flash:0}

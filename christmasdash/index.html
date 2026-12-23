@@ -389,15 +389,24 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #wrap canvas{display:block}
 #wrap .wpause{position:absolute;top:calc(10px + var(--st,0px));right:calc(12px + var(--sr,0px));width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:rgba(20,10,40,.6);color:#fff;font:700 18px Fredoka,sans-serif;cursor:pointer}
 .scrawl{font-family:var(--hand);font-weight:700;color:#ff9a4a;font-size:26px;line-height:1.25;transform:rotate(-3deg);margin:6px 0}
-/* the sled in the snow on the title: the way into the secret Sled Run */
-.secretsled{position:absolute;left:calc(10px + var(--sl));bottom:calc(4px + var(--sb));width:84px;height:54px;border:0;padding:0;background:none;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent;transform-origin:50% 90%}
-.secretsled svg{position:absolute;left:12px;bottom:10px;width:58px;height:36px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
-.secretsled .drift{position:absolute;left:0;right:0;bottom:0;height:26px;border-radius:50% 50% 6px 6px / 90% 90% 6px 6px;background:radial-gradient(ellipse at 40% 20%,#ffffff,#dfe8fb 60%,#b8c6ea);box-shadow:0 -2px 6px rgba(255,255,255,.35)}
+/* the sled in the snow on the title: the way into the secret Sled Run. It sits on top of its drift with a golden
+   glow, and every few seconds hops and twinkles so it gets noticed (Jacob, Dec 23: it was hidden behind the snowbank) */
+.secretsled{position:absolute;left:calc(8px + var(--sl));bottom:calc(6px + var(--sb));width:100px;height:74px;border:0;padding:0;background:none;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent;transform-origin:50% 90%}
+.secretsled svg{position:absolute;left:10px;bottom:15px;width:78px;height:49px;z-index:1;filter:drop-shadow(0 0 5px rgba(255,214,120,.75)) drop-shadow(0 2px 2px rgba(0,0,0,.45));transform-origin:50% 100%;animation:sledidle 5s ease-in-out 1.2s infinite}
+.secretsled .drift{position:absolute;left:0;right:0;bottom:0;height:24px;z-index:0;border-radius:50% 50% 8px 8px / 90% 90% 8px 8px;background:radial-gradient(ellipse at 40% 20%,#ffffff,#dfe8fb 60%,#aebde6);box-shadow:0 -2px 8px rgba(255,255,255,.35),0 3px 6px rgba(0,0,0,.25)}
+.secretsled .tw{position:absolute;right:4px;top:0;z-index:2;font-size:20px;line-height:1;color:#ffe070;text-shadow:0 0 8px #ffc840,0 0 14px #ffc840;opacity:0;pointer-events:none;animation:sledtw 5s ease-out 1.2s infinite}
+.secretsled .tw.t2{right:auto;left:4px;top:20px;font-size:13px;animation-delay:1.5s}
+.secretsled .bub{position:absolute;left:58px;bottom:66px;z-index:3;padding:4px 10px;border-radius:14px;background:#fff;color:#1a1a4a;font:700 15px/1.2 Fredoka,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);opacity:0;transform:scale(.4);transform-origin:0 100%;pointer-events:none}
+.secretsled .bub.on{animation:sledbub 1.5s ease-out forwards}
 .secretsled.wob1{animation:sledwob .45s}.secretsled.wob2{animation:sledwob2 .6s}
-.secretsled.gone svg{animation:sledgo .5s ease-in forwards}
+.secretsled.gone svg{animation:sledgo .5s ease-in forwards}.secretsled.gone .tw{animation:none;opacity:0}
 @keyframes sledwob{25%{transform:rotate(-8deg)}60%{transform:rotate(6deg)}}
 @keyframes sledwob2{20%{transform:rotate(-12deg) translateY(-6px)}50%{transform:rotate(10deg) translateY(-10px)}80%{transform:rotate(-5deg)}}
 @keyframes sledgo{30%{transform:translate(-6px,-14px) rotate(-10deg)}100%{transform:translate(120vw,-30px) rotate(8deg)}}
+@keyframes sledidle{0%,76%,100%{transform:none}80%{transform:translateY(-14px) rotate(-9deg)}84%{transform:translateY(0) rotate(5deg) scaleY(.92)}87%{transform:translateY(-6px) rotate(-3deg)}90%{transform:none}}
+@keyframes sledtw{0%,76%{opacity:0;transform:scale(.2) rotate(0)}82%{opacity:1;transform:scale(1.25) rotate(60deg)}92%,100%{opacity:0;transform:scale(.4) rotate(120deg)}}
+@keyframes sledbub{0%{opacity:0;transform:scale(.4)}15%{opacity:1;transform:scale(1.08)}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.secretsled svg,.secretsled .tw{animation:none}.secretsled .tw{opacity:1}}
 .pop{position:absolute;transform:translate(-50%,-50%);font-weight:700;font-size:calc(22px * var(--bs));color:#fff;text-shadow:0 2px 0 #3a0810,0 0 10px rgba(255,200,80,.8);pointer-events:none;animation:popup 1.1s ease-out forwards;white-space:nowrap}
 .pop.big{font-size:calc(30px * var(--bs));color:#ffe070}
 .pop.miss{color:#c8d4ff;font-size:calc(18px * var(--bs))}

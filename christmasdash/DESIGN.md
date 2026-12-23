@@ -365,3 +365,34 @@ run at the North Pole. It is its own little game in `js/sled.js`.
 - **Players.** Its own Hall of Fame board; two players take turns (Player 2
   is Mrs. Claus with plum runners). It runs on no save at all, so the story's
   saved games are never touched.
+
+### Faster, easier to find, smoother on iPhone (Dec 23 2026)
+
+Jacob played it and loved it, with three notes.
+
+- **Hard to find.** The sled was mostly hidden behind its snowdrift. Now it
+  sits on top of the drift, bigger, with presents on board and a golden glow;
+  every five seconds it hops and two little stars twinkle, and the first two
+  taps say "Tap again!" and "Once more!". On an upright phone the bottom
+  corner is full of buttons, so it sits in the snowy picture just above QUICK
+  DASH instead.
+- **Brakes on.** It cruised at 23 m/s in the forest and 15 in the workshop.
+  Now the slope pulls harder, drag and friction are lower, and the sled
+  always pushes on to a cruising speed for each kind of track (42 forest, 46
+  cave, 38 workshop, 50 mountain; tucking reaches about 64). Jumps fall
+  faster (13 m/s² in the air) and take off at no more than 10.5 m/s, but
+  still carry 40-110 m, so the mountain's rocks and trees were moved out of
+  the landing zones and the candy-cane arcs redrawn for the new speeds. The
+  camera used to be smoothed in world space, which left it further behind
+  the faster the sled went; now its smoothing is an offset from the sled.
+  The view widens up to 14 degrees with speed, wind streaks rush past from
+  about 30 m/s, and the camera rises with the sled on big jumps.
+- **Low-res and laggy.** The renderer lowered the resolution whenever frames
+  were slow (as low as 0.75 of a screen point), but the time was going on
+  draw calls: every stretch of track, all 700 trees in one list and every
+  candy cane were drawn every frame, about 270 draws and 420k triangles. Now
+  trees come in 120 m batches, anything whose ball lies past where the fog
+  is 98% thick isn't drawn, and only the items 30 m behind to 320 m ahead go
+  in their instance lists: about 75 draws and 60-140k triangles. Phones keep
+  at least one pixel per screen point, and a resolution drop that doesn't
+  make frames faster is undone.

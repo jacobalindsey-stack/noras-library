@@ -316,7 +316,7 @@ window.NORA_GAMES = [
     kind: '3D sleigh flight and sneaking adventure',
     shelf: 'action',
     made: '2026-12-05',
-    updated: '2026-12-22',
+    updated: '2026-12-23',
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '1-4 players · online',

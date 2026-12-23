@@ -15,6 +15,8 @@ export class Gfx {
     this.tier = touch ? (small ? 'low' : 'mid') : 'high';
     this.prMax = { high: Math.min(devicePixelRatio, 2), mid: Math.min(devicePixelRatio, 1.6), low: Math.min(devicePixelRatio, 1.5) }[this.tier];
     this.pr = this.prMax;
+    // how low the picture may go: phones keep at least one pixel per screen point (lower looked like mush on an iPhone)
+    this.prLow = this.tier === 'low' ? Math.min(1, this.prMax) : 0.75; this.prFloor = this.prLow; this.tried = null;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: this.tier !== 'low', powerPreference: 'high-performance', stencil: false });
     r.setPixelRatio(this.pr);
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -60,6 +62,8 @@ export class Gfx {
     camera.aspect = this.w / this.h; camera.updateProjectionMatrix();
     this.bloom.strength = look.bloom ?? 0.55; this.bloom.radius = look.radius ?? 0.5; this.bloom.threshold = look.threshold ?? 0.82;
     this.renderer.toneMappingExposure = look.exposure ?? 1.15;
+    // a new scene starts the resolution search afresh
+    this.prFloor = this.prLow; this.tried = null; this.frameTimes = [];
   }
   render(dt) {
     if (!this.scene || this.lost) return;
@@ -70,7 +74,11 @@ export class Gfx {
     if (t - this.lastAdapt > 2500 && this.frameTimes.length >= 90) {
       const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
       this.lastAdapt = t;
-      if (avg > 0.024 && this.pr > 0.75) { this.pr = Math.max(0.75, this.pr - 0.15); this.resize(); this.frameTimes = []; }
+      const tried = this.tried; this.tried = null;
+      // a lower resolution that didn't make the frames any quicker only made the picture blurrier (the time is going
+      // somewhere else), so go back up and stay there
+      if (tried && avg > tried.avg * 0.9) { this.pr = tried.pr; this.prFloor = tried.pr; this.resize(); this.frameTimes = []; }
+      else if (avg > 0.024 && this.pr > this.prFloor) { this.tried = { pr: this.pr, avg }; this.pr = Math.max(this.prFloor, this.pr - 0.15); this.resize(); this.frameTimes = []; }
       else if (avg < 0.0135 && this.pr < this.prMax) { this.pr = Math.min(this.prMax, this.pr + 0.1); this.resize(); this.frameTimes = []; }
     }
     this.composer.render(dt);
