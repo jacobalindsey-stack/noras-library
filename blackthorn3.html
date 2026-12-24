@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.4.0'; // 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.4.1'; // 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -318,6 +318,7 @@ const In = {
     const ui = document.getElementById('ui');
     const opt = { passive: false };
     ui.addEventListener('pointerdown', e => this.pDown(e), opt);
+    ui.addEventListener('wheel', e => { if (e.cancelable) e.preventDefault(); if (e.ctrlKey) return; Ui.wheel(e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 300 : 1)); }, opt);
     window.addEventListener('pointermove', e => this.pMove(e), opt);
     window.addEventListener('pointerup', e => this.pUp(e, false), opt);
     window.addEventListener('pointercancel', e => this.pUp(e, true), opt);
@@ -4253,6 +4254,7 @@ const ICON_SRC = {
   zzz: ['XXXX...', '..X....', '.X.....', 'XXXXXXX', '....X..', '...X...', '..XXXXX'],
   q: ['.XXXX.', 'X....X', '....X.', '...X..', '...X..', '......', '...X..'],
   check: ['......X', '.....X.', '....X..', 'X..X...', '.XX....', '.X.....'],
+  bin: ['..XXX..', 'XXXXXXX', '.......', '.XXXXX.', '.XOXOX.', '.XOXOX.', '.XOXOX.', '.XXXXX.'],
   lock: ['..XXX..', '.X...X.', '.X...X.', 'XXXXXXX', 'XXXOXXX', 'XXXOXXX', 'XXXXXXX'],
   back: ['...X...', '..X....', '.X.....', 'XXXXXXX', '.X.....', '..X....', '...X...'],
   gear: ['..X.X..', '.XXXXX.', 'XXO.OXX', 'XX...XX', 'XXO.OXX', '.XXXXX.', '..X.X..'],
@@ -4304,6 +4306,12 @@ const Ui = {
   },
   cols(wPt, role) { return Math.max(4, Math.floor((wPt * Scr.dpr + this.F(role)) / (6 * this.F(role)))); },
   wrap(s, wPt, role) { return Font.wrap(s, this.cols(wPt, role)); },
+  /* words are never cut: when they don't fit, the letters step down a size instead */
+  fitRole(s, wPt, roles) { for (const r of roles) if (this.textW(s, r) <= wPt) return r; return roles[roles.length - 1]; },
+  fitBlock(s, wPt, hPt, roles) {
+    let L, r; for (r of roles) { const long = Math.max(...Font.norm(s).split(/[ \n]/).map(q => q.length)); if (long > this.cols(wPt, r) && r !== roles[roles.length - 1]) continue; L = this.wrap(s, wPt, r); if (L.length * this.lineH(r) <= hPt) break; }
+    return { lines: L, role: r, h: L.length * this.lineH(r) };
+  },
   panel(x, y, w, h, o) {
     o = o || {};
     const b = Math.max(1, Math.round(1.5 * Scr.dpr)) / Scr.dpr;
@@ -4335,7 +4343,7 @@ const Ui = {
   hit(id, x, y, w, h, fn, o) {
     o = o || {};
     const hw = Math.max(44, w), hh = Math.max(44, h), hx = x - (hw - w) / 2, hy = y - (hh - h) / 2;
-    const r = { id, x: hx, y: hy, w: hw, h: hh, vx: x, vy: y, vw: w, vh: h, fn, drag: o.drag, scroll: o.scroll, focusable: o.focusable !== false };
+    const r = { id, x: hx, y: hy, w: hw, h: hh, vx: x, vy: y, vw: w, vh: h, fn, drag: o.drag, pan: o.pan, scroll: o.scroll, focusable: o.focusable !== false };
     const C = this.clipR;
     if (C) { const y0 = Math.max(r.y, C.y), y1 = Math.min(r.y + r.h, C.y + C.h); if (y1 - y0 < 1) return r; r.y = y0; r.h = y1 - y0; r.clipped = r.h < hh - 0.5; }
     this.hits.push(r);
@@ -4352,7 +4360,8 @@ const Ui = {
       if (label) { this.icon(o.icon, x + 10 + isz / 2, y + h / 2, isz, o.iconCol); tx = x + 14 + isz + (w - 14 - isz) / 2; }
       else this.icon(o.icon, x + w / 2, y + h / 2, isz, o.iconCol);
     }
-    if (label) this.text(label, tx, y + (h - 7 * this.F(o.role || 'btn') / Scr.dpr) / 2, o.role || 'btn', o.col || UIC.text, { align: 'c' });
+    const lr = label ? this.fitRole(label, w - 12 - (o.icon ? Math.min(h * 0.55, 28) + 12 : 0), [o.role || 'btn', 'small', 'min']) : 'btn';
+    if (label) this.text(label, tx, y + (h - 7 * this.F(lr) / Scr.dpr) / 2, lr, o.col || UIC.text, { align: 'c' });
     return this.hit(id, x, y, w, h, fn, o);
   },
   modalStart() { this.hits = []; this.audit = this.audit.filter(e => e.kind !== 'hit' && e.kind !== 'action'); },
@@ -4373,22 +4382,30 @@ const Ui = {
 
   /* ---- input from 04_input ---- */
   hitAt(x, y) { for (let i = this.hits.length - 1; i >= 0; i--) { const h = this.hits[i]; if (x >= h.x && y >= h.y && x < h.x + h.w && y < h.y + h.h) return h; } return null; },
-  down(rec) { this.press = rec.ref; rec.sy = this.scrollY; this.focusId = null; if (rec.ref && rec.ref.drag) rec.ref.drag('down', rec); },
+  down(rec) { this.fling = 0; this.press = rec.ref; rec.sy = this.scrollY; this.focusId = null; if (rec.ref && rec.ref.drag) rec.ref.drag('down', rec); },
   move(rec) {
     const h = rec.ref;
     if (h && h.drag) { h.drag('move', rec); return; }
+    if (h && h.pan) { if (rec.moved > 10) { h.pan(rec.x - (rec.px === undefined ? rec.x0 : rec.px), rec.y - (rec.py === undefined ? rec.y0 : rec.py)); rec.px = rec.x; rec.py = rec.y; this.press = null; } return; }
+    const now = performance.now(); if (rec.lt && now > rec.lt) rec.v = lerp(rec.v || 0, (rec.ly - rec.y) / (now - rec.lt) * 1000, 0.5); rec.lt = now; rec.ly = rec.y;
     if (this.page && rec.moved > 10 && Math.abs(rec.y - rec.y0) > Math.abs(rec.x - rec.x0) && (!h || h.scroll !== false)) { this.scrolling = true; this.scrollY = clamp(rec.sy - (rec.y - rec.y0), 0, this.scrollMax); this.press = null; }
   },
   up(rec) {
     const h = rec.ref; this.press = null;
     if (h && h.drag) { h.drag('up', rec); return; }
-    if (this.scrolling) { this.scrolling = false; return; }
-    if (!h || rec.moved > 14) return;
+    if (this.scrolling) { this.scrolling = false; if (performance.now() - rec.lt < 80 && Math.abs(rec.v) > 60) this.fling = clamp(rec.v, -2600, 2600); return; }   // a flick keeps going
+    if (!h || rec.moved > 14 || rec.px !== undefined) return;
     const s = 8; if (rec.x < h.x - s || rec.y < h.y - s || rec.x > h.x + h.w + s || rec.y > h.y + h.h + s) return;
     Snd.sfx('ui'); try { h.fn && h.fn(); } catch (e) { console.error(e); }
     this.dirty = true;
   },
   cancel(rec) { this.press = null; this.scrolling = false; },
+  /* a mouse wheel or a trackpad */
+  wheel(dy) {
+    if (!this.page || this.card || this.confirm || this.codeBox) return; this.fling = 0;
+    if (this.page === 'menu' && this.tab === 'map') { if (Math.abs(dy) > 3 && this.t - (this.wheelT || -9) > 0.35) { this.wheelT = this.t; const R = World.room; if (dy < 0 && this.mapAt === 'all') this.mapGo(R ? R.place || 'manor' : 'manor'); else if (dy > 0 && this.mapAt !== 'all') this.mapGo('all'); } return; }
+    this.scrollY = clamp(this.scrollY + dy, 0, this.scrollMax);
+  },
   key(k) {
     if (this.card) { if (k === 'act' || k === 'cast' || k === 'menu') this.closeCard(); return; }   // the card is drawn on top
     if (Talk.active() && !this.page) { if (k === 'act' || k === 'cast' || k === 'menu') Talk.advance(); return; }
@@ -4413,18 +4430,19 @@ const Ui = {
         const dd = (k === 'U' || k === 'D') ? Math.abs(dy) + Math.abs(dx) * 2 : Math.abs(dx) + Math.abs(dy) * 2;
         if (dd < bd) { bd = dd; best = h; }
       }
+      if (!best && this.page && (k === 'U' || k === 'D')) { this.scrollY = clamp(this.scrollY + (k === 'D' ? 90 : -90), 0, this.scrollMax); return; }   // nothing more to pick: slide the page
       if (best) { this.focusId = best.id; Snd.sfx('tick2'); if (this.page && (best.y + best.h > Scr.h - 20 || best.y < 60)) this.scrollY = clamp(this.scrollY + (best.y - Scr.h / 2), 0, this.scrollMax); }
     }
   },
   closeCard() { const c = this.card; this.card = null; if (c && c.then) c.then(); Game.itemPose = 0; },
-  openMenu(tab) { this.page = 'menu'; if (tab) this.tab = tab; this.scrollY = 0; Game.pause(true); Snd.sfx('page'); },
+  openMenu(tab) { this.page = 'menu'; if (tab) this.tab = tab; this.scrollY = 0; this.fling = 0; this.mapAt = 'all'; this.mapV = null; this.mapPan = null; Game.pause(true); Snd.sfx('page'); },
   closeMenu() { this.page = null; this.editor = null; this.codeBox = null; this.confirm = null; Game.pause(false); Snd.sfx('page'); },
   tabStep(d) { const T = this.TABS.map(t => t[0]); this.tab = T[(T.indexOf(this.tab) + d + T.length) % T.length]; this.scrollY = 0; Snd.sfx('page'); },
   TABS: [['goals', 'Goals', 'check'], ['magic', 'Magic', 'spark'], ['wear', 'Wardrobe', 'paw'], ['cats', 'Cats', 'cat'], ['case', 'Casebook', 'note'], ['keep', 'Keepsakes', 'star'], ['map', 'Map', 'map'], ['settings', 'Settings', 'gear']],
 
   /* ---- the frame ---- */
   draw(dt) {
-    this.t += dt;
+    this.t += dt; this.dt = Math.min(0.05, dt);
     const c = this.x; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
     this.hits = []; this.audit = [];
     for (const k in this.flashT) this.flashT[k] -= dt;
@@ -4464,10 +4482,8 @@ const Ui = {
     const goal = Tasks.goal();
     if (R.goal) {
       // wrap, never cut: two lines at the HUD size, else the small size
-      let role = 'hud', lines = this.wrap(goal, R.goal.w - 24, role);
-      if (lines.length * this.lineH(role) > R.goal.h - 4 || lines.length > 2) { role = 'small'; lines = this.wrap(goal, R.goal.w - 24, role); }
-      const lh = this.lineH(role), y0 = R.goal.y + (R.goal.h - lines.length * lh) / 2 + (lh - this.F(role) * 7 / Scr.dpr) / 2;
-      lines.slice(0, 3).forEach((l, i) => this.text(l, R.goal.x + 12, y0 + i * lh, role, UIC.dim));
+      const { role, lines } = this.fitBlock(goal, R.goal.w - 24, R.goal.h - 2, ['hud', 'small', 'min']), lh = this.lineH(role), y0 = R.goal.y + (R.goal.h - lines.length * lh) / 2 + (lh - this.F(role) * 7 / Scr.dpr) / 2;
+      lines.slice(0, Math.floor(R.goal.h / lh)).forEach((l, i) => this.text(l, R.goal.x + 12, y0 + i * lh, role, UIC.dim));
     }
     // top row: Book and Easy; corner: Full screen and Sound
     if (R.topRow) {
@@ -4487,7 +4503,7 @@ const Ui = {
     // talk
     if (Talk.active()) this.drawTalk();
     if (this.help) this.drawHelp();
-    if (this.saveBlink > 0) { const s = Scr.view; this.x.globalAlpha = Math.min(1, this.saveBlink * 2); this.text('Saved', s.x + s.w - 12, s.y + 10, 'small', UIC.gold, { align: 'r' }); this.x.globalAlpha = 1; }
+    if (this.saveBlink > 0 && !this.help) { const s = Scr.view; this.x.globalAlpha = Math.min(1, this.saveBlink * 2); this.text('Saved', s.x + s.w - 12, s.y + 10, 'small', UIC.gold, { align: 'r' }); this.x.globalAlpha = 1; }
   },
   fitLine(s, wPt, role) { const cols = this.cols(wPt, role); s = Font.norm(s); return s.length <= cols ? s : s.slice(0, cols - 3) + '...'; },
   hearts(x, y, size) {
@@ -4528,7 +4544,7 @@ const Ui = {
     const showWord = big && size >= 40;
     this.icon(this.TIME_ICON[o.t] || 'clock', cx, cy - (showWord ? size * 0.14 : 0), size * (showWord ? 0.42 : 0.55), o.lock ? '#6a5a7a' : undefined);
     if (showWord) this.text(TIME_WORD[o.t] === '1893' ? 'Then' : TIME_WORD[o.t], cx, cy + size * 0.18, 'small', cur ? UIC.gold : o.lock ? '#8a7a9a' : UIC.text, { align: 'c' });
-    if (o.lock) this.icon('lock', cx + size * 0.3, cy + size * 0.3, size * 0.3, UIC.dim);
+    if (o.lock) this.icon('lock', cx + size * 0.3, cy + size * (showWord ? -0.28 : 0.3), size * 0.3, UIC.dim)   /* (never over the word) */;
     this.hit('time-' + o.t, cx - size / 2, cy - size / 2, size, size, () => Game.timeTap(o.t));
   },
   drawStatusBar(r) {
@@ -4540,7 +4556,7 @@ const Ui = {
     const hs = tab ? 18 : 12;
     x += this.hearts(x, y, hs) + 6;
     if (Game.ctl === 'hero') { const bw = tab ? 64 : 40; this.mpBar(x, y - 3, bw, 6); x += bw + 8; }
-    this.icon('wisp', x + 6, y, tab ? 16 : 12); this.text(String(S.wisps), x + 14, y - this.F('hud') * 3.5 / Scr.dpr, 'hud', UIC.text);
+    this.icon('wisp', x + 6, y, tab ? 16 : 12); const wr = this.fitRole(String(S.wisps), r.x + r.w - x - 18, ['hud', 'small', 'min']); this.text(String(S.wisps), x + 14, y - this.F(wr) * 3.5 / Scr.dpr, wr, UIC.text);
   },
   drawStatusPanel(r, panel) {
     let y = r.y; const x = r.x, w = r.w;
@@ -4549,19 +4565,26 @@ const Ui = {
     for (const o of this.timeSlots()) { this.timeBtn(o, px, y + ps / 2, ps, true); px += ps + 10; }
     y += ps + 12;
     const who = Game.ctl === 'soot' ? NAMES.soot : heroineName('juniper');
-    y = this.para(who + ', ' + placeLine(), x, y, w, 'hud', UIC.gold) + 4;
+    { const q = this.fitBlock(who + ', ' + placeLine(), w, this.lineH('hud') * 3 + 1, ['hud', 'small', 'min']); y = this.para(who + ', ' + placeLine(), x, y, w, q.role, UIC.gold) + 4; }
     const hs = Scr.kind === 'phone' ? 12 : 16; this.hearts(x, y + hs / 2, hs); y += hs + 8;
     if (Game.ctl === 'hero') { this.mpBar(x, y, Math.min(w, 120), 8); y += 16; }
-    this.icon('wisp', x + 7, y + 7, 14); this.text(String(S.wisps) + ' Wisps', x + 20, y + 7 - this.F('hud') * 3.5 / Scr.dpr, 'hud'); y += this.lineH('hud') + 6;
+    if (this.F('hud') * 7 / Scr.dpr > 16) y += 5;
+    this.icon('wisp', x + 7, y + 7, 14); { const wr = this.fitRole(S.wisps + ' Wisps', w - 20, ['hud', 'small']); this.text(S.wisps + ' Wisps', x + 20, y + 7 - this.F(wr) * 3.5 / Scr.dpr, wr); } y += this.lineH('hud') + 6;
     const sc = Secrets.count(World.room.id);
-    if (sc.of) { this.icon('star', x + 7, y + 7, 14, sc.n >= sc.of ? UIC.gold : '#8a7a9a'); this.text('Secrets ' + sc.n + '/' + sc.of, x + 20, y + 7 - this.F('hud') * 3.5 / Scr.dpr, 'hud', sc.n >= sc.of ? UIC.gold : UIC.text); y += this.lineH('hud') + 6; }
+    if (sc.of) { this.icon('star', x + 7, y + 7, 14, sc.n >= sc.of ? UIC.gold : '#8a7a9a'); const sr = this.fitRole('Secrets ' + sc.n + '/' + sc.of, w - 20, ['hud', 'small', 'min']); this.text('Secrets ' + sc.n + '/' + sc.of, x + 20, y + 7 - this.F(sr) * 3.5 / Scr.dpr, sr, sc.n >= sc.of ? UIC.gold : UIC.text); y += this.lineH('hud') + 6; }
     y += 4;
     // the goal, wrapped, in landscape panels (folds away first if space runs out)
-    const room = (Scr.R.clusterTop || (panel.y + panel.h)) - 12 - y;
-    if (!Scr.R.goal && room > this.lineH('hud') * 2) {
-      const lines = this.wrap(Tasks.goal(), w, 'hud').slice(0, Math.floor(room / this.lineH('hud')));
-      for (const l of lines) { this.text(l, x, y, 'hud', UIC.dim); y += this.lineH('hud'); }
+    if (!Scr.R.goal) {
+      // a short phone held sideways has no room under the status: the goal goes over the buttons on the other side
+      const C = Scr.R.corner, G = Scr.R.goalInPanel ? { x: C.x, y: C.y + C.h + 5, w: C.w, b: Math.min(Scr.B.cat.cy - Scr.B.cat.r, Scr.B.act.cy - Scr.B.act.r) - 2 } : { x, y, w, b: (Scr.R.clusterTop || panel.y + panel.h) - 12 };
+      const goal = Tasks.goal(), { lines, role } = this.fitBlock(goal, G.w, G.b - G.y, ['hud', 'small', 'min']), n = Math.max(0, Math.floor((G.b - G.y) / this.lineH(role)));
+      // too long even so: say it once in full across the picture, and keep the start of it here (the Book has it all)
+      if (lines.length > n && !(this.told || (this.told = new Set())).has(goal) && !Game.busy()) { this.told.add(goal); this.toast(goal); }
+      if (lines.length > n && n) lines[n - 1] = lines[n - 1].slice(0, this.cols(G.w, role) - 3) + '...';
+      let gy = G.y; for (const l of lines.slice(0, n)) { this.text(l, G.x, gy, role, UIC.dim); gy += this.lineH(role); }
+      if (!Scr.R.goalInPanel) y = gy;
     }
+    this.panelEnd = y;
   },
   drawStick() {
     const s = In.stick, z = Scr.R.stick; if (!z) return;
@@ -4573,9 +4596,9 @@ const Ui = {
       const dx = s.x - s.ox, dy = s.y - s.oy, m = Math.min(1, Math.hypot(dx, dy) / full), a = Math.atan2(dy, dx);
       c.fillStyle = 'rgba(244,236,216,0.75)'; c.beginPath(); c.arc((s.ox + Math.cos(a) * m * full) * d, (s.oy + Math.sin(a) * m * full) * d, 18 * d, 0, TAU); c.fill();
     } else if (!S.flags.moved || Game.t < 20) {
-      const cx = z.x + z.w / 2, cy = z.y + z.h * 0.6;
+      const cx = z.x + z.w / 2, cy = Scr.R.goalInPanel ? z.y + z.h - 42 : z.y + z.h * 0.6;
       c.strokeStyle = 'rgba(244,236,216,0.18)'; c.lineWidth = 2 * d; c.beginPath(); c.arc(cx * d, cy * d, 36 * d, 0, TAU); c.stroke();
-      this.text('Move', cx, cy - 4, 'small', 'rgba(244,236,216,0.55)', { align: 'c' });
+      if (!Scr.R.goalInPanel) this.text('Move', cx, cy - 4, 'small', 'rgba(244,236,216,0.55)', { align: 'c' });
     }
   },
   ACTLABEL() { const t = Game.actTarget; return t ? t.label : ''; },
@@ -4590,7 +4613,12 @@ const Ui = {
       c.globalAlpha = 1;
       const isz = b.r * (label ? 0.75 : 0.95);
       this.icon(icon, b.cx, b.cy - (label ? b.r * 0.22 : 0), isz, enabled ? undefined : '#6a5a7a');
-      if (label) this.text(this.fitLine(label, b.r * 2 - 8, 'btn'), b.cx, b.cy + b.r * 0.3, 'btn', enabled ? UIC.text : '#8a7a9a', { align: 'c' });
+      if (label) {
+        // a long word steps down a size, and may stand a little proud of the button on its own dark strip
+        const lr = this.fitRole(label, b.r * 2 - 8, ['btn', 'small', 'min']), lw = this.textW(label, lr), lh = 7 * this.F(lr) / d, ly = Math.min(b.cy + b.r * 0.3, b.cy + b.r * 0.74 - lh);
+        if (lw > b.r * 1.78) this.fill('#1d1530', b.cx - lw / 2 - 3, ly - 3, lw + 6, lh + 6, 0.9);
+        this.text(label, b.cx, ly, lr, enabled ? UIC.text : '#8a7a9a', { align: 'c' });
+      }
       this.audit.push({ kind: 'action', id, x: b.cx - b.hr, y: b.cy - b.hr, w: b.hr * 2, h: b.hr * 2, vw: b.r * 2, vh: b.r * 2 });
     };
     const al = this.ACTLABEL();
@@ -4621,7 +4649,10 @@ const Ui = {
   drawKeys() {
     const p = Scr.R.panelBtn; if (!p) return;
     const src = Game.ctl === 'soot' ? ['WASD or arrows: prowl', 'Space or K: swat', 'J: meow', 'L or Shift: pounce', 'I: back to Juniper', 'T: flip time', 'Esc: book'] : ['WASD or arrows: move', 'Space or K: act', 'J: magic', 'Q and E: change spell', 'L or Shift: dash', 'I: ' + NAMES.soot, 'T: flip time', 'Esc: book', 'F: full screen'];
-    const lines = []; for (const l of src) for (const w of this.wrap(l, p.w - 24, 'small')) lines.push(w);
+    // what fits under the goal: all of it, else the last few, and always the way into the book
+    const top = (this.panelEnd || p.y) + 12; let lines = [], keys = src.slice();
+    for (; keys.length; keys.shift()) { lines = []; for (const l of keys) for (const w of this.wrap(l, p.w - 24, 'small')) lines.push(w); if (p.y + p.h - 12 - lines.length * this.lineH('small') >= top) break; }
+    if (!keys.length) return;
     let y = p.y + p.h - 12 - lines.length * this.lineH('small');
     for (const l of lines) { this.text(l, p.x + 12, y, 'small', UIC.dim); y += this.lineH('small'); }
   },
@@ -4690,10 +4721,11 @@ const Ui = {
       const a = ec.t < 0.4 ? ec.t / 0.4 : ec.t > 2.6 ? (3.2 - ec.t) / 0.6 : 1;
       this.x.globalAlpha = a;
       const y = v.y + v.h * 0.18;
-      const tw = Math.max(this.textW(ec.big, 'title'), Math.min(v.w - 40, this.textW(ec.small, 'hud')));
-      this.fill(UIC.ink, v.x + v.w / 2 - tw / 2 - 16, y - 10, tw + 32, this.F('title') * 7 / Scr.dpr + this.lineH('hud') + 26, 0.8 * a);
-      this.text(ec.big, v.x + v.w / 2, y, 'title', UIC.gold, { align: 'c' });
-      this.text(this.fitLine(ec.small, v.w - 40, 'hud'), v.x + v.w / 2, y + this.F('title') * 7 / Scr.dpr + 8, 'hud', UIC.text, { align: 'c' });
+      const mw = v.w - 44, br = this.fitRole(ec.big, mw, ['title', 'hud', 'small']), sm = this.fitBlock(ec.small, mw, this.lineH('hud') * 2 + 1, ['hud', 'small', 'min']), sl = sm.lines.filter(Boolean), bh = this.F(br) * 7 / Scr.dpr;
+      const tw = Math.max(this.textW(ec.big, br), ...sl.map(q => this.textW(q, sm.role)));
+      this.fill(UIC.ink, v.x + v.w / 2 - tw / 2 - 16, y - 10, tw + 32, bh + sl.length * this.lineH(sm.role) + 24, 0.8 * a);
+      this.text(ec.big, v.x + v.w / 2, y, br, UIC.gold, { align: 'c' });
+      sl.forEach((q, i) => this.text(q, v.x + v.w / 2, y + bh + 8 + i * this.lineH(sm.role), sm.role, UIC.text, { align: 'c' }));
       this.x.globalAlpha = 1;
     }
   },
@@ -4711,7 +4743,7 @@ const Ui = {
     else { const v = Scr.view, w = Math.min(v.w - 16, 640); const lh = this.lineH('dlg'); box = { x: v.x + (v.w - w) / 2, y: v.y + v.h - 3 * lh - 52, w, h: 3 * lh + 44 }; }
     this.panel(box.x, box.y, box.w, box.h, { a: 0.95, hi: UIC.gold });
     let y = box.y + 12;
-    if (cur.who) { this.text(cur.who, box.x + 14, y, 'hud', UIC.gold); y += this.lineH('hud') + 2; }
+    if (cur.who) { this.text(cur.who, box.x + 14, y, this.fitRole(cur.who, box.w - 28, ['hud', 'small']), UIC.gold); y += this.lineH('hud') + 2; }
     const all = this.wrap(cur.text, box.w - 28, 'dlg'), per = Math.max(1, Math.min(3, Math.floor((box.h - (y - box.y) - 10) / this.lineH('dlg'))));
     const pages = []; for (let i = 0; i < all.length; i += per) pages.push(all.slice(i, i + per));
     let start = 0; const ends = []; for (const pg of pages) { start += pg.join(' ').length + 1; ends.push(Math.min(cur.text.length, start - 1)); }
@@ -4724,45 +4756,47 @@ const Ui = {
     this.hit('talk', 0, 0, Scr.w, Scr.h, () => Talk.advance(), { focusable: false });
   },
   showHelp() { this.help = true; },
+  /* boxes over the game stay inside the safe part of the screen, whatever is written in them */
+  boxRoom() { return Scr.h - Scr.safe.t - Scr.safe.b - 12; },
+  boxTop(h) { return Scr.safe.t + 6 + Math.max(0, (this.boxRoom() - h) / 2); },
   drawHelp() {
     this.modalStart();
-    const v = Scr.view, w = Math.min(Scr.w - 24, 520), x = (Scr.w - w) / 2;
+    const w = Math.min(Scr.w - Scr.safe.l - Scr.safe.r - 24, Scr.h < 420 ? 640 : 520), x = (Scr.w - w) / 2;
     const lines = Scr.touch && !Scr.controlsHidden
       ? ['Put a thumb down anywhere on the left and slide to walk.', 'CAST uses magic (the arrows by it change spells). DASH is a cartwheel. ACT looks, talks and opens.', 'The ' + NAMES.soot + ' button sends him sniffing for secrets. On gold paw prints it lets you BE ' + NAMES.soot + ': meow, pounce, swat, and fit where people can\'t.', 'The two time buttons at the top flip the place between Then and Lost. ' + NAMES.soot + ' has to be close by.']
       : ['WASD or arrows to walk. Space (or K) acts: looks, talks, opens and pets. Enter does too, and picks things in menus.', 'J casts magic, Q and E change spell, L or Shift dashes, I calls Soot.', 'Soot sniffs for secrets. On gold paw prints, I lets you play as Soot: meow, pounce, swat.', 'T flips the place between Then and Lost (Soot has to be close). Esc opens the book.'];
-    const all = []; for (const l of lines) for (const s of this.wrap(l, w - 32, 'dlg')) all.push(s);
-    const h = 60 + all.length * this.lineH('dlg') + 56;
-    const y = Math.max(Scr.safe.t + 8, (Scr.h - h) / 2);
+    const { lines: all, role } = this.fitBlock(lines.join('\n'), w - 32, this.boxRoom() - 92 - this.lineH('hud'), ['dlg', 'small', 'min']);
+    const h = 92 + this.lineH('hud') + all.length * this.lineH(role), y = this.boxTop(h);
     this.fill('#000', 0, 0, Scr.w, Scr.h, 0.55);
     this.panel(x, y, w, h, { hi: UIC.gold });
     this.text('How to play', x + 16, y + 14, 'hud', UIC.gold);
     let yy = y + 20 + this.lineH('hud');
-    for (const l of all) { this.text(l, x + 16, yy, 'dlg'); yy += this.lineH('dlg'); }
+    for (const l of all) { this.text(l, x + 16, yy, role); yy += this.lineH(role); }
     this.hit('helpbg', 0, 0, Scr.w, Scr.h, () => { this.help = false; }, { focusable: false });
     this.button('helpok', x + w - 116, y + h - 56, 100, 48, 'OK', () => { this.help = false; });
   },
   drawCard() {
     this.modalStart();
-    const c = this.card, w = Math.min(Scr.w - 24, 480);
-    const lines = this.wrap(c.text, w - 40, 'dlg');
-    const h = 130 + lines.length * this.lineH('dlg');
-    const x = (Scr.w - w) / 2, y = Math.max(Scr.safe.t + 8, (Scr.h - h) / 2);
+    const c = this.card, w = Math.min(Scr.w - Scr.safe.l - Scr.safe.r - 24, Scr.h < 420 ? 600 : 480);
+    const T = this.fitBlock(c.isHelp ? c.title : 'Found: ' + c.title, w - 92, this.lineH('hud') * 2 + 1, ['hud', 'small']), th = Math.max(40, T.h);
+    const { lines, role } = this.fitBlock(c.text, w - 40, this.boxRoom() - 90 - th, ['dlg', 'small', 'min']);
+    const h = 90 + th + lines.length * this.lineH(role), x = (Scr.w - w) / 2, y = this.boxTop(h);
     this.fill('#000', 0, 0, Scr.w, Scr.h, 0.5);
     this.panel(x, y, w, h, { hi: UIC.gold });
     const isz = 40;
-    this.icon(c.icon || 'star', x + 20 + isz / 2, y + 18 + isz / 2, isz);
-    this.text(c.isHelp ? c.title : 'Found: ' + c.title, x + 32 + isz, y + 18 + isz / 2 - this.F('hud') * 3.5 / Scr.dpr, 'hud', UIC.gold);
-    let yy = y + 30 + isz;
-    for (const l of lines) { this.text(l, x + 20, yy, 'dlg'); yy += this.lineH('dlg'); }
+    this.icon(c.icon || 'star', x + 20 + isz / 2, y + 18 + th / 2, isz);
+    T.lines.forEach((l, i) => this.text(l, x + 32 + isz, y + 18 + (th - T.h) / 2 + i * this.lineH(T.role) + 2 * this.F(T.role) / Scr.dpr, T.role, UIC.gold));
+    let yy = y + 28 + th;
+    for (const l of lines) { this.text(l, x + 20, yy, role); yy += this.lineH(role); }
     this.hit('cardbg', 0, 0, Scr.w, Scr.h, () => this.closeCard(), { focusable: false });
     this.button('cardok', x + w - 116, y + h - 58, 100, 48, 'OK', () => this.closeCard());
   },
   drawConfirm() {
     this.modalStart();
-    const c = this.confirm, w = Math.min(Scr.w - 24, 440), lines = this.wrap(c.text, w - 32, 'dlg');
-    const h = 100 + lines.length * this.lineH('dlg'), x = (Scr.w - w) / 2, y = (Scr.h - h) / 2;
+    const c = this.confirm, w = Math.min(Scr.w - Scr.safe.l - Scr.safe.r - 24, 440), { lines, role } = this.fitBlock(c.text, w - 32, this.boxRoom() - 100, ['dlg', 'small', 'min']);
+    const h = 100 + lines.length * this.lineH(role), x = (Scr.w - w) / 2, y = this.boxTop(h);
     this.fill('#000', 0, 0, Scr.w, Scr.h, 0.6); this.panel(x, y, w, h, { hi: UIC.red });
-    let yy = y + 16; for (const l of lines) { this.text(l, x + 16, yy, 'dlg'); yy += this.lineH('dlg'); }
+    let yy = y + 16; for (const l of lines) { this.text(l, x + 16, yy, role); yy += this.lineH(role); }
     this.hit('confirmbg', 0, 0, Scr.w, Scr.h, () => { }, { focusable: false });
     const bw = (w - 48) / 2;
     this.button('no', x + 16, y + h - 64, bw, 48, c.noLabel || 'Keep it', () => { this.confirm = null; });
@@ -4770,11 +4804,14 @@ const Ui = {
   },
   drawCodeBox() {
     this.modalStart();
-    const b = this.codeBox, w = Math.min(Scr.w - 24, 560), lines = this.wrap(b.text, w - 32, 'small'), info = this.wrap(b.info, w - 32, 'dlg');
-    const h = 120 + (lines.length + info.length) * this.lineH('dlg'), x = (Scr.w - w) / 2, y = Math.max(Scr.safe.t + 8, (Scr.h - h) / 2);
+    const b = this.codeBox, w = Math.min(Scr.w - Scr.safe.l - Scr.safe.r - 24, 560), room = this.boxRoom() - 104, { lines: info, role } = this.fitBlock(b.info, w - 32, room - 3 * this.lineH('small'), ['dlg', 'small', 'min']);
+    // the code runs to thousands of letters: show the start of it (Copy takes the whole thing)
+    const cols = this.cols(w - 32, 'small'), all = Math.ceil(b.text.length / cols), n = Math.max(1, Math.min(all, 6, Math.floor((room - info.length * this.lineH(role)) / this.lineH('small')) - 1)), lines = [];
+    for (let i = 0; i < n; i++) lines.push(b.text.slice(i * cols, i * cols + cols)); if (n < all) lines.push('... and the rest. Copy takes it all.');
+    const h = 100 + info.length * this.lineH(role) + lines.length * this.lineH('small'), x = (Scr.w - w) / 2, y = this.boxTop(h);
     this.fill('#000', 0, 0, Scr.w, Scr.h, 0.6); this.panel(x, y, w, h, { hi: UIC.gold });
-    let yy = y + 14; for (const l of info) { this.text(l, x + 16, yy, 'dlg'); yy += this.lineH('dlg'); }
-    yy += 6; for (const l of lines.slice(0, 8)) { this.text(l, x + 16, yy, 'small', UIC.blue); yy += this.lineH('small'); }
+    let yy = y + 14; for (const l of info) { this.text(l, x + 16, yy, role); yy += this.lineH(role); }
+    yy += 6; for (const l of lines) { this.text(l, x + 16, yy, l.startsWith('...') ? this.fitRole(l, w - 32, ['small', 'min']) : 'small', l.startsWith('...') ? UIC.dim : UIC.blue); yy += this.lineH('small'); }
     this.hit('codebg', 0, 0, Scr.w, Scr.h, () => { }, { focusable: false });
     const bw = (w - 48) / 2;
     this.button('copy', x + 16, y + h - 62, bw, 48, 'Copy', () => { try { navigator.clipboard.writeText(b.text).then(() => this.toast('Copied. Paste it somewhere safe.'), () => this.toast('Copy failed: press and hold to select.')); } catch (e) { this.toast('Copy failed.'); } });
@@ -4786,11 +4823,11 @@ const Ui = {
     this.toastT += dt; const life = 2.5 + 0.05 * t.msg.length;
     if (this.toastT > life) { this.toastCur = null; return; }
     const v = Game.state === 'play' && !this.page ? Scr.view : { x: 0, y: Scr.safe.t, w: Scr.w, h: Scr.h };
-    const w = Math.min(v.w - 16, 560), lines = this.wrap(t.msg, w - 24, 'hud'), h = lines.length * this.lineH('hud') + 16;
+    const w = Math.min(v.w - 16, 560), { lines, role } = this.fitBlock(t.msg, w - 24, Math.max(40, v.h * 0.3), ['hud', 'small', 'min']), h = lines.length * this.lineH(role) + 16;
     const x = v.x + (v.w - w) / 2, y = v.y + 8;
     const a = Math.min(1, this.toastT * 6, (life - this.toastT) * 3);
     this.x.globalAlpha = a; this.panel(x, y, w, h, { a: 0.95 }); this.x.globalAlpha = 1;
-    let yy = y + 8; for (const l of lines) { this.text(l, x + w / 2, yy, 'hud', UIC.text, { align: 'c' }); yy += this.lineH('hud'); }
+    let yy = y + 8; for (const l of lines) { this.text(l, x + w / 2, yy, role, UIC.text, { align: 'c' }); yy += this.lineH(role); }
   },
 
   /* ---- title, files ---- */
@@ -4808,8 +4845,8 @@ const Ui = {
       const label = s ? 'File ' + (n + 1) + ': ' + s.where : 'File ' + (n + 1) + ': New game';
       const sub = s ? s.hours + ' of 13 hours - ' + s.found + ' found - ' + Math.max(1, Math.round(s.playMs / 60000)) + ' min' : 'Start at the very beginning';
       const r = this.button('file' + n, x, y, w - (s ? 64 : 0), ch, '', () => Game.openFile(n));
-      this.text(label, x + 16, y + 12, 'hud', UIC.text); this.text(this.fitLine(sub, w - 100, 'small'), x + 16, y + 16 + this.lineH('hud'), 'small', UIC.dim);
-      if (s) this.button('erase' + n, x + w - 56, y + (ch - 48) / 2, 56, 48, '', () => { this.confirm = { text: 'Erase File ' + (n + 1) + '? Everything in it will be gone. (Soot\'s Backup can bring it back if you made one.)', yes: () => { Save.erase(n); this.toast('File ' + (n + 1) + ' erased.'); } }; }, { icon: 'lock', iconCol: UIC.red });
+      const tw = w - 32 - (s ? 64 : 0), lr = this.fitRole(label, tw, ['hud', 'small', 'min']), sr = this.fitRole(sub, tw, ['small', 'min']); this.text(label, x + 16, y + 12, lr, UIC.text); this.text(sub, x + 16, y + 16 + this.lineH('hud'), sr, UIC.dim);
+      if (s) this.button('erase' + n, x + w - 56, y + (ch - 48) / 2, 56, 48, '', () => { this.confirm = { text: 'Erase File ' + (n + 1) + '? Everything in it will be gone. (Soot\'s Backup can bring it back if you made one.)', yes: () => { Save.erase(n); this.toast('File ' + (n + 1) + ' erased.'); } }; }, { icon: 'bin', iconCol: UIC.red });
       y += ch + 12;
     }
     if (y + 60 > H - Scr.safe.b) { const bw = Math.min(240, W - Scr.safe.r - 12 - (left + 64 + this.textW('Choose a file', 'hud') + 16)); this.button('loadcode', W - Scr.safe.r - 12 - bw, top, bw, 48, 'From backup', () => Game.importBackup(), { icon: 'cat' }); }
@@ -4825,17 +4862,20 @@ const Ui = {
     const W = Scr.w, H = Scr.h, top = Scr.safe.t + 8, left = Scr.safe.l + 8, right = W - Scr.safe.r - 8;
     this.fill('#100c1c', 0, 0, W, H);
     this.button('back', left, top, 48, 48, '', () => this.closeMenu(), { icon: 'back' });
-    this.text('The Book', left + 60, top + 24 - this.F('hud') * 3.5 / Scr.dpr, 'hud', UIC.gold);
+    const low = H - Scr.safe.t - Scr.safe.b < 420 && W > H;      // a phone held sideways: the tabs share the top line with Back, so the page gets the height
+    if (!low) this.text('The Book', left + 60, top + 24 - this.F('hud') * 3.5 / Scr.dpr, 'hud', UIC.gold);
     // tabs: one row if they fit, else two
-    const tabs = this.TABS, tw0 = Math.max(...tabs.map(t => this.textW(t[1], 'btn'))) + 52;
-    const avail = right - left, perRow = Math.max(3, Math.min(tabs.length, Math.floor((avail + 8) / (tw0 + 8))));
-    const rows = Math.ceil(tabs.length / perRow), tw = (avail - 8 * (perRow - 1)) / perRow;
-    let ty = top + 56;
-    tabs.forEach((t, i) => { const r = Math.floor(i / perRow), col = i % perRow; this.button('tab-' + t[0], left + col * (tw + 8), ty + r * 56, tw, 48, t[1], () => { this.tab = t[0]; this.scrollY = 0; Snd.sfx('page'); }, { on: this.tab === t[0], icon: tw > tw0 - 8 ? t[2] : null, scroll: false }); });
+    const tabs = this.TABS, tw0 = Math.max(...tabs.map(t => this.textW(t[1], 'btn'))) + (low ? 18 : 52), tl = low ? left + 56 : left;
+    const avail = right - tl, fitN = Math.max(3, Math.min(tabs.length, Math.floor((avail + 8) / (tw0 + 8))));
+    const rows = Math.ceil(tabs.length / fitN), perRow = Math.ceil(tabs.length / rows), tw = (avail - 8 * (perRow - 1)) / perRow;
+    let ty = low ? top : top + 56;
+    const trole = ['btn', 'small', 'min'].find(q => tabs.every(t => this.textW(t[1], q) <= tw - 12)) || 'min';
+    tabs.forEach((t, i) => { const r = Math.floor(i / perRow), col = i % perRow; this.button('tab-' + t[0], tl + col * (tw + 8), ty + r * 56, tw, 48, t[1], () => { this.tab = t[0]; this.scrollY = 0; this.fling = 0; Snd.sfx('page'); }, { on: this.tab === t[0], role: trole, icon: tw > Math.max(...tabs.map(q => this.textW(q[1], 'btn'))) + 44 ? t[2] : null, scroll: false }); });
     const body = { x: left + 4, y: ty + rows * 56 + 4, w: right - left - 8, h: H - Scr.safe.b - 8 - (ty + rows * 56 + 4) };
     const c = this.x; c.save(); c.beginPath(); c.rect(0, this.D(body.y), this.cv.width, this.D(body.h)); c.clip();
     // hits and text in the scrolling body are cut to it, so a half-hidden row never steals a tab's tap
     this.clipR = body;
+    if (this.fling && !this.scrolling) { this.scrollY += this.fling * this.dt; this.fling *= Math.exp(-3.7 * this.dt); if (Math.abs(this.fling) < 12) this.fling = 0; this.scrollY = clamp(this.scrollY, 0, this.scrollMax); }
     let y = body.y - this.scrollY;
     if (!this['page_' + this.tab]) this.tab = 'goals';
     y = this['page_' + this.tab](body.x, y, body.w);
@@ -4853,10 +4893,10 @@ const Ui = {
     y = this.para(Tasks.goal(), x, y, w, 'dlg', UIC.text) + 10;
     // Old Tock's stolen hours: thirteen numerals, gold when home
     this.text('Old Tock\'s hours', x, y, 'hud', UIC.gold); y += this.lineH('hud') + 6;
-    const cell = Math.min(44, Math.floor((w - 12 * 4) / 13)), gap = Math.max(3, Math.floor((w - cell * 13) / 12));
-    const cw = Math.min(cell, 44);
+    const per = (w - 12 * 4) / 13 < 34 ? 7 : 13, cw = Math.min(44, Math.floor((w - (per - 1) * 4) / per)), gap = Math.max(3, Math.min(16, Math.floor((w - cw * per) / (per - 1))));   // (two rows on a phone)
+    const y0 = y;
     for (let i = 0; i < 13; i++) {
-      const got = S.hours.includes(i + 1), cx = x + i * (cw + gap);
+      const got = S.hours.includes(i + 1), cx = x + (i % per) * (cw + gap); y = y0 + Math.floor(i / per) * (cw + 6);
       this.fill(got ? '#3a2a14' : UIC.bg2, cx, y, cw, cw); this.fill(got ? UIC.gold : UIC.edge, cx, y + cw - 2, cw, 2);
       this.text(got ? ROMAN[i + 1] : '?', cx + cw / 2, y + cw / 2 - this.F('small') * 3.5 / Scr.dpr, 'small', got ? UIC.gold : '#6a5a7a', { align: 'c' });
     }
@@ -4875,7 +4915,7 @@ const Ui = {
   page_magic(x, y, w) {
     const row = (draw, title, text, extra) => {
       this.fill(UIC.bg2, x, y, w, 2); y += 12; draw(x + 24, y + 20);
-      this.text(title, x + 56, y + 6, 'hud', UIC.gold); y += 10 + this.lineH('hud');
+      y = this.para(title, x + 56, y + 6, w - 60, 'hud', UIC.gold) + 4;
       y = this.para(text, x + 56, y, w - 60, 'dlg', UIC.text); if (extra) extra(); y += 12;
     };
     this.text(heroineName('juniper') + '\'s magic', x, y, 'hud', UIC.text); y += this.lineH('hud') + 4;
@@ -4893,8 +4933,8 @@ const Ui = {
       const K = CATS[id], met = id === 'soot' || S.cats[id];
       this.fill(UIC.bg2, x, y, w, 2); y += 12;
       this.fill('#3d2a5c', x, y, 52, 52); if (met) this.atlasFace(K.atlas(), K.frame || 'i0', 2, x + 26, y + 26, 48); else this.icon('q', x + 26, y + 26, 24, UIC.dim);
-      this.text(met ? K.name : '???', x + 64, y + 6, 'hud', met ? UIC.gold : UIC.dim);
-      let yy = this.para(met ? K.text() : K.hint, x + 64, y + 10 + this.lineH('hud'), w - 68, 'dlg', UIC.text);
+      const y1 = this.para(met ? K.name : '???', x + 64, y + 6, w - 68, 'hud', met ? UIC.gold : UIC.dim);
+      let yy = this.para(met ? K.text() : K.hint, x + 64, y1 + 4, w - 68, 'dlg', UIC.text);
       y = Math.max(y + 56, yy) + 12;
     }
     return y;
@@ -4902,7 +4942,7 @@ const Ui = {
   page_case(x, y, w) {
     const ks = Object.keys(S.clues);
     if (!ks.length) return this.para('Nothing written yet. Clues go here when you find them.', x, y, w, 'dlg', UIC.dim);
-    for (const k of ks) { const C0 = CLUES[k]; if (!C0) continue; this.text(C0.title, x, y, 'hud', UIC.gold); y += this.lineH('hud') + 4; y = this.para(C0.text, x, y, w) + 14; }
+    for (const k of ks) { const C0 = CLUES[k]; if (!C0) continue; y = this.para(C0.title, x, y, w, 'hud', UIC.gold) + 4; y = this.para(C0.text, x, y, w) + 14; }
     return y;
   },
   page_keep(x, y, w) {
@@ -4916,14 +4956,14 @@ const Ui = {
     });
     y += Math.ceil(S.keep.length / cols) * (cell + 8) + 8;
     const K = KEEPSAKES[this.keepSel || S.keep[S.keep.length - 1]];
-    if (K) { this.text(K.name, x, y, 'hud', UIC.gold); y += this.lineH('hud') + 4; y = this.para(K.text, x, y, w); }
+    if (K) { y = this.para(K.name, x, y, w, 'hud', UIC.gold) + 4; y = this.para(K.text, x, y, w); }
     this.text(S.wisps + ' Wisps', x, y + 10, 'hud', UIC.blue);
     return y + 30;
   },
   settingRow(id, x, y, w, label, value, fn) {
     const h = 52;
     this.panel(x, y, w, h, { bg: UIC.bg2 });
-    this.text(this.fitLine(label, w * 0.55, 'btn'), x + 14, y + (h - 7 * this.F('btn') / Scr.dpr) / 2, 'btn', UIC.text);
+    { const lr = this.fitRole(label, w - 40 - (value === null ? 0 : this.textW(value, 'btn')), ['btn', 'small', 'min']); this.text(label, x + 14, y + (h - 7 * this.F(lr) / Scr.dpr) / 2, lr, UIC.text); }
     if (value !== null) this.text(value, x + w - 14, y + (h - 7 * this.F('btn') / Scr.dpr) / 2, 'btn', UIC.gold, { align: 'r' });
     this.hit(id, x, y, w, h, fn);
     if (this.focusId === id) this.fill(UIC.gold, x, y + h - 2, w, 2);
@@ -4934,7 +4974,7 @@ const Ui = {
     const big = w > 560, mw = big ? Math.min(230, w * 0.32) : Math.min(170, w * 0.5), cv = Wardrobe.mirror(this.t), x0 = x, top = y;
     this.fill(UIC.gold, x, y, mw + 4, mw + 4); if (cv) { const c = this.x; c.imageSmoothingEnabled = true; c.drawImage(cv, this.D(x + 2), this.D(y + 2), this.D(mw), this.D(mw)); c.imageSmoothingEnabled = false; }
     const sel = Wardrobe.sel, I = sel && WEAR[sel], own = sel && S.own.includes(sel), tx = x + mw + 18, tw = x0 + w - tx - 6; let ty = y;
-    this.icon('wisp', tx + 9, ty + 9, 18); this.text(S.wisps + ' Wisps', tx + 26, ty + 9 - this.F('hud') * 3.5 / Scr.dpr, 'hud', UIC.blue); ty += this.lineH('hud') + 12;
+    this.icon('wisp', tx + 9, ty + 9, 18); { const wr = this.fitRole(S.wisps + ' Wisps', tw - 26, ['hud', 'small', 'min']); this.text(S.wisps + ' Wisps', tx + 26, ty + 9 - this.F(wr) * 3.5 / Scr.dpr, wr, UIC.blue); } ty += this.lineH('hud') + 12;
     if (I) ty = this.para(I.name, tx, ty, tw, big ? 'hud' : 'small', UIC.gold) + 6;
     const lines = I ? (own ? 'He has it. Tap it again to put it on or take it off.' : 'Costs ' + I.cost + ' Wisps.') : 'Tap something to see it on him.';
     ty = this.para(lines, tx, ty, tw, 'small', UIC.dim) + 8;
@@ -4981,7 +5021,7 @@ const Ui = {
     const W = Scr.w, H = Scr.h, top = Scr.safe.t + 8, left = Scr.safe.l + 8;
     this.fill('#100c1c', 0, 0, W, H);
     this.button('back', left, top, 48, 48, '', () => { this.page = 'menu'; this.ruler = false; }, { icon: 'back' });
-    this.text('Screen check', left + 60, top + 24 - this.F('hud') * 3.5 / Scr.dpr, 'hud', UIC.gold);
+    { const r = this.fitRole('Screen check', W - Scr.safe.r - 140 - left - 60, ['hud', 'small', 'min']); this.text('Screen check', left + 60, top + 24 - this.F(r) * 3.5 / Scr.dpr, r, UIC.gold); }
     this.button('ruler', W - Scr.safe.r - 128, top, 116, 48, this.ruler ? 'Hide ruler' : 'Ruler', () => { this.ruler = !this.ruler; });
     const lines = this.checkLines(), body = { x: 0, y: top + 56, w: W, h: H - Scr.safe.b - (top + 56) };
     const c = this.x; c.save(); c.beginPath(); c.rect(0, this.D(body.y), this.cv.width, this.D(body.h)); c.clip(); this.clipR = body;
@@ -5129,7 +5169,8 @@ const Plan = {
 
 Object.assign(Ui, {
   mapAt: 'all', mapV: null,
-  mapGo(k) { this.mapAt = k; Snd.sfx('page'); },
+  mapGo(k) { this.mapAt = k; this.mapPan = null; Snd.sfx('page'); },
+  mapDrag(dx, dy) { const M = this.mapV; if (!M) return; const p = this.mapPan || (this.mapPan = { x: 0, y: 0 }); p.x -= dx / M.s; p.y -= dy / M.s; M.drag = true; },
   page_map(x, y, w) {
     const C = this.clipR; Plan.build(C.w > (Math.max(230, C.h - 52)) * 1.25 ? 'wide' : 'tall'); const R = World.room, here = R ? R.place || 'manor' : 'manor', d = Scr.dpr, c = this.x;
     const known = Object.keys(Plan.places).filter(p => Plan.places[p].rooms.some(b => Plan.been(b.r.id)));
@@ -5137,10 +5178,10 @@ Object.assign(Ui, {
     // the top line: what this is, and in or out (down the side on a phone held sideways, where height is short)
     const slim = C.h < 262 && C.w > 480, bh = 44, close = this.mapAt !== 'all', lab = close ? 'Everywhere' : 'Close up', bw = Math.min(w * 0.5, this.textW(lab, 'btn') + 58);
     this.button('map-zoom', slim ? x : x + w - bw, y, bw, bh, lab, () => this.mapGo(close ? 'all' : here), { icon: 'map' });
-    const tw = slim ? bw : w - bw - 12; let tl = this.wrap(close ? PLACES[this.mapAt].name : 'The manor, and everywhere it goes', tw, 'hud'); if (tl.length > 2 && !close) tl = this.wrap('Everywhere so far', tw, 'hud');
-    tl.slice(0, slim ? 4 : 2).forEach((s, i, L) => this.text(s, x, slim ? y + bh + 10 + i * this.lineH('hud') : y + (bh - L.length * this.lineH('hud')) / 2 + i * this.lineH('hud') + 1, 'hud', UIC.gold)); if (!slim) y += bh + 8;
+    const tw = slim ? bw : w - bw - 12; const th = slim ? 60 : bh, head = close ? PLACES[this.mapAt].name : 'Everywhere so far', big0 = 'The manor, and everywhere it goes', tb = !close && !slim && tw > this.textW(big0, 'hud') ? this.fitBlock(big0, tw, th, ['hud']) : this.fitBlock(head, tw, th, ['hud', 'small', 'min']);
+    tb.lines.forEach((s, i, L) => this.text(s, x, slim ? y + bh + 10 + i * this.lineH(tb.role) : y + (bh - tb.h) / 2 + i * this.lineH(tb.role) + 1, tb.role, UIC.gold)); if (!slim) y += bh + 8;
     // ---- the picture ----
-    const V = slim ? { x: x + bw + 12, y, w: w - bw - 18, h: Math.max(150, C.y + C.h - y - 6) } : { x, y, w, h: Math.max(230, C.y + C.h - y - 6) };
+    const V = slim ? { x: x + bw + 12, y, w: w - bw - 18, h: Math.max(110, C.y + C.h - y - 6) } : { x, y, w, h: Math.max(230, C.y + C.h - y - 6) };
     this.fill('#0c0916', V.x, V.y, V.w, V.h);
     c.save(); c.beginPath(); c.rect(this.D(V.x), this.D(V.y), this.D(V.w), this.D(V.h)); c.clip();
     const links = Plan.links.filter(l => Plan.known(l));
@@ -5151,8 +5192,11 @@ Object.assign(Ui, {
     if (close) for (const l of links) if (l.home && l.b.p === this.mapAt) { const L = l.pts, e = L[L.length - 1], q = L[L.length - 2]; fit(e[0] + clamp(q[0] - e[0], -3, 3), e[1] + clamp(q[1] - e[1], -3, 3)); }
     const pad = close ? 1.2 : 2.2; x0 -= pad; x1 += pad; y0 -= pad + (close ? 0 : 1.4); y1 += pad;
     const ts = Math.min(V.w / (x1 - x0), V.h / (y1 - y0), 26), T = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: ts };
+    // slid by a finger: as far as the edge of what is known, and no further
+    if (this.mapPan) { const p = this.mapPan; let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; for (const id of seen) { const b = Plan.rooms[id]; a0 = Math.min(a0, b.x); b0 = Math.min(b0, b.y); a1 = Math.max(a1, b.x + b.w); b1 = Math.max(b1, b.y + b.h); } const hw = V.w / 2 / ts - 1.5, hh = V.h / 2 / ts - 1.5; p.x = clamp(p.x, Math.min(0, a0 + hw - T.x), Math.max(0, a1 - hw - T.x)); p.y = clamp(p.y, Math.min(0, b0 + hh - T.y), Math.max(0, b1 - hh - T.y)); T.x += p.x; T.y += p.y; }
     const M = this.mapV || (this.mapV = Object.assign({}, T)), now = this.t, k = 1 - Math.exp(-Math.min(0.1, Math.max(0, now - (M.t || now))) * 11); M.t = now;
     if (!M.on || now - M.on > 0.5) Object.assign(M, T); M.on = now;                     // just opened: no swoop
+    if (M.drag) { M.drag = false; M.x = T.x; M.y = T.y; }
     M.x += (T.x - M.x) * k; M.y += (T.y - M.y) * k; M.s *= Math.pow(T.s / M.s, k);
     const X = v => V.x + V.w / 2 + (v - M.x) * M.s, Y = v => V.y + V.h / 2 + (v - M.y) * M.s, big = M.s > 9.5;
     // faint contour of the plan, so the picture moves as one piece when it zooms
@@ -5179,10 +5223,18 @@ Object.assign(Ui, {
     // doorways: a bright gap in the wall at both ends of every way through
     for (const l of links) for (const [q, dr] of [[l.a, l.d], [l.b, l.e]]) { if (!Plan.been(q.r.id)) continue; const [px, py] = Plan.spot(q, dr), v = dr.side === 'w' || dr.side === 'e', len = Math.max(4, M.s * (l.cat ? 0.6 : 1.15)), t = Math.max(3, M.s * 0.34); this.fill(home.has(l) ? '#fff3c0' : l.cat ? '#ffe14d' : '#e8dcc0', X(px) - (v ? t : len) / 2, Y(py) - (v ? len : t) / 2, v ? t : len, v ? len : t); }
     // ---- names ----
-    const box = (s, cx, cy, role, col, mw) => { const L = this.wrap(s, mw, role), lh = this.lineH(role), ww = Math.max(...L.map(q => this.textW(q, role))); cx = clamp(cx, V.x + ww / 2 + 4, V.x + V.w - ww / 2 - 4); cy = clamp(cy, V.y + 3, V.y + V.h - L.length * lh - 2); this.fill('#0c0916', cx - ww / 2 - 3, cy - 2, ww + 6, L.length * lh + 1, 0.78); L.forEach((q, i) => this.text(q, cx, cy + i * lh, role, col, { align: 'c' })); };
+    const drawn = [];
+    const box = (s, cx, cy, role, col, mw) => { if (this.mapPan && (cx < V.x || cx > V.x + V.w || cy < V.y - 12 || cy > V.y + V.h)) return;   // (slid out of sight: its name goes with it)
+      const L = this.wrap(s, mw, role), lh = this.lineH(role), ww = Math.max(...L.map(q => this.textW(q, role))); cx = clamp(cx, V.x + ww / 2 + 4, V.x + V.w - ww / 2 - 4); cy = clamp(cy, V.y + 3, V.y + V.h - L.length * lh - 2); drawn.push([cx - ww / 2 - 3, cy - 2, ww + 6, L.length * lh + 1]); this.fill('#0c0916', cx - ww / 2 - 3, cy - 2, ww + 6, L.length * lh + 1, 0.78); L.forEach((q, i) => this.text(q, cx, cy + i * lh, role, col, { align: 'c' })); };
     if (close) {
-      for (const b of Plan.places[this.mapAt].rooms) if (seen.has(b.r.id) && Plan.been(b.r.id)) { const n = b.r.short || b.r.name, mw = Math.max(50, b.w * M.s - 6), L = this.wrap(n, mw, 'small').length; box(n, X(b.x + b.w / 2), Y(b.y + b.h / 2) - L * this.lineH('small') / 2, 'small', R && R.id === b.r.id ? UIC.gold : UIC.text, mw); }
+      for (const b of Plan.places[this.mapAt].rooms) if (seen.has(b.r.id) && Plan.been(b.r.id)) { const n = b.r.short || b.r.name, w0 = b.w * M.s - 6, long = n.split(' ').sort((p, q) => q.length - p.length)[0], nr = this.textW(long, 'small') > w0 || this.wrap(n, w0, 'small').length * this.lineH('small') > b.h * M.s - 4 ? 'min' : 'small', mw = Math.max(w0, this.textW(long, nr) + 2), L = this.wrap(n, mw, nr).length; box(n, X(b.x + b.w / 2), Y(b.y + b.h / 2) - L * this.lineH(nr) / 2, nr, R && R.id === b.r.id ? UIC.gold : UIC.text, mw); }
       if (this.mapAt !== 'manor') { const l = links.find(q => q.home && q.b.p === this.mapAt && !q.cat) || links.find(q => q.home && q.b.p === this.mapAt); if (l) { const L = l.pts, e = L[L.length - 1], q = L[L.length - 2]; box('To the Foyer', X(e[0] + clamp(q[0] - e[0], -3, 3)), Y(e[1] + clamp(q[1] - e[1], -3, 3)) - this.lineH('small') / 2, 'small', UIC.gold, 200); } }
+      // the neighbours, by their place names, where there is room for one
+      for (const p of known) if (p !== this.mapAt) {
+        let a = 1e9, z = -1e9, t = 1e9; for (const b of Plan.places[p].rooms) if (seen.has(b.r.id)) { a = Math.min(a, b.x); z = Math.max(z, b.x + b.w); t = Math.min(t, b.y); }
+        const n = p === 'manor' ? 'Foyer' : MAP_SHORT[p] || PLACES[p].name, lx = X((a + z) / 2), ly = Y(t) + 8, lw = this.textW(n, 'small') / 2 + 5; if (lx - lw < V.x || lx + lw > V.x + V.w || ly < V.y + 2 || ly + this.lineH('small') > V.y + V.h - 2) continue;
+        if (!drawn.some(q => lx + lw > q[0] && lx - lw < q[0] + q[2] && ly + this.lineH('small') > q[1] && ly < q[1] + q[3])) box(n, lx, ly, 'small', UIC.dim, 200);
+      }
     } else {
       box(M.s * 14 > 90 ? 'The Foyer' : 'Foyer', X(0), Y(0) - this.lineH('small') / 2, 'small', UIC.text, 200);
       for (const p of known) if (p !== 'manor') { let a = 1e9, z = -1e9, t = 1e9; for (const b of Plan.places[p].rooms) if (seen.has(b.r.id)) { a = Math.min(a, b.x); z = Math.max(z, b.x + b.w); t = Math.min(t, b.y); } const n = MAP_SHORT[p] || PLACES[p].name; box(n, X((a + z) / 2), Math.max(V.y + 3, Y(t) - this.lineH('small') * 0.75), 'small', p === here ? UIC.gold : UIC.text, 200); }
@@ -5192,12 +5244,17 @@ Object.assign(Ui, {
       const b = Plan.rooms[R.id], P = Game.pc(), px = X(b.x + P.x / R.w * b.w), py = Y(b.y + P.z / R.d * b.h), pu = (this.t * 0.9) % 1, z0 = big ? 6 : 4.5;
       c.strokeStyle = 'rgba(255,225,77,' + (1 - pu) + ')'; c.lineWidth = 2 * d; c.beginPath(); c.arc(px * d, py * d, (z0 + pu * 14) * d, 0, TAU); c.stroke();
       c.fillStyle = '#0c0916'; c.beginPath(); c.arc(px * d, py * d, (z0 + 2) * d, 0, TAU); c.fill(); c.fillStyle = Game.ctl === 'soot' ? '#ffe14d' : '#ff6a7a'; c.beginPath(); c.arc(px * d, py * d, z0 * d, 0, TAU); c.fill();
-      if (big) this.text(Game.ctl === 'soot' ? NAMES.soot : 'You', clamp(px, V.x + 16, V.x + V.w - 16), py - z0 - 6 - this.lineH('small') * 0.8, 'small', UIC.gold, { align: 'c' });
+      if (big && close) {
+        // the word goes above the dot, or below it, or to a side: wherever there isn't a name already
+        const n = Game.ctl === 'soot' ? NAMES.soot : 'You', w1 = this.textW(n, 'small'), h1 = this.F('small') * 7 / d, free = (a, b) => a - w1 / 2 > V.x + 2 && a + w1 / 2 < V.x + V.w - 2 && b > V.y + 2 && b + h1 < V.y + V.h - 2 && !drawn.some(q => a + w1 / 2 > q[0] && a - w1 / 2 < q[0] + q[2] && b + h1 > q[1] && b < q[1] + q[3]);
+        const at = [[px, py - z0 - 6 - h1], [px, py + z0 + 6], [px + z0 + 8 + w1 / 2, py - h1 / 2], [px - z0 - 8 - w1 / 2, py - h1 / 2]].find(q => free(...q)); if (at) this.text(n, at[0], at[1], 'small', UIC.gold, { align: 'c' });
+      }
     }
     c.restore();
     // taps: a place, to go close to it; the close picture, to come back out
-    if (!close) for (const p of known) { const b = Plan.places[p], vis = b.rooms.filter(q => seen.has(q.r.id)); let a = 1e9, t = 1e9, z = -1e9, q1 = -1e9; for (const q of vis) { a = Math.min(a, X(q.x)); t = Math.min(t, Y(q.y)); z = Math.max(z, X(q.x + q.w)); q1 = Math.max(q1, Y(q.y + q.h)); } a = Math.max(a, V.x); t = Math.max(t, V.y); z = Math.min(z, V.x + V.w); q1 = Math.min(q1, V.y + V.h); if (z - a > 4 && q1 - t > 4) this.hit('map-' + p, a, t, z - a, q1 - t, () => this.mapGo(p)); }
-    else this.hit('map-out', V.x, V.y, V.w, V.h, () => this.mapGo('all'), { focusable: false });
+    const pan = { pan: (dx, dy) => this.mapDrag(dx, dy) };
+    this.hit('map-out', V.x, V.y, V.w, V.h, close ? () => this.mapGo('all') : null, { focusable: false, pan: pan.pan });
+    for (const p of known) if (!(close && p === this.mapAt)) { const b = Plan.places[p], vis = b.rooms.filter(q => seen.has(q.r.id)); let a = 1e9, t = 1e9, z = -1e9, q1 = -1e9; for (const q of vis) { a = Math.min(a, X(q.x)); t = Math.min(t, Y(q.y)); z = Math.max(z, X(q.x + q.w)); q1 = Math.max(q1, Y(q.y + q.h)); } a = Math.max(a, V.x); t = Math.max(t, V.y); z = Math.min(z, V.x + V.w); q1 = Math.min(q1, V.y + V.h); const sl = close ? 26 : 4; if (z - a > sl && q1 - t > sl) { const w1 = Math.max(44, z - a), h1 = Math.max(44, q1 - t); a = clamp((a + z - w1) / 2, V.x, V.x + V.w - w1); t = clamp((t + q1 - h1) / 2, V.y, V.y + V.h - h1); this.hit('map-' + p, a, t, w1, h1, () => this.mapGo(p), pan); } }
     return V.y + V.h - 12;
   }
 });
@@ -10224,7 +10281,7 @@ ROOMS.pier_neck = {
   },
   dress(E, W, rt, P) {
     const lost = P.lost;
-    W.addThing(E, { id: 'scope', x: 20.3, z: 17.6, y: 1.0, r: 1.3, label: 'Look through', act: () => this.scope(lost) });
+    W.addThing(E, { id: 'scope', x: 20.3, z: 17.6, y: 1.0, r: 1.3, label: 'Look', act: () => this.scope(lost) });
     if (lost) {
       W.addThing(E, { id: 'gap', x: 16.2, z: 7.8, r: 1.4, label: 'Look', act: () => say(['That is the last plank. After it there is a great deal of nothing, and then, a long way off, the end of the pier.', 'But there are steps, going down. Somebody went to the trouble of steps.']) });
       W.addThing(E, { id: 'clockface', x: 14.6, z: 21.5, r: 1.2, label: 'Look down', act: () => say(['A clock face, as big as a house, lying under the water with its light on. It has no hands. It has thirteen numbers.', 'It is going round the wrong way. You can\'t tell if it\'s lost, or waiting.']) });
@@ -10824,7 +10881,7 @@ const Pier = {
     if (!c.pGate) {
       if (id !== 'pier_gate') return 'Find a way onto the pier.';
       if (era === '1893') return c.pAtt ? 'Tuppence, or no pier. In the Lost time the turnstile has fallen over... but the planks beyond it are gone. Get through in the Lost time, then flip.' : 'An attendant guards the turnstile. Talk to him.';
-      return 'The turnstile has fallen open in this time, but the planks beyond it have rotted away. Go through it, stand on the planks before the gap, and flip to 1924.';
+      return 'The turnstile has fallen open here. Go through it, stand on the planks before the gap, and flip to 1924.';
     }
     if (!c.pHester) return id === 'pier_gate' ? 'Out along the pier: north.' : era === '1893' ? 'A red-haired woman is painting at the railing (east). Go and say hello.' : 'Flip to 1924: the pier is full of people.';
     if (!c.pBrush) return era === '1893' ? 'Hester\'s brush is on the post in the water. Pick Fetch with the spell arrows and CAST at it.' : 'Hester and her brush are in 1924.';
@@ -13221,7 +13278,7 @@ const Fair = {
   /* ---- the goal line and the Easy arrow ---- */
   goal() {
     const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
-    if (id === 'foyer') return c.hour8 && !c.home4 ? 'Give the hours back to Old Tock.' : c.home4 ? 'Chapter Four is done! Eight of Old Tock\'s twelve hours are home: two thirds. More of the manor is on its way.' + (S.cats.tuppence ? '' : ' (A kitten is still hiding at the fair.)') : 'Old Tock says hours Seven and Eight went out the FRONT door (south)!';
+    if (id === 'foyer') return c.hour8 && !c.home4 ? 'Give the hours back to Old Tock.' : c.home4 ? 'Chapter Four is done! Eight of Old Tock\'s twelve hours are home.' + (S.cats.tuppence ? '' : ' (A kitten is still hiding at the fair.)') : 'Old Tock says hours Seven and Eight went out the FRONT door (south)!';
     if (!isFair(id)) return null;
     if (c.home4) return 'Chapter Four is done! Eight hours home.' + (S.cats.tuppence ? '' : ' (A kitten is still hiding round the fair.)');
     if (c.fWon) return 'Take Hours VII and VIII home: back through the Midway and the Gate (south), to the Foyer.';
@@ -14784,7 +14841,7 @@ const Sloe = {
     const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
     if (id === 'foyer') {
       if (c.hour10 && !c.home5) return 'Give the hours back to Old Tock.';
-      if (c.home5) return 'Chapter Five is done! Ten of Old Tock\'s twelve hours are home. More of the manor is on its way.' + (S.cats.thimble ? '' : ' (A kitten is still hiding on the moor.)');
+      if (c.home5) return 'Chapter Five is done! Ten of Old Tock\'s twelve hours are home.' + (S.cats.thimble ? '' : ' (A kitten is still hiding on the moor.)');
       if (c.slBolt) return era === 'now' ? 'An old door has opened beside Old Tock! Go through it.' : 'Flip back to now: the old door is beside Old Tock.';
       if (era !== 'now') return null;
       if (!eraFlag('now', 'web')) return cat ? 'Cobwebs over the cat-flap. Go back to ' + J() + ' and clear them with a Spark.' : 'Nine and ten went through ' + NAMES.soot + '\'s cat-flap, beside Old Tock. It\'s full of cobwebs: clear them with a Spark.';
@@ -14805,7 +14862,7 @@ const Sloe = {
     if (!c.slBloom) {
       if (id !== 'sloe_cottage') return 'Back to the cottage.';
       if (!c.slSloe) return era === '1893' ? 'Talk to the young woman by the hearth.' : 'The cottage has no roof in this time. Flip to 1693 and see who lives here.';
-      if ((c.slh || 0) < 3) return era === 'lost' ? 'Find Sloe\'s three herbs in the Lost time (' + (c.slh || 0) + ' of 3): rosemary high on the wall (Fetch), thyme under the beam (Balloon), sage on a thread (Card).' : 'Sloe\'s herbs blew away. Lost things turn up in the Lost time: flip!';
+      if ((c.slh || 0) < 3) return era === 'lost' ? 'Find Sloe\'s three herbs in the Lost time (' + (c.slh || 0) + ' of 3): rosemary up high (Fetch), thyme under the beam (Balloon), sage on a thread (Card).' : 'Sloe\'s herbs blew away. Lost things turn up in the Lost time: flip!';
       return era === '1893' ? 'Give Sloe her herbs (talk to her).' : 'Take the herbs back to Sloe, in 1693.';
     }
     if (!c.slBramble) {
@@ -16867,7 +16924,7 @@ const Finale = {
     if (id === 'well_fog') {
       if (c.wlLoop) return 'Press Back to go back to ' + J() + '.';
       if (era === 'lost') return 'In the Hour you can see the firm way, lit up, zig-zagging round the bog. Remember it, and flip back to 1692.';
-      return 'Lead the girl to the spring (east)! She walks straight to your meow (CAST), and the bog is hidden in the fog: go round the firm way. (Flip to the Hour to see it.)';
+      return 'Lead the girl to the spring (east)! She walks straight to your meow (CAST). Go round the bog: flip to the Hour to see it.';
     }
     if (id === 'well_bottom') {
       if (c.wlWon) return 'Home.';
