@@ -29,7 +29,7 @@ Blackthorn Manor III (`blackthorn3.html`) is a hidden test page, not on the
 shelves: it is not in `games.js`, so only its address reaches it. **Dec 12
 2026:** Milestone 1, "The Toy House": the Grand Foyer in 1893, now and 2193,
 built `blackthorn3/index.html` from the `claude/blackthorn3-thirteenth-hour`
-branch of reimagined-chainsaw (now 0774333, v1.3.0). Saves under `bm3.` keys
+branch of reimagined-chainsaw (now 119f4df, v1.3.1). Saves under `bm3.` keys
 (three files, two backups each, and an IndexedDB copy). Played start to
 finish by a bot through the real controls; every screen checked at 12 sizes.
 **Dec 13 2026:** a new title: the real Foyer plays behind a pixel logo and
