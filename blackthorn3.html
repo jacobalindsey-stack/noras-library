@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.2.0'; // 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.3.0'; // 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -2435,7 +2435,7 @@ const World = {
       const half = (d.span || 2) / 2 - 0.15, sd = d.side;
       const along = sd === 'w' || sd === 'e' ? H.z - d.z : H.x - d.x;
       if (Math.abs(along) > half) continue;
-      const out = sd === 'w' ? (H.x < 0.75 && mx < -0.35) : sd === 'e' ? (H.x > R.w - 0.75 && mx > 0.35) : sd === 'n' ? (H.z < (d.edge !== undefined ? d.edge : 0.75) && mz < -0.35) : (H.z > R.d - 0.75 && mz > 0.35);
+      const out = sd === 'w' ? (H.x < 0.75 && mx < -0.35) : sd === 'e' ? (H.x > R.w - 0.75 && mx > 0.35) : sd === 'n' ? (H.z < (d.edge !== undefined ? d.edge : 0.75) && mz < -0.35) : (H.z > (d.at || R.d) - 0.75 && H.z < (d.at || R.d) + 0.5 && mz > 0.35);
       if (out) return d;
     }
     return null;
@@ -2492,7 +2492,7 @@ const World = {
   blockedTile(era, tx, tz) {
     const cx = tx + 0.5, cz = tz + 0.5, R = this.room;
     if (cx < 0 || cz < 0 || cx > R.w || cz > R.d) return true;
-    if (R.off && R.off(cx, cz) > -0.3) return true;
+    if (R.off && R.off(cx, cz, era) > -0.3) return true;
     for (const s of this.solids[era]) if (cx > s.x && cx < s.x + s.w && cz > s.z && cz < s.z + s.d) return true;
     return false;
   },
@@ -2645,10 +2645,11 @@ const PX = 1 / TILE;
 function boxHits(era, x, z, hw, hd, who, reach) {
   const R = World.room;
   if (x - hw < 0 || x + hw > R.w || z - hd < 0 || z + hd > R.d) return { x: 0, z: 0, w: R.w, d: R.d, edge: true };
-  if (R.off && (R.off(x - hw, z - hd) > 0 || R.off(x + hw, z - hd) > 0 || R.off(x - hw, z + hd) > 0 || R.off(x + hw, z + hd) > 0)) return { x, z, w: 0, d: 0, land: true };
+  if (R.off && (R.off(x - hw, z - hd, era) > 0 || R.off(x + hw, z - hd, era) > 0 || R.off(x - hw, z + hd, era) > 0 || R.off(x + hw, z + hd, era) > 0)) return { x, z, w: 0, d: 0, land: true };
   const cat = who === 'cat';
   for (const s of World.solids[era]) {
     if (!(x + hw > s.x && x - hw < s.x + s.w && z + hd > s.z && z - hd < s.z + s.d)) continue;
+    if (s.under && (cat || who === 'soot')) continue;                 // scenery hangs an inch off the floor: a cat goes under it
     if (cat && (s.cat || (s.perch !== undefined && s.perch <= (reach || 0) + 1e-3))) continue;
     return s;
   }
@@ -2994,7 +2995,7 @@ class Soot {
           if (!World.blockedTile(era, tx, tz) && !World.pitTile(era, tx, tz) && !boxHits(era, nx, nz, 0.25, 0.15)) { this.x = nx; this.z = nz; break; }
         }
       }
-      else if (d > 0.05) { const s = Math.min(d, speed * PX * dt); const mvx = dx / d * s, mvz = dz / d * s; moveBox(this, era, mvx, 0, 0.25, 0.15); moveBox(this, era, 0, mvz, 0.25, 0.15); this.dir = dirOf(dx, dz, this.dir); this.anim += dt * speed / 10; }
+      else if (d > 0.05) { const s = Math.min(d, speed * PX * dt); const mvx = dx / d * s, mvz = dz / d * s; moveBox(this, era, mvx, 0, 0.25, 0.15, 'soot'); moveBox(this, era, 0, mvz, 0.25, 0.15, 'soot'); this.dir = dirOf(dx, dz, this.dir); this.anim += dt * speed / 10; }
       this.idle = 0; if (this.state !== 'follow') this.state = 'follow';
     } else {
       this.idle += dt; this.anim = 0;
@@ -3768,9 +3769,12 @@ const Secrets = {
 const WEAR = {
   bow: { slot: 'neck', name: 'Bow tie', cost: 10 }, party: { slot: 'hat', name: 'Party hat', cost: 12 }, bell: { slot: 'neck', name: 'Bell collar', cost: 18 }, daisy: { slot: 'hat', name: 'Daisy crown', cost: 25 },
   scarf: { slot: 'neck', name: 'Juniper\'s scarf', cost: 30 }, sailor: { slot: 'hat', name: 'Sailor hat', cost: 35 }, witch: { slot: 'hat', name: 'Witch hat', cost: 45 }, beanie: { slot: 'hat', name: 'Propeller cap', cost: 55 },
-  pumpkin: { slot: 'hat', name: 'Pumpkin hat', cost: 60 }, topper: { slot: 'hat', name: 'Top hat', cost: 70 }, cape: { slot: 'neck', name: 'Star cape', cost: 85 }, crown: { slot: 'hat', name: 'The crown', cost: 130 }
+  pumpkin: { slot: 'hat', name: 'Pumpkin hat', cost: 60 }, topper: { slot: 'hat', name: 'Top hat', cost: 70 }, cape: { slot: 'neck', name: 'Star cape', cost: 85 }, crown: { slot: 'hat', name: 'The crown', cost: 130 },
+  ruff: { slot: 'neck', name: 'The Star\'s ruff', cost: 0, gift: true }          // never for sale: it was his all along (the dressing room, backstage at the Gaiety)
 };
+const wearShop = () => Object.keys(WEAR).filter(k => !WEAR[k].gift || (S && S.own.includes(k)));
 const WEAR_BUILD = {
+  ruff(H) { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; fp(H, 'sph', i % 2 ? '#ffffff' : '#f0e4ff', [1.05, 0.7, 1.05], [Math.cos(a) * 2.7, -2.8, 0.5 + Math.sin(a) * 2.5], { glow: 0.3 }); } fp(H, 'sph', '#ffd060', [0.95, 0.95, 0.5], [0, -3.2, 3.5], { glow: 0.55 }); },
   bow(H) { for (const s of [-1, 1]) fp(H, 'sph', '#d8344a', [1.7, 1.15, 0.7], [s * 1.6, -2.9, 3.0], { rot: [0, 0, s * 0.35], glow: 0.2 }); fp(H, 'sph', '#ffd060', [0.7, 0.7, 0.7], [0, -2.9, 3.4], { glow: 0.3 }); },
   bell(H) { fp(H, 'ring', '#d8344a', [2.5, 2.5, 1.6], [0, -2.8, 0.6], { rot: [Math.PI / 2, 0, 0], glow: 0.2 }); fp(H, 'sph', '#ffd060', [1.0, 1.0, 1.0], [0, -3.4, 3.4], { glow: 0.45 }); },
   scarf(H) { fp(H, 'ring', '#3fbf9a', [2.7, 2.7, 3.4], [0, -2.7, 0.5], { rot: [Math.PI / 2, 0, 0], glow: 0.2 }); fp(H, 'box', '#3fbf9a', [1.7, 4.0, 0.7], [1.9, -4.4, 2.6], { rot: [0.1, 0, 0.2], glow: 0.2 }); fp(H, 'box', '#1f6f6a', [1.75, 0.7, 0.75], [2.1, -5.4, 2.6], { rot: [0.1, 0, 0.2] }); },
@@ -4007,12 +4011,12 @@ const Snd = {
         const c = this.ctx;
         this.master = c.createGain(); this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.ratio.value = 4;
         this.master.connect(this.comp); this.comp.connect(c.destination);
-        this.musicBus = c.createGain(); this.musicBus.connect(this.master);
+        this.musicBus = c.createGain(); this.thru = c.createBiquadFilter(); this.thru.type = 'lowpass'; this.thru.frequency.value = 20000; this.thru.Q.value = 0.4; this.musicBus.connect(this.thru); this.thru.connect(this.master);
         this.sfxBus = c.createGain(); this.sfxBus.connect(this.master);
         // a soft room echo for the music
         this.echo = c.createDelay(1); this.echo.delayTime.value = 0.32; this.echoG = c.createGain(); this.echoG.gain.value = 0.22;
         const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
-        this.musicBus.connect(this.echo); this.echo.connect(lp); lp.connect(this.echoG); this.echoG.connect(this.echo); this.echoG.connect(this.master);
+        this.thru.connect(this.echo); this.echo.connect(lp); lp.connect(this.echoG); this.echoG.connect(this.echo); this.echoG.connect(this.master);
         const n = c.sampleRate, b = c.createBuffer(1, n, n), d = b.getChannelData(0); let s = 1;
         for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; d[i] = (s / 2147483647) * 2 - 1; }
         this.noiseBuf = b; this.ok = true; this.applyVol();
@@ -4027,6 +4031,8 @@ const Snd = {
     this.musicBus.gain.setTargetAtTime([0, 0.18, 0.34][Opts.music], t, 0.05);
     this.sfxBus.gain.setTargetAtTime([0, 0.32, 0.6][Opts.sfx], t, 0.05);
   },
+  /* music heard through a wall: k 0 (in the room with it) to 1 (thump, thump, on the other side) */
+  muffle(k) { if (!this.ok || Math.abs(k - (this.mufK || 0)) < 0.01) return; this.mufK = k; this.thru.frequency.setTargetAtTime(k < 0.02 ? 20000 : 6000 * Math.pow(0.055, k), this.ctx.currentTime, 0.08); },
   pause() { this.paused = true; if (this.ok && this.ctx.state === 'running') try { this.ctx.suspend(); } catch (e) { } },
   resume() { this.paused = false; if (this.ok) try { this.ctx.resume(); } catch (e) { } },
 
@@ -4928,7 +4934,7 @@ const Ui = {
     if (big && I && !own) { this.button('wear-buy', tx, ty + 4, Math.min(tw, 320), 52, 'Get it: ' + I.cost + ' Wisps', () => Wardrobe.buy(sel), { on: S.wisps >= I.cost, icon: 'wisp' }); ty += 64; }
     y = Math.max(ty, top + mw + 10);
     if (!big && I && !own) { this.button('wear-buy', x, y, Math.min(w - 8, 320), 52, 'Get it: ' + I.cost + ' Wisps', () => Wardrobe.buy(sel), { on: S.wisps >= I.cost, icon: 'wisp' }); y += 62; }
-    const ids = Object.keys(WEAR), cols = Math.max(2, Math.min(4, Math.floor(w / 200))), bw = (w - 8 - 8 * (cols - 1)) / cols, worn = Wardrobe.worn();
+    const ids = wearShop(), cols = Math.max(2, Math.min(4, Math.floor(w / 200))), bw = (w - 8 - 8 * (cols - 1)) / cols, worn = Wardrobe.worn();
     ids.forEach((id, i) => {
       const q = WEAR[id], bx = x + (i % cols) * (bw + 8), by = y + Math.floor(i / cols) * 70, has = S.own.includes(id), on = worn[q.slot] === id;
       this.button('wear-' + id, bx, by, bw, 62, '', () => Wardrobe.tap(id), { on, edge: sel === id ? UIC.gold : undefined });
@@ -5109,8 +5115,8 @@ const Plan = {
   },
   /* a room with a shape shows its shape: a little picture painted from the land itself */
   art(R) {
-    if (!R.off) return null; const hid = R.mapHide ? R.mapHide() : null, key = hid ? 1 : 0; if (R._mapArt && R._mapKey === key) return R._mapArt; R._mapKey = key; const q = 3, w = Math.round(R.w * q), d = Math.round(R.d * q);
-    return R._mapArt = bake(w, d, x => { for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const X = (i + 0.5) / q, Z = (j + 0.5) / q, o = hid && hid(X, Z) ? 9 : R.off(X, Z), h = R.heightAt(X, Z); rect(x, o < 0 ? (Z < 4.8 && Z > 2.4 ? '#2a5a88' : h > 2.4 ? '#d8e08a' : h > 0.5 ? '#a8bc6a' : '#86a058') : o < 0.45 ? '#0e2416' : (i + j) % 5 ? '#1f4a30' : '#2a5c3a', i, j, 1, 1); } });
+    if (!R.off || R.mapSolids) return null; const hid = R.mapHide ? R.mapHide() : null, key = hid ? 1 : 0; if (R._mapArt && R._mapKey === key) return R._mapArt; R._mapKey = key; const q = 3, w = Math.round(R.w * q), d = Math.round(R.d * q);
+    return R._mapArt = bake(w, d, x => { for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const X = (i + 0.5) / q, Z = (j + 0.5) / q, o = hid && hid(X, Z) ? 9 : R.off(X, Z), h = R.heightAt(X, Z); const M = R.mapTone; if (M) { rect(x, o < 0 ? (h > 2.4 ? M[1] : h > 0.5 ? M[2] : (j % 3 ? M[0] : shade(M[0], -0.2))) : M[3], i, j, 1, 1); continue; } rect(x, o < 0 ? (Z < 4.8 && Z > 2.4 ? '#2a5a88' : h > 2.4 ? '#d8e08a' : h > 0.5 ? '#a8bc6a' : '#86a058') : o < 0.45 ? '#0e2416' : (i + j) % 5 ? '#1f4a30' : '#2a5c3a', i, j, 1, 1); } });
   }
 };
 
@@ -5159,6 +5165,8 @@ Object.assign(Ui, {
       this.fill(been ? (cur ? UIC.gold : col[1]) : '#3a3050', bx, by, w1, h1); this.fill(been ? col[0] : '#17111f', bx + e, by + e, w1 - 2 * e, h1 - 2 * e);
       if (!been) { this.icon('q', bx + w1 / 2, by + h1 / 2, Math.min(18, Math.max(10, h1 * 0.5)), '#8a78a8'); continue; }
       const art = Plan.art(r); if (art) { c.imageSmoothingEnabled = false; c.drawImage(art, this.D(bx + e), this.D(by + e), this.D(w1 - 2 * e), this.D(h1 - 2 * e)); }
+      const inside = (sx, sz, sw, sd) => this.fill(shade(col[0], 0.22), X(b.x + sx / r.w * b.w), Y(b.y + sz / r.d * b.h), sw / r.w * w1, sd / r.d * h1);
+      if (cur && big && r.mapCover) for (const q of r.mapCover()) inside(...q);
       if (cur && big && !art) for (const s of World.solids[Game.era]) if (s.w > 0.3 && s.d > 0.3) { const sx = Math.max(0, s.x), sz = Math.max(0, s.z), sw = Math.min(r.w, s.x + s.w) - sx, sd = Math.min(r.d, s.z + s.d) - sz; if (sw > 0 && sd > 0) this.fill(shade(col[0], 0.22), X(b.x + sx / r.w * b.w), Y(b.y + sz / r.d * b.h), sw / r.w * w1, sd / r.d * h1); }
     }
     // doorways: a bright gap in the wall at both ends of every way through
@@ -7111,7 +7119,7 @@ function floorLife(x, w, h, seed, lost) {
 const TShell = {
   build(R, era, g, b, W, o) {
     o = o || {};
-    const G = (o.G || GS)[era], w = R.w, d = R.d, wh = R.wallH, lost = G.lost;
+    const G = (o.G || GS)[era], w = R.w, d = o.d || R.d, wh = R.wallH, lost = G.lost;
     // floor
     const fk = 'gfloor:' + R.id + era;
     const ft = TexCache[fk] || (TexCache[fk] = canvasTex(bake(w * 16, d * 16, x => { R.floor(x, era, G, w * 16, d * 16); GPaint.dust(x, w * 16, d * 16, G, w + d); floorLife(x, w * 16, d * 16, w * 31 + d, G.lost); }), {}));
@@ -7156,17 +7164,18 @@ const TShell = {
     }
     // the front lip, cut for doorways, and the base
     const lip = colMat(lost ? G.plasterD : G.wood[1], { rough: 0.8 });
-    const sg = R.doors.filter(q => q.side === 's').map(q => [q.x - (q.span || 2) / 2, q.x + (q.span || 2) / 2]).sort((a, c) => a[0] - c[0]);
+    const sg = R.doors.filter(q => q.side === 's' && !q.own).map(q => [q.x - (q.span || 2) / 2, q.x + (q.span || 2) / 2]).sort((a, c) => a[0] - c[0]);
     let x0 = 0;
     for (const [a, c] of sg.concat([[w, w]])) { if (a > x0 + 0.01) { b.add(boxGeo(a - x0, 0.3, 0.45), lip, (x0 + a) / 2, 0.15, d + 0.22); b.add(boxGeo(a - x0, 0.05, 0.47), colMat(lost ? G.goldD : G.gold, { metal: 0.4, rough: 0.4 }), (x0 + a) / 2, 0.31, d + 0.22); } x0 = c; }
     if (!o.noBase) b.add(boxGeo(w + 1.2, 0.6, d + 1.2), colMat('#0b0810'), w / 2, -0.32, d / 2, { recv: false });
-    for (const q of R.doors) if (!q.noPanel) TShell.doorway(R, q, era, g, b, G);
+    for (const q of R.doors) if (!q.noPanel) TShell.doorway(R, q, era, g, b, G, d);
     W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: lost ? '#c8c0ff' : '#ffe2c0', i: lost ? 1.8 : 1.0, dist: 5, always: true, hero: true });
     if (lost) { const rt0 = W.rt[era] || (W.rt[era] = {}); rt0._drift = lostDrift(g, R, o.drift || 9, w * 13 + d); }
     return G;
   },
   /* a doorway: a frame and a dark opening (side walls), double doors (north), a threshold (south) */
-  doorway(R, q, era, g, b, G) {
+  doorway(R, q, era, g, b, G, d) {
+    d = d || R.d;
     const frame = colMat(G.lost ? G.goldD : G.gold, { rough: 0.45, metal: 0.35 }), span = q.span || 2, fy = q.y || 0;
     if (q.side === 'w' || q.side === 'e') {
       const face = q.side === 'w' ? 1 : -1, sx = q.side === 'w' ? 0 : R.w;
@@ -7179,8 +7188,8 @@ const TShell = {
       b.add(boxGeo(span + 0.4, 0.24, 0.24), frame, q.x, 2.72, 0.08);
       b.add(boxGeo(span, 2.6, 0.04), colMat('#0d0810'), q.x, 1.3, 0.02);
     } else {
-      b.add(boxGeo(0.25, 0.6, 0.45), frame, q.x - span / 2 - 0.1, 0.3, R.d + 0.22); b.add(boxGeo(0.25, 0.6, 0.45), frame, q.x + span / 2 + 0.1, 0.3, R.d + 0.22);
-      b.add(boxGeo(span, 0.06, 0.45), colMat(G.wood[1]), q.x, 0.03, R.d + 0.22);
+      b.add(boxGeo(0.25, 0.6, 0.45), frame, q.x - span / 2 - 0.1, 0.3, d + 0.22); b.add(boxGeo(0.25, 0.6, 0.45), frame, q.x + span / 2 + 0.1, 0.3, d + 0.22);
+      b.add(boxGeo(span, 0.06, 0.45), colMat(G.wood[1]), q.x, 0.03, d + 0.22);
     }
   }
 };
@@ -7262,8 +7271,13 @@ const GProp = {
     b.add(boxGeo(0.08, 0.6, 0.5), frame, x0, 0.3, rz); b.add(boxGeo(0.08, 0.6, 0.5), frame, x1, 0.3, rz);
     if (o.sheet) {
       const cl = colMat(G.cloth, { rough: 1, flat: true });
-      b.add(boxGeo(x1 - x0 + 0.1, 0.06, 0.8), cl, (x0 + x1) / 2, 0.95, rz + 0.05, { cast: true });
-      b.add(boxGeo(x1 - x0 + 0.1, 0.5, 0.05), cl, (x0 + x1) / 2, 0.72, rz + 0.45, { rx: 0.25 });
+      // a dust sheet, humped over every seat back and hanging in folds
+      const c2 = [cl, colMat(shade(G.cloth, -0.14), { rough: 1, flat: true }), colMat(shade(G.cloth, -0.28), { rough: 1, flat: true })];
+      for (let i = 0; i < n; i++) {
+        const sx = x0 + sp * (i + 0.5), h0 = (r() - 0.5) * 0.1, m = c2[(r() * 2.2) | 0];
+        b.add(boxGeo(sp * 0.72, 0.1, 0.3), m, sx, 0.95 + h0, rz + 0.2, { rx: 0.1, rz: (r() - 0.5) * 0.12, cast: true }); b.add(boxGeo(sp + 0.02, 0.06, 0.62), m, sx, 0.72 + h0 * 0.5, rz - 0.1, { rx: -0.5 });
+        b.add(boxGeo(sp * 0.6, 0.46 + r() * 0.14, 0.06), m, sx, 0.68, rz + 0.42, { rx: 0.22 }); b.add(boxGeo(sp * 0.42, 0.42, 0.05), c2[2], sx + sp / 2, 0.68, rz + 0.39, { rx: 0.22 });
+      }
     }
     const s = W.addSolid(era, x0 - 0.04, rz - 0.32, x1 - x0 + 0.08, 0.66, 'seats'); s.perch = 0.92; return s;
   },
@@ -7450,6 +7464,418 @@ function hourMesh(g, n, x, y, z, floorY) {
 }
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'];
 
+/* ---- 21b_gallery.js ---- */
+/* ===== THE GALLERY: the way into the auditorium =====
+   (Jacob, Dec 24: the theatre's own trick.) The first way in is not the grand doors but the cheap
+   one: a mean little passage round the backs of things, up a boxed-in stair, with the music coming
+   muffled through the wall; then a curtain, and the whole auditorium falling away below you.
+   Everything south of z 24 in the auditorium is this: the passage (z 32-40), the balcony at the
+   height of GAL.top, and a stair down each side wall to the stalls. The stalls and the stage keep
+   the places they always had, so the show and the Encore play out where they always did.
+     - from the stalls the balcony is lifted away, as a doll's house front is (rt.up)
+     - in the passage a tall wall hides the auditorium, lamps and all, until you step through (rt.wall) */
+const GAL = {
+  top: 4, front: 25.5,
+  rects: [[0, 0, 28, 24], [0.4, 23.5, 2.5, 7.5], [25.1, 23.5, 2.5, 7.5], [0.4, 29.3, 27.2, 1.9], [13.1, 30.5, 1.8, 3.2], [8, 32, 7.2, 1.7], [8, 32, 1.7, 7.4], [8, 37.8, 12.6, 2.4]],
+  /* the balcony's front edge: a shallow curve; in the Lost time the middle of it has come down */
+  edge(x, era) {
+    const q = Math.abs(x - 14) / 10.6; let e = this.front - 0.9 * q * q;
+    if (era === 'lost' && x > 9.6 && x < 18.4) e = Math.max(e, 28.4 - Math.abs(x - 14) * 0.25 + Math.sin(x * 3.1) * 0.22);
+    return e;
+  },
+  off(x, z, era) {
+    if (z > 23.9 && Story.boss) return Math.max(0.01, z - 24);               // the Encore keeps you downstairs
+    let m = 1e9;
+    for (const [a, b, w, d] of this.rects) { const dx = Math.max(a - x, x - a - w), dz = Math.max(b - z, z - b - d); m = Math.min(m, dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz)); }
+    if (z > 24 && z < 31.2) m = Math.min(m, Math.max(this.edge(x, era || World.era) + 0.45 - z, z - 31.2, 3.4 - x, x - 24.6));
+    return m;
+  },
+  height(x, z) {
+    const T = this.top;
+    if (z < 31.6) return z < 29.4 && (x < 3.1 || x > 24.9) ? T * clamp((z - 24) / 5.4, 0, 1) : T;
+    if (z < 33.75 && x > 9.4) return lerp(T - 0.5, T, clamp((x - 9.4) / 4, 0, 1));
+    if (z > 37.7 && x > 9.4) return lerp(0.5, 0, clamp((x - 9.4) / 6, 0, 1));
+    return lerp(T - 0.5, 0.5, clamp((z - 33.2) / 4.6, 0, 1));
+  },
+  inside(P) { return P.z > 31.7; },
+  /* the camera: elbows in along the passage, drawn right back on the balcony */
+  cam(x, z, tiles, deep) {
+    if (z < 24) return null;
+    const low = Math.max(0.74, 8.6 / tiles), wide = clamp(Math.max(27 / tiles, 26 / deep), 1.4, 2.15);
+    if (z > 31.6) return [low, 0, -0.6];
+    const k = sstep(24, 28.6, z); return [lerp(1, wide, k), 0, lerp(0, -10.2, k)];
+  },
+  open() { const c = S.ch; return !!(c.gaStalls || c.hallIntro || c.hester); },
+
+  build(R, era, g, W, rt, G) {
+    const lost = G.lost, T = this.top, up = rt.up = new THREE.Group(), b = new Builder(), gilt = GProp.gilt(G), wood = GProp.woodM(G), vel = GProp.velvet(G);
+    g.add(up);
+    const board = stdMat('galfloor' + era, { map: tex('galfloort' + era, 64, 64, x => { Paint.planks(x, 64, 64, G.lost ? G.board : ['#3a2016', '#5a3422', '#7a4a30'], 191); if (lost) GPaint.dust(x, 64, 64, G, 9); }), rough: 0.75 });
+    const carpet = stdMat('galcarp' + era, { map: tex('galcarpt' + era, 32, 32, x => { rect(x, G.carpet, 0, 0, 32, 32); const r = RNG(77); for (let i = 0; i < 260; i++) rect(x, shade(G.carpet, r() < 0.5 ? -0.14 : 0.08), r.int(0, 31), r.int(0, 31), 1, 1); for (const [a, c] of [[8, 8], [24, 24]]) { rect(x, G.carpetEdge, a - 1, c - 2, 2, 4); rect(x, G.carpetEdge, a - 2, c - 1, 4, 2); } }), rough: 0.95 });
+    // ---- the balcony floor, cut along its curved front ----
+    const slab = (x0, x1, z0a, z0b, z1, y, m) => {                          // a strip whose front edge slants
+      const geo = new THREE.BufferGeometry(), v = [x0, y, z0a, x0, y, z1, x1, y, z0b, x1, y, z0b, x0, y, z1, x1, y, z1];
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(v.filter((q, i) => i % 3 !== 1).map(q => q / 4), 2)); geo.computeVertexNormals(); b.add(geo, m, 0, 0, 0);
+    };
+    const zc = lost ? 29.0 : 28.0, step = 0.55; for (let x = 3.1; x < 24.9 - 0.01; x += step) { const x1 = Math.min(24.9, x + step); slab(x, x1, this.edge(x, era), this.edge(x1, era), zc, T, board); }
+    slab(3.1, 24.9, zc, zc, 31.6, T, carpet); slab(0, 3.1, 29.4, 29.4, 31.6, T, carpet); slab(24.9, 28, 29.4, 29.4, 31.6, T, carpet);
+    // the front of the balcony: a velvet-topped rail over gilt plaster, garlands and masks, curving with the edge
+    for (let x = 3.1; x < 24.9 - 0.01; x += step) {
+      const x1 = Math.min(24.9, x + step), za = this.edge(x, era), zb = this.edge(x1, era), len = Math.hypot(x1 - x, zb - za), ry = -Math.atan2(zb - za, x1 - x), cx = (x + x1) / 2, cz = (za + zb) / 2;
+      const gone = lost && cx > 9.4 && cx < 18.6;
+      if (!gone) {
+        b.add(boxGeo(len + 0.03, 0.12, 0.34), vel, cx, T + 0.82, cz, { ry, cast: true }); b.add(boxGeo(len + 0.03, 0.05, 0.38), gilt, cx, T + 0.74, cz, { ry });
+        b.add(boxGeo(len + 0.02, 0.76, 0.1), wood, cx, T + 0.36, cz, { ry, cast: true }); b.add(boxGeo(len + 0.02, 0.09, 0.16), gilt, cx, T + 0.05, cz + 0.02, { ry });
+        if (Math.round((x - 3.1) / step) % 3 === 1) b.add(boxGeo(0.12, 0.62, 0.16), gilt, cx, T + 0.4, cz + 0.04, { ry });
+      } else if (hash01(Math.round(cx * 9)) < 0.7) b.add(boxGeo(0.14, 0.1, 0.5 + hash01(Math.round(cx * 5)) * 0.7), wood, cx, T - 0.02, cz - 0.2, { ry: (hash01(Math.round(cx * 7)) - 0.5) * 0.8, rx: 0.3 });   // the joists, snapped off
+    }
+    // ---- the two stairs down the side walls ----
+    for (const [x0, x1, wall] of [[0, 3.1, 0], [24.9, 28, 28]]) {
+      const n = 15; for (let i = 0; i < n; i++) {
+        const y = T * (i + 1) / n, z = 24 + 5.4 * (i + 0.5) / n; b.add(boxGeo(x1 - x0, 0.12, 5.4 / n + 0.02), wood, (x0 + x1) / 2, y - 0.08, z);
+        b.add(boxGeo(1.7, 0.02, 5.4 / n + 0.02), carpet, wall ? 26.4 : 1.6, y - 0.005, z); b.add(boxGeo(1.72, 0.03, 0.05), gilt, wall ? 26.4 : 1.6, y + 0.0, 24 + 5.4 * i / n + 0.04);
+      }
+      const hx = wall ? 24.95 : 3.05, L = Math.hypot(5.4, T);                       // the banister
+      b.add(boxGeo(0.12, 0.1, L), gilt, hx, T / 2 + 0.85, 26.7, { rx: -Math.atan2(T, 5.4), cast: true });
+      for (let i = 0; i <= 8; i++) { const k = i / 8; b.add(cylGeo(0.035, 0.035, 0.85, 5), gilt, hx, T * k + 0.42, 24 + 5.4 * k); }
+      b.add(cylGeo(0.12, 0.14, 1.1, 8), gilt, hx, 0.55, 24, { cast: true }); b.add(new THREE.SphereGeometry(0.18, 8, 6), gilt, hx, 1.2, 24); b.add(new THREE.SphereGeometry(0.18, 8, 6), gilt, hx, T + 1.0, 29.4); b.add(cylGeo(0.1, 0.12, 1.0, 8), gilt, hx, T + 0.5, 29.4, { cast: true });
+    }
+    // ---- the gallery benches: hard, and as near the ceiling as the Gaiety could get them ----
+    const bench = (x0, x1, z) => { b.add(boxGeo(x1 - x0, 0.09, 0.42), wood, (x0 + x1) / 2, T + 0.42, z, { cast: true }); for (let x = x0 + 0.2; x < x1; x += 1.4) b.add(boxGeo(0.1, 0.4, 0.36), wood, x, T + 0.2, z); W.addSolid(era, x0, z - 0.2, x1 - x0, 0.4, 'gbench'); };
+    if (lost) { bench(5.0, 8.2, 28.5); bench(19.6, 22.8, 28.5); } else { bench(5.0, 12.3, 28.5); bench(15.7, 23.0, 28.5); }
+    // ---- the big chandelier, hung out over the stalls (seen from up here only: from below it is only light) ----
+    if (!lost) { const q = GProp.chandelier(up, b, { addSource() { return null; }, addSolid() { return {}; } }, era, G, 14, 16.2, 6.4); q.grp.scale.setScalar(2.1); rt.bigChand = q.grp; }
+    // ---- the curtain you come out through ----
+    for (const s of [-1, 1]) { b.add(cylGeo(0.13, 0.13, 2.9, 8), gilt, 14 + s * 1.15, T + 1.45, 31.7, { cast: true }); for (let i = 0; i < 4; i++) b.add(cylGeo(0.09, 0.13, 2.5, 6), vel, 14 + s * (1.0 - i * 0.09), T + 1.3, 31.62 + (i % 2) * 0.09, { rz: s * i * 0.035 }); }
+    b.add(boxGeo(2.6, 0.3, 0.3), gilt, 14, T + 2.9, 31.7);
+    this.passage(era, G, b, up, W, rt, { wood, gilt, vel });
+    b.finish(up);
+    // the whole piece fades as one: its paints are its own
+    rt.upMats = []; const seen = new Map();
+    up.traverse(o => { if (!o.isMesh || o.material.blending === THREE.AdditiveBlending) return; let m = seen.get(o.material); if (!m) { m = o.material.clone(); m.transparent = true; seen.set(o.material, m); MatCache['galup' + era + seen.size] = m; rt.upMats.push(m); } o.material = m; });
+    this.wall(era, G, g, rt);
+    rt.upK = 1; rt.wallK = 1;
+    this.sources(era, g, W, rt, lost);
+    this.dress(era, W, rt, lost);
+  },
+
+  /* round the backs of things: bare plaster to shoulder height, brown paint below, one gas jet every few steps */
+  passage(era, G, b, up, W, rt, M) {
+    const lost = G.lost, T = this.top;
+    const paper = stdMat('galpass' + era, { map: tex('galpasst' + era, 32, 48, x => {
+      const p = lost ? ['#5e5470', '#564c67', '#665c78'] : ['#a07a46', '#94703e', '#aa8450'], q = lost ? ['#352c40', '#2a2234', '#463a52'] : ['#6a2a26', '#541e1e', '#7e3830'];
+      rect(x, p[0], 0, 0, 32, 48); const r = RNG(33); for (let i = 0; i < 90; i++) rect(x, r() < 0.5 ? p[1] : p[2], r.int(0, 31), r.int(0, 27), 1, r.int(1, 3));
+      for (let i = 0; i < 32; i += 8) for (let y = 3; y < 26; y += 8) { const a = i + ((y >> 3) & 1 ? 4 : 0), c = shade(p[0], -0.22); rect(x, c, a, y, 1, 3); rect(x, c, a - 1, y + 1, 3, 1); }
+      rect(x, q[0], 0, 28, 32, 20); rect(x, q[2], 0, 28, 32, 1); rect(x, q[1], 0, 30, 32, 1); for (let i = 0; i < 32; i += 8) rect(x, q[1], i, 31, 1, 14); rect(x, q[1], 0, 45, 32, 3);
+      if (lost) { const r2 = RNG(7); for (let i = 0; i < 5; i++) { const a = r2.int(0, 24), c = r2.int(0, 18); rect(x, G.brick[1], a, c, r2.int(4, 8), r2.int(3, 7)); rect(x, G.brick[0], a, c + 2, 5, 1); } }
+    }), rough: 0.95 });
+    const face = (x0, x1, y0, y1, z) => b.add(planeGeo(x1 - x0, y1 - y0, 0, 0, (x1 - x0) / 2, 1), paper, (x0 + x1) / 2, (y0 + y1) / 2, z);
+    // what the passage is cut through: dark tops, with the laths and joists showing
+    const top = stdMat('galtop' + era, { map: tex('galtopt' + era, 32, 32, x => { rect(x, lost ? '#1a1420' : '#1c100e', 0, 0, 32, 32); for (let i = 0; i < 32; i += 4) rect(x, lost ? '#241c2c' : '#2a1914', i, 0, 2, 32); rect(x, lost ? '#2c2436' : '#38231a', 0, 6, 32, 3); rect(x, lost ? '#2c2436' : '#38231a', 0, 22, 32, 3); }), rough: 1 });
+    const mass = (x0, x1, z0, z1, y) => b.add(boxGeo(x1 - x0, 0.14, z1 - z0), top, (x0 + x1) / 2, y - 0.07, (z0 + z1) / 2, { recv: true });
+    mass(9.75, 29, 33.75, 37.75, T - 0.3); mass(-1, 7.95, 31.7, 41, T - 0.1); mass(15.25, 29, 31.7, 33.8, T + 0.1); mass(20.65, 29, 37.7, 41, 2.2);
+    face(9.7, 20.65, -0.1, T - 0.3, 37.76);                                       // the first passage's long wall
+    { const s = colMat(lost ? '#2a2234' : '#541e1e', { rough: 0.95 }); b.add(boxGeo(0.12, 3.2, 4.1), s, 9.76, 2.1, 35.75); b.add(boxGeo(0.12, 4.2, 9), s, 7.94, 1.9, 36.6); b.add(boxGeo(0.12, 2.6, 2.4), s, 20.7, 1.0, 38.9); b.add(boxGeo(0.12, 1.5, 1.8), s, 15.26, T - 0.4, 32.8); }
+    // floors: bare boards, and steps up the boxed-in stair
+    const bd = stdMat('galbare' + era, { map: tex('galbaret' + era, 32, 32, x => Paint.planks(x, 32, 32, lost ? ['#2a2430', '#3c3442', '#524858'] : ['#3a2418', '#5a3c28', '#7a583c'], 193)), rough: 0.85 });
+    const slope = (x0, x1, ya, yb, z0, z1) => { const L = x1 - x0, a = Math.atan2(yb - ya, L); b.add(boxGeo(Math.hypot(L, yb - ya), 0.1, z1 - z0), bd, (x0 + x1) / 2, (ya + yb) / 2 - 0.05, (z0 + z1) / 2, { rz: a }); };
+    slope(15.4, 20.7, 0, 0, 37.75, 40.2); slope(9.4, 15.4, 0.5, 0, 37.75, 40.2); b.add(boxGeo(1.8, 0.1, 2.4), bd, 8.8, 0.45, 39.0);
+    slope(9.4, 13.4, T - 0.5, T, 31.7, 33.8); b.add(boxGeo(2.1, 0.1, 2.1), bd, 14.3, T - 0.05, 32.75); b.add(boxGeo(1.8, 0.1, 1.6), bd, 8.8, T - 0.55, 32.5);
+    const n = 13; for (let i = 0; i < n; i++) { const y = 0.5 + (T - 1) * (i + 1) / n, z = 37.8 - 4.6 * (i + 0.5) / n; b.add(boxGeo(1.75, 0.14, 4.6 / n + 0.04), bd, 8.85, y - 0.09, z); b.add(boxGeo(1.75, 0.04, 0.05), M.gilt, 8.85, y - 0.02, z + 4.6 / n / 2); }
+    // the low near edge, so the way reads as a way
+    b.add(boxGeo(20.65 - 8, 0.24, 0.3), M.wood, 14.3, 0.1, 40.25);
+    // bits and pieces nobody has a better place for
+    const stuff = (x, z, y, w, h, d, c, o) => b.add(boxGeo(w, h, d), colMat(lost ? shade(c, -0.4) : c, { rough: 0.9 }), x, y + h / 2, z, Object.assign({ cast: true }, o || {}));
+    stuff(17.3, 37.95, 0, 0.5, 0.7, 0.24, '#5a4a2a'); stuff(17.9, 37.95, 0, 0.36, 0.46, 0.24, '#2f3f6a'); stuff(12.2, 37.9, 0.25, 0.06, 1.7, 0.06, '#a8845a', { rz: 0.16 }); stuff(12.05, 37.95, 0.25, 0.34, 0.18, 0.2, '#c9b37a');
+    for (const [x, z, w, d, h, c] of [[18, 35.6, 1.4, 1.0, 0.7, '#5a3a2a'], [16.4, 35.2, 0.9, 0.9, 1.0, '#6a2a3c'], [12.4, 35.7, 1.8, 0.3, 0.8, '#3f5f4a'], [22.4, 35.8, 1.2, 1.2, 0.6, '#3a3060'], [4.4, 36.4, 1.5, 1.1, 0.8, '#5a3a2a'], [5.4, 34.2, 0.9, 1.3, 1.1, '#3f5f8a']]) stuff(x, z, T - 0.3, w, h, d, shade(c, -0.35));
+    // the doors along it, a line of light under each: the backs of the boxes
+    const door = (x, y, z, lab) => { b.add(boxGeo(1.0, 2.0, 0.08), M.wood, x, y + 1.0, z); b.add(boxGeo(1.16, 0.1, 0.14), M.gilt, x, y + 2.05, z); for (const s of [-1, 1]) b.add(boxGeo(0.08, 2.05, 0.14), M.gilt, x + s * 0.55, y + 1.02, z);
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.3), stdMat('gald' + lab + era, { map: signTex([lab], 34, 13, lost ? '#2e2434' : '#1b1428', lost ? G.goldH : '#ffe08a', lost ? G.goldD : '#e0ac3c'), rough: 0.7 })); s.position.set(x, y + 1.5, z + 0.06); up.add(s);
+      if (!lost) { const l = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.5), addMat('#ffc070', 0.5)); l.rotation.x = -Math.PI / 2; l.position.set(x, y + 0.05, z + 0.24); up.add(l); } };
+    door(18.9, 0, 37.82, 'BOX 1'); door(14.6, 0.08, 37.82, 'BOX 2');
+    // little gas jets in tin shades
+    rt.jets = []; for (const [x, y, z] of [[16.7, 1.75, 37.95], [10.6, 2.1, 37.95], [9.6, T + 1.4, 32.05], [12.4, T + 1.5, 32.05]]) { b.add(boxGeo(0.06, 0.22, 0.16), M.gilt, x, y - 0.14, z); const f = new THREE.Mesh(new THREE.SphereGeometry(0.09, 7, 6), glowMat(lost ? '#a8b8ff' : '#ffd28a', 2.4)); f.position.set(x, y, z + 0.08); if (z < 33) (rt.wallJets = rt.wallJets || []).push(f); up.add(f); rt.jets.push([x, y, z + 0.35]); }
+  },
+
+  /* the wall between the passage and everything: papered as high as a person looks, and dark above that */
+  wall(era, G, g, rt) {
+    const T = this.top, w = rt.wall = new THREE.Group(); g.add(w); rt.wallMats = [];
+    const own = (k, m) => { m = m.clone(); m.transparent = true; MatCache['galw' + k + era] = m; rt.wallMats.push(m); return m; };
+    const pm = own('p', MatCache['galpass' + era]), dk = own('d', new THREE.MeshBasicMaterial({ color: G.lost ? 0x0c0812 : 0x0a0506, fog: false })), wd = own('w', GProp.gilt(G));
+    const plane = (x0, x1, y0, y1, m, z) => { const o = new THREE.Mesh(planeGeo(x1 - x0, y1 - y0, 0, 0, (x1 - x0) / 2, 1), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, z || 31.78); o.renderOrder = 2; w.add(o); };
+    plane(7.9, 12.95, T - 0.6, T + 2.6, pm); plane(15.05, 15.3, T - 0.6, T + 2.6, pm); plane(-8, 7.9, -1, T + 2.6, dk); plane(15.3, 36, -1, T + 2.6, dk); plane(-8, 36, T + 2.6, 30, dk);
+    plane(12.95, 15.05, T, T + 2.7, dk, 31.3);                                       // the dark behind the curtain
+    // and a lid of dark over the top of the stair, until you start up it: no peeking at where it comes out
+    const lm = rt.lidMat = dk.clone(); MatCache['gallid' + era] = lm; const lid = rt.lid = new THREE.Mesh(new THREE.PlaneGeometry(44, 4.9), lm); lid.rotation.x = -Math.PI / 2; lid.position.set(14, T + 3, 34.45); lid.renderOrder = 3; g.add(lid); rt.lidK = 1;
+    const r = new THREE.Mesh(boxGeo(7.4, 0.1, 0.1), wd); r.position.set(11.6, T + 2.6, 31.84); r.renderOrder = 2; w.add(r);
+  },
+
+  sources(era, g, W, rt, lost) {
+    rt.hallSrc = W.sources[era].filter(s => !s.hero);                                // the auditorium's lamps: out while the wall is up
+    rt.passSrc = rt.jets.map(([x, y, z], i) => W.addSource(era, { id: 'jet' + i, x, y, z, color: lost ? '#a8b8ff' : '#ffb860', i: lost ? 2.8 : 2.4, dist: 5.5, flicker: 1.1 }));
+    rt.passSrc.push(W.addSource(era, { id: 'chink', x: 14, y: this.top + 1.2, z: 32.6, color: lost ? '#ffd0a0' : '#ffdf9c', i: 5, dist: 4.5 }));
+    rt.galSrc = [W.addSource(era, { id: 'gal', x: 14, y: this.top + 3, z: 28, color: lost ? '#ffc890' : '#ffd29a', i: 9, dist: 12, big: true })];
+  },
+
+  dress(era, W, rt, lost) {
+    const T = this.top; rt.galFolk = [];
+    W.addThing(era, { id: 'galdoor', x: 18.9, z: 38.0, y: 1.2, r: 1.1, label: 'Listen', act: () => say(lost ? ['Box 1. You put your ear to the door. Somebody, a very long way away, is still clapping.'] : [['"...and she only went and FAINTED, my dear, right into the trifle."', '"Is that a cat? Outside? Reginald, there is a CAT listening at our door."'][(rt.lb = (rt.lb || 0) + 1) % 2]], lost ? null : 'Box 1') });
+    W.addThing(era, { id: 'galrail', x: 8.4, z: this.edge(8.4, era) + 0.3, y: T + 0.9, r: 1.1, label: 'Look', act: () => say(['Things are scratched into the brass of the rail, hundreds of them: names, hearts, a rude drawing of a tuba. One says H.B.', 'Next to it, five little dents, close together. Not scratched. Worn. As if somebody small has been putting one paw in exactly the same place for a very long time.', NAMES.soot + ' puts his paw there. It fits.'], null, () => { if (!S.clues.galrail) { S.clues.galrail = 1; Game.soot.say('star', 1.6); Ui.toast('Written in the Casebook.'); saveSoon(); } }) });
+    if (lost) { W.addThing(era, { id: 'galfall', x: 14, z: 29.0, y: T + 0.3, r: 1.3, label: 'Look', act: () => say(['The middle of the balcony has come down, a long time ago. You look over the edge, and then you wish you hadn\'t.']) }); return; }
+    const folk = (id, x, o) => { const p = gNpc(W, era, id, Object.assign({ x, z: 28.42, y: -0.55, dir: 1, bumps: false }, o)); rt.galFolk.push(p); return p; };
+    folk('sneezer', 5.7, { mute: true, name: 'The Gallery' }); folk('stagehand', 6.8, { mute: true, name: 'The Gallery' }); folk('sneezer', 21.3, { mute: true, name: 'The Gallery' }); folk('clerk', 22.5, { mute: true, name: 'The Gallery' });
+    folk('pomfrey', 11.2, { name: 'A Gallery Regular', dir: 1, say: ['"Best seats in the house, dear, if you don\'t mind the draught, or the bench, or not hearing it."', '"Your cat? HIS cat, more like. He\'s been coming up here since I was smaller than you. Same cat. Same spot on the rail."', '"Every night, second house, he goes off backstage about now. Don\'t ask me what he does there. He\'s never said."'] });
+  },
+
+  update(R, era, dt, rt) {
+    const P = Game.pc(), above = P.z > 24.02, ins = this.inside(P);
+    if (!rt.set) { rt.set = true; rt.upK = above ? 1 : 0; rt.wallK = ins ? 1 : 0; }
+    rt.upK = approach(rt.upK, above ? 1 : 0, dt * 3.2); rt.wallK = approach(rt.wallK, ins ? 1 : 0, dt * (ins ? 5 : 1.15));
+    rt.lidK = approach(rt.lidK, ins && P.z > 36.9 ? 1 : 0, dt * 1.8);
+    if (Game.busy()) return;
+    const c = S.ch;
+    if (ins) { rt.wasIn = true; if (!c.gaView && Ui.eraCard) { rt.card = Ui.eraCard; Ui.eraCard = null; } }   // the theatre's name waits for the theatre
+    if (!ins && above && rt.wasIn && Game.ctl === 'hero') {
+      rt.wasIn = false;
+      if (era === '1893' && !rt.clap) { rt.clap = true; Snd.sfx('applause'); }
+      if (!c.gaView) {
+        c.gaView = 1; saveSoon(); Game.hero.dir = 1; if (rt.card) { rt.card.t = -0.7; Ui.eraCard = rt.card; }
+        Script.run([{ wait: 3.4 }, { say: era === '1893' ? ['Oh.', 'The whole of the Gaiety, all at once: red and gold and gaslight, all the way down.'].concat(c.hester ? [] : ['And on the stage, very small and very far away, a girl in a party dress is doing card tricks to keep everybody in their seats.']) : ['Oh.', 'The whole of the Gaiety, all at once, with nobody in it.'] }]);
+      }
+    }
+    if (!this.open() && P.z < 23.4 && Game.ctl === 'hero') { c.gaStalls = 1; Snd.sfx('clunk'); Ui.toast('The stalls doors only bolt on this side. Clunk. Now they\'re open: straight through to the lobby.'); saveSoon(); }
+  },
+  /* called for whichever time is being drawn */
+  anim(era, t, rt) {
+    const u = smooth(rt.upK), w = smooth(rt.wallK), out = 1 - w;
+    rt.up.visible = u > 0.01; for (const m of rt.upMats) { m.opacity = u; m.depthWrite = u > 0.5; }
+    rt.wall.visible = w > 0.005; for (const m of rt.wallMats) { m.opacity = w; m.depthWrite = w > 0.6; }
+    rt.lid.visible = rt.lidK * w > 0.01; rt.lidMat.opacity = smooth(rt.lidK) * w; for (const f of rt.wallJets) f.visible = w > 0.4;
+    for (const s of rt.hallSrc) { s.on = out > 0.02; s.fade = out; } for (const s of rt.galSrc) { s.on = out > 0.02 && u > 0.02; s.fade = out * u; }
+    for (const s of rt.passSrc) { s.on = u * w > 0.02; s.fade = w * u; }
+    for (const p of rt.galFolk) p.hidden = u < 0.5;
+    // from up here nobody can see the crowd's shadows between the seats, so they are not drawn: it keeps the big view as cheap as the stalls
+    const far = u > 0.5; if (rt.far !== far && rt.crowd && rt.crowd[0] && rt.crowd[0].bb) { rt.far = far; for (const p of rt.crowd.concat(rt.galFolk)) p.bb.mesh.traverse(o => { if (o.isMesh) { if (o.userData.sh === undefined) o.userData.sh = o.castShadow; o.castShadow = o.userData.sh && !far; } }); }
+    if (rt.bigChand) { rt.bigChand.rotation.y = Math.sin(t * 0.23) * 0.12; }
+    if (era === World.era) Snd.muffle(w * u);
+  }
+};
+Object.assign(CLUES, { galrail: { title: 'The gallery rail', text: 'At the Gaiety, on the brass rail of the gallery: H.B., and beside it five small dents, worn into the metal by one paw put down in the same place, night after night, for years. Soot\'s paw fits.' } });
+
+/* ---- 21c_flats.js ---- */
+/* ===== THE FLATS: backstage, where the walls are painted scenery and scenery moves =====
+   (Jacob, Dec 24.) Three rows of flats stand between the scene dock and the back of the stage. In
+   each row one place is empty, and a flat beside the empty place can be pushed along into it: the
+   way through closes behind it and opens where it stood. The lanes between the rows are cut in two
+   by stacks of junk, so the gaps have to be brought round to where you can reach them.
+     row 0 (z 16.2): dock | first lane      row 1 (z 12.4): first lane | second lane, and the room
+     row 2 (z 8.2):  second lane | the back of the stage
+   The right-hand end of row 1 has a room behind it that isn't on anybody's plan.
+   Both times share one arrangement (S.ch.flats, the empty place in each row), so a flip can never
+   shut anybody in; and any push can be pushed back from either side. */
+const FLAT_X = 0.5, FLAT_W = 3, FLAT_H = 2.5;
+const FLAT_ROWS = [
+  { z: 16.2, n: 7, gap: 2, art: ['street', 'forest', 'sea', 'castle', 'hills', 'parlour'] },
+  { z: 12.4, n: 7, gap: 4, art: ['desert', 'night', 'garden', 'forest', 'sea', 'arches'] },
+  { z: 8.2, n: 5, gap: 1, art: ['castle', 'street', 'snow', 'garden'] }
+];
+const FLAT_NAME = { street: 'the street', forest: 'the forest', sea: 'the sea', castle: 'the castle', hills: 'the hills', parlour: 'the parlour', desert: 'the desert', night: 'the night sky', garden: 'the garden', arches: 'the palace', snow: 'the snow' };
+/* the lanes: x from, x to, the row above (north) and the row below */
+const FLAT_LANES = {
+  dock: { x0: 0, x1: 22, up: 0 }, firstW: { x0: 0, x1: 12.5, up: 1, down: 0 }, firstE: { x0: 12.5, x1: 22, up: 1, down: 0 },
+  secondW: { x0: 0, x1: 6.5, up: 2, down: 1 }, secondE: { x0: 6.5, x1: 15.5, up: 2, down: 1 }, room: { x0: 15.5, x1: 22, down: 1 }, back: { x0: 0, x1: 22, down: 2 }
+};
+
+/* the paintings: big, flat, cheerful and slightly wrong, as scenery is */
+function flatPaint(c, kind, w, h, G) {
+  const L = G.lost, col = s => L ? shade(mixHex(s, '#6a6078', 0.55), -0.12) : s, R0 = (s, x, y, a, b) => rect(c, col(s), Math.round(x), Math.round(y), Math.round(a), Math.round(b)), r = RNG(kind.length * 131 + kind.charCodeAt(0) * 7);
+  const sky = (a, b, d) => { for (let y = 0; y < h; y++) R0(y < h * 0.3 ? a : y < h * 0.55 ? b : d, 0, y, w, 1); };
+  const cloud = (x, y, s) => { for (const [a, b, q] of [[0, 0, 5], [6, -2, 6], [13, 0, 5], [5, 2, 6]]) pxCircle(c, x + a * s, y + b * s, q * s, col('#ffffff')); R0('#d8e4f4', x - 4 * s, y + 5 * s, 22 * s, 2); };
+  const tree = (x, b, s, g1, g2) => { R0('#5a3a22', x - 1, b - 12 * s, 3, 12 * s); for (const [a, q, z] of [[0, 22, 7], [-5, 17, 5], [5, 16, 5], [0, 13, 6]]) { pxCircle(c, x + a * s, b - q * s, z * s, col(g1)); pxCircle(c, x + a * s - 1, b - q * s - 2, z * s * 0.55, col(g2)); } };
+  if (kind === 'forest') { sky('#7ab8e8', '#a8d8f0', '#d8f0e0'); R0('#3f7a3a', 0, h - 12, w, 12); for (let i = 0; i < 5; i++) tree(5 + i * 10, h - 8 + (i % 2) * 3, 1 + (i % 2) * 0.25, i % 2 ? '#2f7a3a' : '#3f9a4a', i % 2 ? '#4fa850' : '#6ac060'); for (let i = 0; i < 16; i++) R0(i % 3 ? '#ffe08a' : '#ff8aa8', r.int(1, w - 2), h - r.int(2, 9), 1, 1); }
+  else if (kind === 'sea') { sky('#5aa8e0', '#8accf0', '#c8ecf4'); pxCircle(c, w * 0.75, 9, 6, col('#ffe27a')); for (let y = 20; y < h; y += 5) { R0(['#2a78b8', '#2f88c4', '#3a9ad0', '#48a8d8', '#5ab8e0'][Math.min(4, (y - 20) / 5 | 0)], 0, y, w, 5); for (let x = -((y * 3) % 8); x < w; x += 8) { R0('#e8f8ff', x, y, 4, 1); R0('#e8f8ff', x + 1, y - 1, 2, 1); } } R0('#7a3a22', 12, 20, 16, 5); R0('#5a2816', 14, 25, 12, 2); R0('#5a3a22', 19, 6, 2, 14); for (let i = 0; i < 9; i++) R0('#fff4dc', 21, 7 + i, 1 + i, 1); R0('#c2455a', 15, 6, 4, 3); }
+  else if (kind === 'castle' || kind === 'night') {
+    const n = kind === 'night'; if (n) { sky('#141a4a', '#1f2a6a', '#34408a'); for (let i = 0; i < 40; i++) R0(i % 4 ? '#fff3c0' : '#a8c8ff', r.int(0, w - 1), r.int(0, h - 12), 1, 1); pxCircle(c, 33, 12, 8, col('#fff3c0')); pxCircle(c, 37, 9, 7, col('#1a2258')); for (const [a, b] of [[8, 9], [16, 20]]) { R0('#fff3c0', a - 3, b, 7, 1); R0('#fff3c0', a, b - 3, 1, 7); } R0('#1a2a3a', 0, h - 8, w, 8); for (let i = 0; i < w; i++) R0('#1a2a3a', i, h - 8 - Math.round(3 + Math.sin(i * 0.3) * 2), 1, 5); }
+    else { sky('#e8905a', '#f4b47a', '#fbd8a0'); R0('#6a4a7a', 8, 14, 32, h); R0('#7a5a8a', 10, 14, 2, h); for (const [a, b] of [[4, 6], [19, 2], [36, 8]]) { R0('#5a3a6a', a, b + 6, 9, h); R0('#7a5a8a', a + 1, b + 6, 2, h); for (let k = 0; k < 7; k++) R0('#c2455a', a + 4 - k * 0.7, b - 2 + k, 1 + k * 1.4, 1); R0('#ffe08a', a + 4, b + 12, 2, 4); } for (let i = 8; i < 40; i += 5) R0('#6a4a7a', i, 11, 3, 4); R0('#3a2238', 20, h - 13, 8, 13); pxCircle(c, 23, h - 13, 4, col('#3a2238')); R0('#4f8a4a', 0, h - 4, w, 4); }
+  }
+  else if (kind === 'street') { sky('#3a4a7a', '#5a6a9a', '#8a90b0'); for (const [x, b, s, t] of [[0, 8, 15, '#a85a42'], [15, 13, 17, '#c8a060'], [32, 5, 16, '#6a8a9a']]) { R0(t, x, b, s, h); for (let k = 0; k < 4; k++) R0(shade(t, -0.35), x - 1 + 0, b - 1 + k * 0, s + 1, 2); for (let y = b + 5; y < h - 12; y += 8) for (let a = x + 2; a < x + s - 3; a += 6) { R0('#2a2438', a, y, 4, 5); R0((a + y) % 3 ? '#ffe08a' : '#4a5a8a', a + 1, y + 1, 2, 3); } } R0('#5a5060', 0, h - 5, w, 5); R0('#2a2438', 5, h - 13, 6, 9); R0('#c2455a', 19, h - 14, 8, 2); R0('#fff4dc', 21, h - 14, 2, 2); R0('#2a2438', 20, h - 12, 6, 8); R0('#1a1a24', 40, h - 22, 1, 18); pxCircle(c, 40, h - 23, 2, col('#ffe9a0')); }
+  else if (kind === 'hills' || kind === 'snow') { const n = kind === 'snow'; sky(n ? '#8aa8d0' : '#6ab0e8', n ? '#b8cce4' : '#9ad0f0', n ? '#e4eef8' : '#d8f0f4'); cloud(8, 9, 0.8); cloud(30, 14, 0.6); for (let i = 0; i < w; i++) { const a = 20 + Math.sin(i * 0.14) * 7, b = 27 + Math.sin(i * 0.2 + 2) * 4; R0(n ? '#a8bcd8' : '#4a8a6a', i, a, 1, h); if (n) R0('#ffffff', i, a, 1, 5); R0(n ? '#f4f8ff' : '#6ab85a', i, b, 1, h); if (!n) R0('#8ad06a', i, b, 1, 2); } if (n) { for (const x of [10, 36]) for (let k = 0; k < 14; k++) R0(k % 5 ? '#2f6a5a' : '#ffffff', x - k / 2.4, h - 18 + k, 1 + k / 1.2, 1); for (let i = 0; i < 26; i++) R0('#ffffff', r.int(0, w - 1), r.int(0, h - 1), 1, 1); } else for (const [x, y] of [[9, 32], [26, 35], [38, 31]]) { pxCircle(c, x, y, 2, col('#ffffff')); R0('#ffffff', x - 3, y - 1, 6, 3); R0('#2a2430', x + 3, y - 1, 2, 2); } }
+  else if (kind === 'garden') { sky('#8ad0f0', '#b8e4f0', '#e4f4e0'); R0('#4a9a4a', 0, 18, w, h); for (let x = 0; x < w; x += 2) R0('#3a8a42', x, 18 + (x % 4), 1, 12); R0('#e8d6a8', 18, 26, 12, h); R0('#f4e8c8', 20, 26, 8, h); R0('#f4f0e4', 15, 9, 3, 24); R0('#f4f0e4', 30, 9, 3, 24); R0('#f4f0e4', 13, 7, 22, 3); for (let i = 0; i < 60; i++) { const x = r.int(0, w - 1), y = r.int(24, h - 2); if (x > 16 && x < 31) continue; R0(['#ff6a8a', '#ffe08a', '#ffffff', '#c88af0'][i % 4], x, y, 2, 2); } for (let i = 0; i < 20; i++) R0(i % 2 ? '#ff8ab0' : '#3a9a48', 13 + r.int(0, 22), 5 + r.int(0, 4), 2, 2); }
+  else if (kind === 'desert') { sky('#f0944a', '#f8b868', '#fcdca0'); pxCircle(c, 12, 13, 7, col('#fff0b0')); for (const [x, b, s] of [[32, 12, 1], [18, 20, 0.6]]) for (let k = 0; k < 24 * s; k++) { R0('#c88a42', x - k, b + k, k, 1); R0('#e8b060', x, b + k, k, 1); } for (let i = 0; i < w; i++) R0(i % 7 ? '#f0c878' : '#e4b864', i, 32 + Math.sin(i * 0.18) * 2, 1, h); R0('#3f8a4a', 6, 24, 3, 14); R0('#3f8a4a', 3, 27, 3, 2); R0('#3f8a4a', 3, 24, 2, 4); R0('#3f8a4a', 9, 29, 3, 2); R0('#3f8a4a', 11, 26, 2, 4); }
+  else if (kind === 'arches') { sky('#7a3a8a', '#a85a9a', '#e08ab0'); R0('#f0dcb0', 0, 0, w, 6); R0('#e0ac3c', 0, 6, w, 2); for (const x of [0, 21, 42]) { R0('#f0dcb0', x, 6, 6, h); R0('#d0b484', x + 4, 6, 2, h); R0('#e0ac3c', x - 1, 10, 8, 2); R0('#e0ac3c', x - 1, h - 6, 8, 3); } pxCircle(c, 13, 18, 4, col('#fff3c0')); R0('#5a2a6a', 6, 28, 15, 4); R0('#5a2a6a', 27, 26, 15, 6); R0('#c84a5a', 6, h - 5, 36, 5); }
+  else { R0('#7a3a52', 0, 0, w, h); for (let x = 2; x < w; x += 6) R0('#8a4a62', x, 0, 2, h - 14); R0('#e8dcc0', 0, h - 14, w, 2); R0('#5a3a2a', 0, h - 12, w, 12); R0('#2a1a14', 15, 14, 20, h); R0('#e8dcc0', 13, 12, 24, 3); R0('#ff8a3a', 20, h - 10, 10, 8); R0('#ffe08a', 23, h - 7, 4, 5); R0('#e0ac3c', 4, 8, 8, 10); R0('#3a5a7a', 5, 9, 6, 8); R0('#e0ac3c', 39, 8, 7, 9); R0('#c2a06a', 40, 9, 5, 7); }
+  // the edge of the canvas, tacked to its frame
+  for (let y = 1; y < h; y += 5) { R0('#d8c8a0', 0, y, 1, 1); R0('#d8c8a0', w - 1, y, 1, 1); } R0('#6a4a2a', 0, h - 2, w, 2); R0('#6a4a2a', 0, 0, w, 1);
+  if (L) for (let i = 0; i < 4; i++) { const x = r.int(2, w - 8), y = r.int(3, h - 12); for (let k = 0; k < 9; k++) c.clearRect(x + k * 0.4, y + k, 3 - k * 0.3, 1); }
+}
+function mixHex(a, b, k) { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
+
+const Flats = {
+  list: null, slide: null,
+  state() { if (!Array.isArray(S.ch.flats) || S.ch.flats.length !== 3) S.ch.flats = FLAT_ROWS.map(r => r.gap); return S.ch.flats; },
+  cx: slot => FLAT_X + FLAT_W * (slot + 0.5),
+  slotOf(row, i, gap) { return i < gap ? i : i + 1; },
+
+  build(R, era, g, b, W, rt, G) {
+    if (era === W.times[0] || !this.list) { this.list = []; this.slide = null; }
+    const st = this.state(), lost = G.lost, wood = GProp.woodM(G); rt.flats = [];
+    const arrow = tex('flatarrow', 16, 8, c => { for (const [x, y, w, h] of [[0, 3, 11, 2], [9, 1, 2, 6], [11, 2, 2, 4], [13, 3, 2, 2]]) rect(c, '#fff6d8', x, y, w, h); }, {}); arrow.wrapS = arrow.wrapT = THREE.ClampToEdgeWrapping;
+    FLAT_ROWS.forEach((row, ri) => {
+      // the groove in the floor
+      b.add(boxGeo(FLAT_W * row.n, 0.02, 0.16), colMat('#0c0806'), FLAT_X + FLAT_W * row.n / 2, 0.012, row.z); b.add(boxGeo(FLAT_W * row.n, 0.03, 0.04), colMat(G.metal, { metal: 0.5, rough: 0.4 }), FLAT_X + FLAT_W * row.n / 2, 0.015, row.z + 0.1);
+      row.art.forEach((kind, i) => {
+        const grp = new THREE.Group(), key = kind + era, w = Math.round((FLAT_W - 0.06) * 16), h = Math.round(FLAT_H * 16), slot = this.slotOf(row, i, st[ri]);
+        const t = tex('flatp' + key, w, h, c => flatPaint(c, kind, w, h, G), {}); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        const m = stdMat('flatpm' + key + ri + i, { map: t, rough: 0.92, transparent: true, alphaTest: 0.05 }), fr = stdMat('flatfr' + era + ri + i, { color: new THREE.Color(lost ? '#4a4048' : '#8a6a42'), rough: 0.9, transparent: true });
+        const face = new THREE.Mesh(planeGeo(FLAT_W - 0.06, FLAT_H, 0, 0, 1, 1), m); face.position.set(0, FLAT_H / 2 + 0.1, 0.06); face.castShadow = true; grp.add(face);
+        const B = new Builder(); for (const s of [-1, 1]) { B.add(boxGeo(0.1, FLAT_H, 0.1), fr, s * (FLAT_W / 2 - 0.08), FLAT_H / 2 + 0.1, 0); B.add(cylGeo(0.08, 0.08, 0.1, 8), fr, s * (FLAT_W / 2 - 0.4), 0.08, 0, { rx: Math.PI / 2 }); } B.add(boxGeo(FLAT_W - 0.06, 0.1, 0.1), fr, 0, FLAT_H + 0.06, 0); B.finish(grp);
+        const am = new THREE.MeshBasicMaterial({ map: arrow, transparent: true, depthWrite: false }); MatCache['flatar' + era + ri + i] = am; const ar = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), am); ar.position.set(0, 0.62, 0.09); ar.renderOrder = 2; grp.add(ar);
+        grp.position.set(this.cx(slot), 0, row.z); g.add(grp);
+        const f = { ri, i, kind, grp, m, fr, ar, am, k: 1, x: this.cx(slot), z: row.z, solid: W.addSolid(era, this.cx(slot) - FLAT_W / 2, row.z - 0.14, FLAT_W, 0.28, 'flat') };
+        f.solid.under = true; rt.flats.push(f); this.list.push(f);
+        f.thing = W.addThing(era, { id: 'flat' + ri + i, x: f.x, z: row.z, y: 1.3, r: 1.75, label: 'Push', when: () => Game.ctl === 'hero' && !this.slide && Math.abs(this.slotOf(row, i, this.state()[ri]) - this.state()[ri]) === 1, act: () => this.push(ri, i) });
+      });
+      // the posts at the ends of the row
+      for (const x of [0.25, FLAT_X + FLAT_W * row.n + 0.25]) { b.add(boxGeo(0.4, FLAT_H + 0.3, 0.3), wood, x, (FLAT_H + 0.3) / 2, row.z, { cast: true }); const s = W.addSolid(era, x - 0.25, row.z - 0.15, 0.5, 0.3, 'post'); s.under = true; }
+    });
+    // the junk that cuts the lanes in two
+    const junk = (x, z0, z1) => { const r = RNG(x * 17 + z0), cols = lost ? ['#4a4250', '#3e3844', '#565060', '#4e4640'] : ['#6a4a2a', '#7a2a3c', '#2f4f6a', '#5a5a3a', '#8a6a3a'];
+      for (let z = z0 + 0.35; z < z1 - 0.2; z += 0.62) { let y = 0; const n = 2 + (r() * 2 | 0); for (let k = 0; k < n; k++) { const h = 0.34 + r() * 0.36, w = 0.72 - k * 0.1; b.add(boxGeo(w, h, 0.56), colMat(cols[r.int(0, cols.length - 1)], { rough: 0.85 }), x + (r() - 0.5) * 0.16, y + h / 2, z, { ry: (r() - 0.5) * 0.3, cast: true }); y += h; } if (r() < 0.4) b.add(new THREE.SphereGeometry(0.17, 8, 6), colMat(lost ? '#6a6070' : '#e0ac3c', { rough: 0.5 }), x, y + 0.14, z); }
+      const s = W.addSolid(era, x - 0.4, z0, 0.8, z1 - z0, 'junk'); s.under = true; };
+    junk(12.5, 12.55, 16.05); junk(6.5, 8.35, 12.25);
+  },
+
+  /* push one: it runs along its groove into the empty place */
+  push(ri, i) {
+    const st = this.state(), row = FLAT_ROWS[ri], from = this.slotOf(row, i, st[ri]), to = st[ri], P = Game.hero; if (this.slide) return;
+    if (Math.abs(P.z - row.z) < 0.5 && Math.abs(P.x - this.cx(to)) < FLAT_W / 2 + 0.2) return say(['You are standing in the way of it.']);
+    st[ri] = from; Snd.sfx('creak'); Snd.sfx('scrape'); Game.shake(1);
+    this.slide = { ri, i, a: this.cx(from), b: this.cx(to), t: 0 };
+    for (const f of this.list) if (f.ri === ri && f.i === i) { f.solid.x = Math.min(this.cx(from), this.cx(to)) - FLAT_W / 2; f.solid.w = FLAT_W * 2; }
+    if (!S.ch.flatN) Ui.toast('It rolls! The way through has moved.'); S.ch.flatN = (S.ch.flatN || 0) + 1; saveSoon();
+  },
+  update(dt) {
+    const L = this.slide; if (!L) return; L.t = Math.min(1, L.t + dt / 0.8); const x = lerp(L.a, L.b, smooth(L.t));
+    if (((L.t * 5) | 0) !== L.n) { L.n = (L.t * 5) | 0; Snd.sfx('scrape'); }
+    for (const f of this.list) if (f.ri === L.ri && f.i === L.i) { f.x = f.thing.x = x; if (L.t >= 1) { f.solid.x = L.b - FLAT_W / 2; f.solid.w = FLAT_W; } }
+    if (L.t >= 1) { this.slide = null; Snd.sfx('thud'); Fx.puff(L.b, 0.1, FLAT_ROWS[L.ri].z + 0.2, '#bfb4a8', 6); }
+  },
+  /* the flat between you and the camera goes thin as gauze */
+  anim(rt, t) {
+    const P = Game.pc(), dt = Math.min(0.1, Math.max(0, t - (rt.ft || t))), st = this.state(); rt.ft = t;
+    for (const f of rt.flats) {
+      f.grp.position.x = f.x; const d = f.z - P.z, want = d > 0 && d < 2.9 ? lerp(0.16, 1, clamp((Math.abs(P.x - f.x) - 1.7) / 1.6, 0, 1)) : 1;
+      f.k = approach(f.k, want, dt * 4); f.m.opacity = f.fr.opacity = f.k; f.m.depthWrite = f.fr.depthWrite = f.k > 0.7;
+      const slot = this.slotOf(FLAT_ROWS[f.ri], f.i, st[f.ri]), dir = st[f.ri] - slot, on = Math.abs(dir) === 1 && !this.slide && Math.abs(P.z - f.z) < 4.6;
+      f.ar.visible = on; if (on) { f.ar.scale.x = dir; f.ar.position.x = dir * (0.55 + Math.sin(t * 3) * 0.08); f.am.opacity = (0.65 + Math.sin(t * 3) * 0.25) * Math.max(0.5, f.k); }
+    }
+  },
+
+  /* which lane a point is in */
+  lane(P) { return P.z > 16.2 ? 'dock' : P.z > 12.4 ? (P.x < 12.5 ? 'firstW' : 'firstE') : P.z > 8.2 ? (P.x < 6.5 ? 'secondW' : P.x < 15.5 ? 'secondE' : 'room') : 'back'; },
+  /* the next thing to do to get to a lane: go through a gap, or push a flat. Tried out in the head, every way round */
+  next(P, goal) {
+    const s0 = this.state(), at = this.lane(P); if (at === goal) return null;
+    const key = (l, s) => l + s.join(), q = [[at, s0.slice(), null]], seen = new Set([key(at, s0)]);
+    const beside = (l, x) => x > FLAT_LANES[l].x0 && x < FLAT_LANES[l].x1;
+    for (let n = 0; n < q.length; n++) {
+      const [l, s, first] = q[n]; if (l === goal) return first;
+      const add = (l2, s2, act) => { const k = key(l2, s2); if (!seen.has(k)) { seen.add(k); q.push([l2, s2, first || act]); } };
+      for (const side of ['up', 'down']) {
+        const ri = FLAT_LANES[l][side]; if (ri === undefined) continue; const row = FLAT_ROWS[ri], gx = this.cx(s[ri]);
+        if (beside(l, gx)) for (const l2 in FLAT_LANES) if (l2 !== l && FLAT_LANES[l2][side === 'up' ? 'down' : 'up'] === ri && beside(l2, gx)) add(l2, s, { go: 1, x: gx, z: row.z + (side === 'up' ? -1.0 : 1.0), lane: l2 });
+        for (const d of [-1, 1]) { const sl = s[ri] + d; if (sl < 0 || sl >= row.n || !beside(l, this.cx(sl))) continue; const s2 = s.slice(); s2[ri] = sl; add(l, s2, { push: 1, ri, i: sl < s[ri] ? sl : sl - 1, x: this.cx(sl), z: row.z + (side === 'up' ? 0.9 : -0.9) }); }
+      }
+    }
+    return null;
+  }
+};
+
+/* ===== THE DRESSING ROOM: behind the right-hand end of the second row, on nobody's plan =====
+   It has a star on the door, a saucer, a cushion with a dent in it, and three hundred years of
+   playbills on the wall, and the same small black shape somewhere on every one of them. */
+const Dressing = {
+  x0: 15.5, z0: 8.2, z1: 12.4,
+  build(R, era, g, W, rt, G) {
+    const lost = G.lost, b = new Builder(), wood = GProp.woodM(G), gilt = GProp.gilt(G), vel = GProp.velvet(G), grp = new THREE.Group(); g.add(grp);
+    // the walls: rose paper and gold stars, hung with playbills
+    const pap = tex('dresspap' + era, 104, 44, x => {
+      rect(x, lost ? '#7a5a78' : '#a84a6a', 0, 0, 104, 44); for (let i = 0; i < 104; i += 4) rect(x, lost ? '#6e5070' : '#9c4262', i, 0, 2, 44);
+      for (let i = 3; i < 104; i += 9) for (let y = 3; y < 30; y += 9) { rect(x, lost ? '#a89070' : '#ffd878', i + ((y / 9 | 0) % 2) * 4, y, 1, 3); rect(x, lost ? '#a89070' : '#ffd878', i - 1 + ((y / 9 | 0) % 2) * 4, y + 1, 3, 1); }
+      rect(x, lost ? '#4a3440' : '#5a2430', 0, 34, 104, 10); rect(x, lost ? '#8e7e5e' : '#e0ac3c', 0, 33, 104, 1);
+      // the playbills, oldest on the left: paper browner and lettering odder, and in every one, him
+      [[4, '#c8a878'], [17, '#d4b888'], [30, '#e4cc9c'], [66, '#f0e0b8'], [79, '#f8f0d8'], [92, '#cfe8f4']].forEach(([px, c], i) => { rect(x, '#2a1a20', px, 5, 11, 17); rect(x, c, px + 1, 6, 9, 15); rect(x, '#14101a', px + 4, 11, 4, 4); rect(x, '#14101a', px + 4, 9, 1, 2); rect(x, '#14101a', px + 7, 9, 1, 2); rect(x, '#14101a', px + 3, 14, 6, 3); rect(x, '#ffe14d', px + 4, 12, 1, 1); rect(x, '#ffe14d', px + 7, 12, 1, 1); rect(x, ['#7a3a22', '#7a3a22', '#8e1f33', '#8e1f33', '#203a6a', '#2a8ab8'][i], px + 2, 7, 7, 1); rect(x, '#5a4a3a', px + 2, 18, 7, 1); });
+    }, {}); pap.wrapS = pap.wrapT = THREE.ClampToEdgeWrapping;
+    const own = (k, m) => { m = m.clone(); m.transparent = true; MatCache['dress' + k + era] = m; return m; };
+    b.add(planeGeo(6.5, 2.7, 0, 0, 1, 1), stdMat('dresswall' + era, { map: pap, rough: 0.95 }), 18.75, 1.35, 8.36);
+    b.add(boxGeo(6.6, 2.75, 0.12), colMat(lost ? '#3a2e3a' : '#5a3a28', { rough: 0.9 }), 18.75, 1.37, 8.25, { cast: true }); b.add(boxGeo(6.7, 0.1, 0.24), gilt, 18.75, 2.76, 8.28);
+    b.add(boxGeo(0.16, 2.7, 4.1), colMat(lost ? '#5e4a60' : '#8a3a56', { rough: 0.95 }), 15.5, 1.35, 10.3, { cast: true });
+    { const s = W.addSolid(era, 15.5, 8.05, 6.5, 0.35, 'dresswall'); s.under = true; const s2 = W.addSolid(era, 15.35, 8.2, 0.3, 4.05, 'dresswall'); s2.under = true; }
+    // a rug, the dressing table with its bulbs, the chaise with the dent in it, a row of very small hats
+    b.add(boxGeo(4.4, 0.03, 2.4), colMat(lost ? '#4e3e5a' : '#3f4f8a', { rough: 1 }), 18.9, 0.02, 10.5); b.add(boxGeo(4.0, 0.035, 2.0), colMat(lost ? '#6a5670' : '#d8a848', { rough: 1 }), 18.9, 0.022, 10.5); b.add(boxGeo(3.8, 0.04, 1.8), colMat(lost ? '#584868' : '#5a6ab0', { rough: 1 }), 18.9, 0.024, 10.5);
+    b.add(boxGeo(1.7, 0.08, 0.6), wood, 18.75, 0.5, 8.75, { cast: true }); for (const s of [-1, 1]) b.add(boxGeo(0.4, 0.48, 0.5), wood, 18.75 + s * 0.6, 0.24, 8.75, { cast: true });
+    b.add(boxGeo(1.3, 0.95, 0.05), colMat(lost ? '#8a8ea6' : '#d4e4f0', { rough: 0.08, metal: 0.5 }), 18.75, 1.1, 8.44); b.add(boxGeo(1.5, 1.14, 0.04), gilt, 18.75, 1.1, 8.41);
+    for (let i = 0; i < 9; i++) { const k = i / 8, a = Math.PI * (1 - k); b.add(new THREE.SphereGeometry(0.06, 6, 5), !lost || i === 4 || i === 7 ? glowMat('#ffe6b0', 2.6) : colMat('#6a6478'), 18.75 + Math.cos(a) * 0.82, 0.85 + Math.sin(a) * 0.92, 8.5); }
+    b.add(cylGeo(0.12, 0.09, 0.05, 10), colMat('#f4f8ff', { rough: 0.3 }), 18.4, 0.57, 8.8); b.add(cylGeo(0.09, 0.09, 0.02, 10), colMat(lost ? '#a8a0b0' : '#ffffff'), 18.4, 0.595, 8.8); b.add(boxGeo(0.3, 0.05, 0.09), colMat('#e0ac3c', { metal: 0.6, rough: 0.3 }), 19.1, 0.57, 8.85, { ry: 0.3 });   // his saucer, his comb
+    W.addSolid(era, 17.9, 8.4, 1.7, 0.65, 'dresser');
+    b.add(boxGeo(1.7, 0.34, 0.9), vel, 20.7, 0.3, 10.0, { cast: true }); b.add(boxGeo(1.76, 0.1, 0.96), gilt, 20.7, 0.12, 10.0); b.add(boxGeo(0.3, 0.75, 0.9), vel, 21.5, 0.5, 10.0, { cast: true, rz: -0.12 });
+    b.add(cylGeo(0.46, 0.5, 0.14, 16), colMat(lost ? '#8a7a98' : '#f0e0ff', { rough: 1 }), 20.4, 0.53, 10.0, { cast: true }); b.add(cylGeo(0.3, 0.3, 0.03, 14), colMat(lost ? '#5e506c' : '#c8b0e0', { rough: 1 }), 20.4, 0.602, 10.0);
+    { const s = W.addSolid(era, 19.85, 9.55, 2.0, 0.92, 'chaise'); s.perch = 0.6; }
+    b.add(boxGeo(1.5, 0.07, 0.12), wood, 16.7, 1.45, 8.5); [['#16121c', 0], ['#c2455a', 1], ['#e0ac3c', 2], ['#3f5f8a', 3]].forEach(([c, i]) => { const x = 16.15 + i * 0.37, m = colMat(lost ? shade(c, -0.2) : c, { rough: 0.7 }); b.add(cylGeo(0.13, 0.13, 0.02, 10), m, x, 1.36, 8.62, { rx: 0.5 }); b.add(i === 1 ? new THREE.ConeGeometry(0.08, 0.2, 8) : cylGeo(0.075, 0.08, 0.14, 10), m, x, 1.44, 8.64, { rx: 0.5 }); });
+    b.add(boxGeo(0.95, 0.5, 0.6), colMat(lost ? '#3a3048' : '#2a2448', { rough: 0.6 }), 16.4, 0.25, 10.9, { cast: true }); b.add(boxGeo(0.99, 0.06, 0.64), gilt, 16.4, 0.42, 10.9); b.add(boxGeo(0.16, 0.16, 0.05), gilt, 16.4, 0.3, 11.22); W.addSolid(era, 15.9, 10.6, 1.0, 0.62, 'strunk').perch = 0.5;
+    b.finish(grp);
+    rt.dSrc = W.addSource(era, { id: 'dresslamp', x: 18.75, y: 1.5, z: 9.3, color: lost ? '#ffd8b0' : '#ffe2b4', i: 6, dist: 6, flicker: 0.3 });
+    // from outside, all you can see is more stacked scenery under a sheet
+    const lid = rt.lid = new THREE.Group(); g.add(lid); const lb = new Builder(), sheet = own('sheet', colMat(lost ? '#6a6076' : '#7a6a5a', { rough: 1, flat: true })), dark = own('dark', colMat(lost ? '#40384c' : '#4a3a30', { rough: 1, flat: true })), r = RNG(515);
+    lb.add(boxGeo(6.6, 0.1, 4.2), dark, 18.8, 2.72, 10.3); for (let i = 0; i < 11; i++) lb.add(boxGeo(6.5, 0.14 + r() * 0.16, 0.2 + r() * 0.12), i % 3 ? dark : sheet, 18.8, 2.82 + r() * 0.1, 8.5 + i * 0.37, { rz: (r() - 0.5) * 0.02, ry: (r() - 0.5) * 0.02 });
+    for (let i = 0; i < 9; i++) lb.add(boxGeo(1.0, 0.06, 1.5 + r() * 0.5), sheet, 17.2 + i * 0.42, 3.06 + Math.sin(i * 1.4) * 0.08, 10.2 + (r() - 0.5) * 0.2, { rz: Math.cos(i * 1.4) * 0.22, rx: (r() - 0.5) * 0.12 }); lb.finish(lid); rt.lidMats = [sheet, dark]; rt.lidK = 1;
+    // but there is light under the flats at that end
+    const l = rt.chink = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 1.0), addMat('#ffcf8a', 0.32)); l.material.map = tex('flatchink', 48, 16, c => { for (let y = 0; y < 16; y++) for (let x = 0; x < 48; x++) { const k = (1 - y / 15) * (1 - y / 15) * Math.min(1, x / 7, (47 - x) / 7) * (0.75 + 0.25 * Math.sin(x * 0.9)); c.fillStyle = 'rgb(' + [k, k, k].map(v => v * 255 | 0) + ')'; c.fillRect(x, y, 1, 1); } }, {}); l.rotation.x = -Math.PI / 2; l.position.set(18.5, 0.03, 12.92); g.add(l);
+    this.dress(era, W, rt, lost);
+  },
+  dress(era, W, rt, lost) {
+    const at = () => Flats.lane(Game.pc()) === 'room', C = NAMES.soot;
+    W.addThing(era, { id: 'dbills', x: 17.0, z: 8.9, y: 1.6, r: 1.1, label: 'Look', when: at, act: () => say(['Playbills, all round the walls, one for every year there is. 1692: A LEARNED CAT. 1843: THE CAT WHO WALKS AT MIDNIGHT. 1893, 1921, 1968. The last ones aren\'t even paper.', 'The names of the shows change. The people change. In the bottom corner of every single one, very small, sits the same black cat.', '"' + C + '?" says ' + J() + '. "How long have you been doing this?"', C + ' washes one ear. A star doesn\'t discuss his age.'], null, () => { if (!S.clues.dressing) { S.clues.dressing = 1; Ui.toast('Written in the Casebook.'); saveNow('story'); } }) });
+    W.addThing(era, { id: 'dcushion', x: 20.4, z: 10.7, y: 0.6, r: 1.0, label: 'Look', when: at, act: () => say(lost ? ['A cushion with a dent in it, exactly the size of a cat. The theatre was pulled down in 1931. The dent is still warm.'] : ['A cushion with a dent in it, exactly the size of a cat. A label is sewn on the corner: PROPERTY OF THE MANAGEMENT. DO NOT PLUMP.']) });
+    W.addThing(era, { id: 'dmirror', x: 19.0, z: 9.2, y: 1.1, r: 0.9, label: 'Look', when: at, act: () => say(lost ? ['Two of the bulbs are still lit. Somebody must be changing them. There is a saucer of milk on the table, and it is fresh.'] : ['A mirror with nine bulbs, hung low. Very low. The comb has black hairs in it. A card is tucked in the frame: "Second house as usual. Fish after."']) });
+    if (lost) W.addThing(era, { id: 'dtrunk', x: 16.4, z: 11.0, y: 0.5, r: 1.15, label: 'Open', find: 'g-ruff', glint: true, reach: [17.4, 11.3], noReach: true, noSniff: true, when: at, act: () => {
+      if (S.found['g-ruff']) return say(['Tissue paper, and one very small black hair.']);
+      say(['A little trunk with a brass S on it. Inside, in tissue paper: a white stage ruff with a gold star, much too small for a person.', C + ' looks at it the way you look at an old friend.'], null, () => {
+        S.found['g-ruff'] = Date.now(); if (!S.own.includes('ruff')) S.own.push('ruff'); S.wear.neck = 'ruff'; S.wisps += 10; Wardrobe.redress(); Tasks.check(); saveNow('item');
+        Game.itemGet({ title: 'The Star\'s ruff', text: C + ' has his costume back. (It is in his wardrobe, in the Book. And 10 Wisps.)', icon: 'star' });
+      });
+    } });
+    else {
+      W.addThing(era, { id: 'dtrunk', x: 16.4, z: 11.0, y: 0.5, r: 1.15, label: 'Look', when: at, act: () => say(['"Ah-ah," says the dresser. "That\'s his ruff in there. He\'s on in twenty minutes. If it gets LOST there\'ll be ructions."', '(If it gets lost. Hm.)'], 'The dresser') });
+      rt.dot = gNpc(W, era, 'chestnut', { x: 17.6, z: 10.0, dir: 0, name: 'Dot, the dresser', bumps: false, say: ['"Shh. Star\'s dressing room, this. Oh! It\'s YOU, sir. And you\'ve brought a friend. You never bring a friend."', '"I do his brushes. He\'s never once been late. Forty years I\'ve had this job, and my mother before me, and HER mother. Same cat. We don\'t ask."', '"What does he do? He walks across the stage, dear. Once. In the second half. You\'d be amazed how many people come just for that."', '"It isn\'t on the plans because he didn\'t want it on the plans."'] });
+    }
+  },
+  update(era, dt, rt) {
+    const P = Game.pc(), H = Game.hero, so = Game.soot, c = S.ch, lane = Flats.lane(P), inn = lane === 'room';
+    rt.lidK = approach(rt.lidK, inn ? 0 : 1, dt * (inn ? 1.8 : 3)); if (Game.busy()) return; this.t = (this.t || 0) - dt;
+    if (era === '1893' && !c.lately && lane === 'back' && P.z < 7.4 && Game.ctl === 'hero' && !Script.active()) { Story.latelyScene(); return; }
+    if (era === 'lost' && lane === 'back' && !c.footlights && !c.gaSnore) { c.gaSnore = 1; say(['And there is the snore: a big ginger cat, asleep on a trunk, taking up all of it.']); return; }
+    if (era === '1893' && !c.lately && (lane === 'firstW' || lane === 'secondE') && !this['w' + lane]) { this['w' + lane] = 1; Ui.toast(lane === 'firstW' ? 'Whispering, behind the scenery: "...an hour that never ends, Ossery..."' : '"...no sunrise. No goodnight. Just one more..."'); }
+    if (inn && Game.ctl === 'hero') {
+      if (!c.gaDress) { c.gaDress = 1; this.t = 1.2; S.wisps += 10; Snd.sfx('chime'); Fx.ring(H.x, 0.3, H.z, '#ffe08a'); Ui.toast('A dressing room! With a star on it. It isn\'t on the plan. 10 Wisps!'); saveNow('story'); }
+      if (this.t <= 0 && so.state !== 'gone' && !so.sniffDone && Math.hypot(so.x - 20.4, so.z - 10) > 0.6) { this.t = 14; so.routeTo(era, 20.4, 10.0); so.state = 'sniff'; so.sniffDone = () => { so.y = so.gy = 0.6; so.dir = 0; so.state = 'perch'; Snd.sfx('purr'); so.say('heart', 2); }; }
+      return;
+    }
+    // he never stays behind: once you have gone (or he has had his joke) he comes out after you
+    if (so.state === 'perch' && so.x > 15.4 && so.z > 8.2 && so.z < 13.2) { this.sit = (this.sit || 0) + dt; if (so.y > 0.3 ? this.sit > 0.4 : this.sit > 3.5 || Math.hypot(so.x - H.x, so.z - H.z) > 10) { this.sit = 0; so.y = so.gy = 0; so.state = 'follow'; so.path = null; } return; }
+    this.sit = 0;
+    // he knows the way in: under the bottom of the scenery, as if it were nothing
+    if (!c.gaDress && this.t <= 0 && Game.ctl === 'hero' && !Script.active() && (lane === 'firstE' || (lane === 'dock' && P.x > 14.5 && P.z < 19.6)) && Math.hypot(so.x - H.x, so.z - H.z) < 4 && !so.sniffDone && so.state !== 'gone') {
+      this.t = 16; so.path = [[18.4, 13.6], [18.4, 11.2]]; so.state = 'sniff'; so.sniffDone = () => { Snd.sfx('purr'); so.state = 'perch'; Ui.toast('The scenery purrs.'); };
+    }
+  },
+  anim(rt, t) {
+    const k = smooth(rt.lidK); rt.lid.visible = k > 0.01; for (const m of rt.lidMats) { m.opacity = k; m.depthWrite = k > 0.5; }
+    const st = Flats.state(); rt.chink.visible = st[1] < 5 && k > 0.5; rt.chink.material.opacity = 0.26 + Math.sin(t * 2.2) * 0.07; if (rt.dot) rt.dot.hidden = k > 0.6; rt.dSrc.fade = 1 - k * 0.8;
+  }
+};
+Object.assign(CLUES, { dressing: { title: 'The star\'s dressing room', text: 'Behind the painted sea at the Gaiety, on nobody\'s plan: a dressing room with playbills from 1692 onward, and the same small black cat on every one. Soot has been going on in the second half for three hundred years.' } });
+
 /* ---- 22_gaiety.js ---- */
 /* ===== THE GAIETY THEATRE: the rooms =====
    Four rooms behind the Foyer's west door: the lobby, the auditorium and backstage in two times
@@ -7462,7 +7888,7 @@ function gNpc(W, era, id, o) { return W.addPerson(era, new Npc(id, o)); }
 /* doors as things you can tap: ACT on a door goes through it (cat doors answer to Soot only) */
 function gDoors(R, era, W) {
   for (const q of R.doors) {
-    const x = q.side === 'w' ? 0.7 : q.side === 'e' ? R.w - 0.7 : q.x, z = q.side === 'n' ? 0.75 : q.side === 's' ? R.d - 0.6 : q.z;
+    const x = q.side === 'w' ? 0.7 : q.side === 'e' ? R.w - 0.7 : q.x, z = q.side === 'n' ? 0.75 : q.side === 's' ? (q.at || R.d) - 0.6 : q.z;
     if (q.cat) continue;
     W.addThing(era, { id: 'door-' + q.id, x, z, r: 1.3, door: q, label: q.sealed ? 'Look' : 'Go', act: () => Game.tryDoor(q) });
   }
@@ -7498,7 +7924,9 @@ ROOMS.gaiety_lobby = {
   doors: [
     { id: 'lobby-s', side: 's', x: 12, span: 2, to: 'foyer', back: 'foyer-w' },
     { id: 'lobby-n', side: 'n', x: 12, span: 2, to: 'gaiety_hall', back: 'hall-s', edge: 0.75, noPanel: true,
-      when: era => era === 'lost' ? ['The auditorium doors are boarded up in this time. Nailed shut, and nobody here to open them.'] : S.ch.barty ? true : Story.bartyNo() }
+      when: era => era === 'lost' ? ['The auditorium doors are boarded up in this time. Nailed shut, and nobody here to open them.'] : !S.ch.barty ? Story.bartyNo() : GAL.open() ? true : ['Bolted, on the other side. A card on the handle says: STALLS FULL. GALLERY TICKETS, LITTLE DOOR, MIND YOUR HEAD.', '(The little door is along to the right, past the poster.)'] },
+    { id: 'lobby-g', side: 'n', x: 19.4, span: 1.2, to: 'gaiety_hall', back: 'hall-g', edge: 0.75, noPanel: true,
+      when: era => era === 'lost' ? ['The gallery stair. Half the ceiling has come down on it. There is no way up in this time.'] : S.ch.barty ? true : ['A mean little door: GALLERY. Barty the usher coughs. "Ticket, miss?"'] }
   ],
   eras: { '1893': { light: GLIGHT['1893'], title: 'Hallowe\'en, 1893' }, lost: { light: GLIGHT.lost, title: 'Lost in the Thirteenth Hour' } },
   floorRough: { '1893': 0.3, lost: 0.7 },
@@ -7517,7 +7945,7 @@ ROOMS.gaiety_lobby = {
     const fr = yRow(4.85); rect(x, G.velvetD, 0, fr, Wp, 12); rect(x, G.lost ? G.goldD : G.gold, 0, fr, Wp, 1); rect(x, G.lost ? G.goldD : G.gold, 0, fr + 11, Wp, 1);
     gLetters(x, 'THE GAIETY THEATRE', 192, fr + 3, G, 11);
     const wr = gWainscot(x, G, Wp, Hp, yRow);
-    for (const tx of [1, 5, 9.4, 14.6, 19, 23]) GPaint.pilaster(x, Math.round(tx * 16) - 3, fr + 12, wr, G);
+    for (const tx of [1, 5, 9.4, 14.6, 23]) GPaint.pilaster(x, Math.round(tx * 16) - 3, fr + 12, wr, G);
     // the big posters either side of the doors
     const top = yRow(3.6);
     const big = (cx, kind) => {
@@ -7556,6 +7984,13 @@ ROOMS.gaiety_lobby = {
     b.add(boxGeo(0.22, 2.8, 0.3), gilt, 10.9, 1.4, 0.14, { cast: true }); b.add(boxGeo(0.22, 2.8, 0.3), gilt, 13.1, 1.4, 0.14, { cast: true });
     if (lost) for (let i = 0; i < 4; i++) b.add(boxGeo(2.6, 0.18, 0.06), colMat('#5a4e50', { rough: 1 }), 12, 0.5 + i * 0.6, 0.3, { rz: (i % 2 ? 0.12 : -0.09), cast: true });
     W.addSolid(era, 10.8, 0, 2.4, 0.35, 'doors');
+    // ---- the gallery door: narrow, plain, and round to one side, so the people in the good seats needn't see it ----
+    b.add(boxGeo(1.24, 2.3, 0.05), colMat('#080407'), 19.4, 1.15, 0.04);
+    for (const s of [-1, 1]) b.add(boxGeo(0.12, 2.4, 0.2), wood, 19.4 + s * 0.68, 1.2, 0.1, { cast: true }); b.add(boxGeo(1.5, 0.14, 0.22), wood, 19.4, 2.42, 0.1, { cast: true });
+    for (let i = 0; i < 4; i++) b.add(boxGeo(1.2, 0.16, 0.05), colMat(lost ? '#3a3036' : '#6a4630'), 19.4, 0.1 + i * 0.3, 0.08 + 0.0, {});
+    { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.54), stdMat('ggal' + era, { emissive: new THREE.Color(lost ? '#000000' : '#6a4a18'), emissiveIntensity: 0.6, map: signTex(['GALLERY'], 46, 13, lost ? '#2e2434' : '#1b1428', lost ? G.goldH : '#ffe08a', lost ? G.goldD : '#e0ac3c'), rough: 0.7 })); s.position.set(19.45, 2.84, 0.16); if (lost) s.rotation.z = -0.16; g.add(s); }
+    { const hinge = new THREE.Group(); hinge.position.set(20.02, 0, 0.14); g.add(hinge); const leaf = new THREE.Mesh(boxGeo(1.18, 2.26, 0.08), GProp.woodM(G)); leaf.position.set(-0.59, 1.13, 0); leaf.castShadow = true; hinge.add(leaf); hinge.rotation.y = lost ? 1.2 : 0; rt.galLeaf = hinge; }
+    if (lost) { GProp.debris(b, W, era, G, 18.8, 0.1, 1.2, 0.55, 0.9); }
     // ---- the box office (west) ----
     const glass = stdMat('glass', { color: new THREE.Color(lost ? '#8a96aa' : '#bfe6ff'), rough: 0.05, metal: 0.3, transparent: true, opacity: lost ? 0.18 : 0.28, depthWrite: false });
     b.add(boxGeo(3.3, 1.0, 3.6), wood, 1.65, 0.5, 2.8, { cast: true });
@@ -7586,7 +8021,7 @@ ROOMS.gaiety_lobby = {
     if (!lost) { GProp.stanchions(b, W, era, G, 10.4, 1.6, 10.4, 5.4); GProp.stanchions(b, W, era, G, 13.6, 1.6, 13.6, 5.4); }
     else GProp.stanchions(b, W, era, G, 9.2, 5.5, 12.2, 6.3);
     // wall lamps (gas in Then; one cold bulb in the Lost time)
-    for (const [x, z] of [[5, 0.25], [9.4, 0.25], [14.6, 0.25], [19, 0.25]]) {
+    for (const [x, z] of [[5, 0.25], [9.4, 0.25], [14.6, 0.25]]) {
       b.add(boxGeo(0.1, 0.4, 0.12), gilt, x, 2.6, z, { cast: true });
       const shadeM = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), lost ? colMat('#5a5e6e') : glowMat('#ffe2a0', 2.2)); shadeM.position.set(x, 2.95, z + 0.12); g.add(shadeM);
       if (!lost) W.addSource(era, { id: 'sconce' + x, x, z: z + 0.5, y: 2.9, color: '#ffcf8a', i: 4, dist: 6, flicker: 0.5 });
@@ -7638,10 +8073,11 @@ ROOMS.gaiety_lobby = {
   },
   update(era, dt, t, W) {
     const rt = W.rt[era]; if (!rt) return; rt.t += dt;
-    if (era === '1893') { rt.openK = approach(rt.openK || 0, S.ch.barty ? 1 : 0, dt * 1.2); if (rt.barty && S.ch.barty && !rt.bartyMoved) { rt.bartyMoved = true; rt.barty.walkTo(14.6, 3.4, 1.4); } }
+    if (era === '1893') { rt.openK = approach(rt.openK || 0, S.ch.barty && GAL.open() ? 1 : 0, dt * 1.2); rt.galK = approach(rt.galK || 0, S.ch.barty ? 1 : 0, dt * 1.2); if (rt.barty && S.ch.barty && !rt.bartyMoved) { rt.bartyMoved = true; rt.barty.walkTo(14.6, 3.4, 1.4); } }
   },
   anim(era, t, W) {
     const rt = W.rt[era]; if (!rt) return;
+    if (era === '1893') rt.galLeaf.rotation.y = 1.5 * smooth(rt.galK || 0);
     if (era === '1893') for (const L of rt.leaves) L.hinge.rotation.y = -L.s * 1.4 * smooth(rt.openK || 0);
     if (rt.home) rt.home.material.opacity = 0.18 + Math.sin(t * 2) * 0.06;
     if (rt.chand && rt.chand.grp) rt.chand.grp.rotation.y = Math.sin(t * 0.3) * 0.04;
@@ -7651,15 +8087,23 @@ ROOMS.gaiety_lobby = {
 
 /* ================= THE AUDITORIUM ================= */
 ROOMS.gaiety_hall = {
-  id: 'gaiety_hall', name: NAMES.gaiety, short: 'The Auditorium', place: 'gaiety', map: [0, 0, 24, 16], w: 28, d: 24, wallH: 6.5, start: [14, 22.4],
+  id: 'gaiety_hall', name: NAMES.gaiety, short: 'The Auditorium', place: 'gaiety', map: [0, -6, 24, 22], w: 28, d: 40.2, wallH: 6.5, start: [14, 22.4],
   times: GAIETY_TIMES,
   doors: [
-    { id: 'hall-s', side: 's', x: 14, span: 2, to: 'gaiety_lobby', back: 'lobby-n', when: () => Story.encoreHold() },
+    { id: 'hall-s', side: 's', x: 14, at: 24, spot: [14, 22.7], span: 2, to: 'gaiety_lobby', back: 'lobby-n', when: () => Story.encoreHold() },
+    { id: 'hall-g', side: 's', x: 19.6, span: 1.6, own: true, noPanel: true, to: 'gaiety_lobby', back: 'lobby-g' },
     { id: 'hall-e', side: 'e', z: 9.2, span: 2, to: 'gaiety_back', back: 'back-w', when: era => Story.encoreHold() !== true ? Story.encoreHold() : era === 'lost' ? ['The iron safety curtain has come down across the pass door in this time. It won\'t shift.'] : S.ch.vouch ? true : Story.stagehandNo() }
   ],
-  eras: { '1893': { light: { key: { color: '#ffd9a8', i: 0.3, dir: [0.2, 1, 0.6] }, hemi: ['#ffcf98', '#1a0c0a', 0.45], fog: ['#100808', 40, 90] }, title: 'Hallowe\'en, 1893' }, lost: { light: { key: { color: '#9fb8d8', i: 0.3, dir: [-0.2, 1, 0.6] }, hemi: ['#8a86b4', '#14101a', 0.55], fog: ['#0a0812', 40, 90] }, title: 'Lost in the Thirteenth Hour' } },
+  eras: { '1893': { light: { key: { color: '#ffd9a8', i: 0.3, dir: [0.2, 1, 0.6] }, hemi: ['#ffcf98', '#1a0c0a', 0.45], fog: ['#100808', 60, 140] }, title: 'Hallowe\'en, 1893' }, lost: { light: { key: { color: '#9fb8d8', i: 0.3, dir: [-0.2, 1, 0.6] }, hemi: ['#8a86b4', '#14101a', 0.55], fog: ['#0a0812', 60, 140] }, title: 'Lost in the Thirteenth Hour' } },
   floorRough: { '1893': 0.9, lost: 0.95 },
+  off(x, z, era) { return GAL.off(x, z, era); },
+  get north() { const P = Game.pc(); return P && P.z > 24.02 && P.z < 31.7 ? 5.4 : 3.6; },
+  south(P) { return P.z < 24.02 ? 24 : 40.2; },
+  camAt(x, z, tiles, deep) { return GAL.cam(x, z, tiles, deep); },
+  unbuild() { Snd.muffle(0); },
+  mapTone: ['#c2455a', '#e8b45a', '#a8761e', '#3a1420'],
   heightAt(x, z) {
+    if (z > 24) return GAL.height(x, z);
     if (z < 8) return 0.6;
     if (z < 10.4 && ((x >= 2 && x < 4.5) || (x > 23.5 && x <= 26))) return 0.6 * clamp((10.4 - z) / 2.4, 0, 1);
     return 0;
@@ -7696,7 +8140,7 @@ ROOMS.gaiety_hall = {
   wallGlow(x, era, G, Wp, Hp, yRow) { if (G.lost) return; const y0 = yRow(5.5); pxCircle(x, 300, y0 + 22, 14, '#a89a60'); rect(x, '#403010', 127, yRow(0.6) - 40, 3, 4); },
   build(era, g, W) {
     const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 };
-    const G = TShell.build(R, era, g, b, W, { holes: [{ x: 4.5, z: 8, w: 19, d: 2.4 }], drift: 12 });
+    const G = TShell.build(R, era, g, b, W, { d: 24, holes: [{ x: 4.5, z: 8, w: 19, d: 2.4 }], drift: 12 });
     const lost = G.lost, gilt = GProp.gilt(G), wood = GProp.woodM(G);
     // ---- the stage: a deep platform of boards, its painted front, the trap ----
     const stT = tex('gstage' + era, 64, 32, x => { GPaint.boards(x, 64, 32, G, 131); if (!lost) { rect(x, '#b98252', 28, 10, 8, 1); rect(x, '#b98252', 28, 18, 8, 1); rect(x, '#b98252', 28, 10, 1, 9); rect(x, '#b98252', 35, 10, 1, 9); } else GPaint.dust(x, 64, 32, G, 5); });
@@ -7763,6 +8207,7 @@ ROOMS.gaiety_hall = {
     }
     gDoors(R, era, W);
     this.dress(era, g, b, W, rt, G);
+    GAL.build(R, era, g, W, rt, G);
     if (S && S.ch.hour1 && !S.ch.encoreWon) rt.enc = Encore.build(era, g, W);
     b.finish(g);
   },
@@ -7825,10 +8270,12 @@ ROOMS.gaiety_hall = {
       if (k >= 1 && rt.hatFall) { rt.hatFall = 0; Snd.sfx('thud'); Fx.puff(2.3, 0.1, 14.3, '#bfb4a8', 6); }
     }
     if (rt.hand && S.ch.vouch && !rt.handMoved) { rt.handMoved = true; rt.hand.walkTo(27.2, 11.0, 1.2); }
+    GAL.update(this, era, dt, rt);
     if (rt.enc) Encore.update(rt.enc, era, dt);
   },
   anim(era, t, W) {
     const rt = W.rt[era]; if (!rt) return;
+    GAL.anim(era, t, rt);
     if (rt.balloons) rt.balloons.forEach((m, i) => { m.visible = !!S.ch.card && !eraFlag('1893', 'gbal' + i); m.position.y = (i === 1 ? 0.84 : 1.85) + Math.sin(t * 1.3 + i) * 0.05; m.rotation.z = Math.sin(t * 0.9 + i * 2) * 0.08; });
     if (rt.hat && rt.hatK >= 1 && !S.ch.hat) rt.hat.rotation.z = 1.7;
     if (rt.beams) rt.beams.forEach((m, i) => { m.material.opacity = 0.045 + Math.sin(t * 0.7 + i) * 0.01; });
@@ -7842,16 +8289,20 @@ ROOMS.gaiety_hall = {
 
 /* ================= BACKSTAGE ================= */
 ROOMS.gaiety_back = {
-  id: 'gaiety_back', name: NAMES.gaiety, short: 'Backstage', place: 'gaiety', map: [24, 0, 12, 10], w: 22, d: 16, wallH: 5, start: [2, 9.2],
+  id: 'gaiety_back', name: NAMES.gaiety, short: 'Backstage', place: 'gaiety', map: [25.4, -5, 12, 14], w: 22, d: 24, wallH: 5, start: [2, 20], mapSolids: true,
   times: GAIETY_TIMES,
   doors: [
-    { id: 'back-w', side: 'w', z: 9.2, span: 2, to: 'gaiety_hall', back: 'hall-e' },
+    { id: 'back-w', side: 'w', z: 20, span: 2, to: 'gaiety_hall', back: 'hall-e' },
     { id: 'back-ladder', side: 'n', x: 3, span: 1.2, cat: true, noPanel: true, to: 'gaiety_flies', back: 'flies-ladder', spot: [3.0, 1.6], when: () => ['The bottom rungs are no use. Get up onto the landing first.'] },
     { id: 'back-s', side: 's', x: 17, span: 2, to: 'street', sealed: true, say: era => era === 'lost' ? ['The stage door. Outside there is nothing at all: just the Hour, amber and endless. Juniper shuts it again, quickly.'] : ['The stage door. A doorkeeper\'s chair, a sign: NO ADMITTANCE. Outside, rain and cabs and 1893.'] }
   ],
   eras: { '1893': { light: { key: { color: '#ffd9a8', i: 0.32, dir: [0.3, 1, 0.8] }, hemi: ['#ffcf98', '#1a0c0a', 0.5], fog: ['#100808', 40, 90] }, title: 'Hallowe\'en, 1893' }, lost: { light: GLIGHT.lost, title: 'Lost in the Thirteenth Hour' } },
   floorRough: { '1893': 0.7, lost: 0.85 },
   heightAt() { return 0; },
+  off() { return -1; },                                    // (it is walls that shape this one; saying so lets the arrow and taps find ways round them)
+  camAt(x, z, tiles) { const l = Flats.lane({ x, z }); return [l === 'dock' || l === 'back' ? 1 : l === 'room' ? Math.max(0.74, 8.6 / tiles) : Math.max(0.86, 10 / tiles), 0, l === 'room' ? -0.4 : 0]; },
+  /* the plan shows the scenery as it stands, and says nothing about the room behind it */
+  mapCover() { return S.ch.gaDress ? [] : [[15.3, 8.05, 6.7, 4.5]]; },
   floor(x, era, G, w, h) {
     Paint.planks(x, w, h, G.lost ? ['#2a2228', '#3a3036', '#4e4248'] : ['#2a1a12', '#3e2a1c', '#5a3e28'], 141);
     // spike tape marks where the scenery goes
@@ -7886,17 +8337,19 @@ ROOMS.gaiety_back = {
     W.addSolid(era, 9.0, 0, 4.6, 0.75, 'flats');
     GProp.pinRail(b, era, G, 14.2, 17.4, 0.15, 1.0); W.addSolid(era, 14.0, 0, 3.6, 0.45, 'pinrail');
     GProp.mirrorTable(g, b, W, era, G, 19.4, 0.05);
-    GProp.sawBox(b, W, era, G, 11, 7.6);
-    if (lost) b.add(boxGeo(2.3, 0.05, 0.9), colMat(G.cloth, { rough: 1, flat: true }), 11, 1.24, 7.6, { cast: true });
-    GProp.trunk(b, W, era, G, 18.6, 12.1, 1.4, 0.8, 0.6, '#2f3f6a');
-    GProp.trunk(b, W, era, G, 20.2, 12.4, 1.0, 0.7, 0.5, '#5a4a2a');
+    GProp.sawBox(b, W, era, G, 11, 20.6);
+    if (lost) b.add(boxGeo(2.3, 0.05, 0.9), colMat(G.cloth, { rough: 1, flat: true }), 11, 1.24, 20.6, { cast: true });
+    GProp.trunk(b, W, era, G, 18.6, 20.1, 1.4, 0.8, 0.6, '#2f3f6a');
+    GProp.trunk(b, W, era, G, 20.2, 20.4, 1.0, 0.7, 0.5, '#5a4a2a');
+    Flats.build(R, era, g, b, W, rt, G);
+    Dressing.build(R, era, g, W, rt, G);
     // the prop table: a crystal ball, a wand, a rubber chicken (for emergencies)
-    b.add(boxGeo(2.6, 0.08, 1.0), wood, 15.2, 0.85, 10.0, { cast: true });
-    for (const dx of [-1.15, 1.15]) for (const dz of [-0.4, 0.4]) b.add(boxGeo(0.08, 0.85, 0.08), wood, 15.2 + dx, 0.42, 10 + dz);
-    b.add(new THREE.SphereGeometry(0.2, 10, 8), stdMat('crystal', { color: new THREE.Color(lost ? '#8a96aa' : '#bfe6ff'), rough: 0.05, metal: 0.2, emissive: new THREE.Color(lost ? '#203040' : '#304a60'), ei: 1 }), 14.4, 1.1, 10.0);
-    b.add(boxGeo(0.5, 0.04, 0.04), colMat('#16121c'), 15.3, 0.92, 9.8, { ry: 0.4 }); b.add(boxGeo(0.1, 0.05, 0.05), colMat('#f4ecd8'), 15.52, 0.92, 9.7, { ry: 0.4 });
-    b.add(boxGeo(0.14, 0.4, 0.14), colMat(lost ? '#8a8270' : '#f2d04a'), 16.0, 1.05, 10.1, { rz: 1.3 });
-    W.addSolid(era, 13.9, 9.5, 2.6, 1.0, 'proptable');
+    b.add(boxGeo(2.6, 0.08, 1.0), wood, 7.0, 0.85, 22.4, { cast: true });
+    for (const dx of [-1.15, 1.15]) for (const dz of [-0.4, 0.4]) b.add(boxGeo(0.08, 0.85, 0.08), wood, 7 + dx, 0.42, 22.4 + dz);
+    b.add(new THREE.SphereGeometry(0.2, 10, 8), stdMat('crystal', { color: new THREE.Color(lost ? '#8a96aa' : '#bfe6ff'), rough: 0.05, metal: 0.2, emissive: new THREE.Color(lost ? '#203040' : '#304a60'), ei: 1 }), 6.2, 1.1, 22.4);
+    b.add(boxGeo(0.5, 0.04, 0.04), colMat('#16121c'), 7.1, 0.92, 22.2, { ry: 0.4 }); b.add(boxGeo(0.1, 0.05, 0.05), colMat('#f4ecd8'), 7.32, 0.92, 22.1, { ry: 0.4 });
+    b.add(boxGeo(0.14, 0.4, 0.14), colMat(lost ? '#8a8270' : '#f2d04a'), 7.8, 1.05, 22.5, { rz: 1.3 });
+    W.addSolid(era, 5.7, 21.9, 2.6, 1.0, 'proptable');
     // sandbags on the floor, ropes up into the dark
     for (const [x, z] of [[17.8, 2.0], [18.3, 2.2], [13.9, 2.3]]) b.add(boxGeo(0.32, 0.42, 0.28), colMat(lost ? '#6a6250' : '#b89a6a', { rough: 1 }), x, 0.21, z, { cast: true });
     W.addSolid(era, 17.5, 1.8, 1.1, 0.6, 'bags');
@@ -7906,10 +8359,12 @@ ROOMS.gaiety_back = {
       rt.bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glowMat('#fff0c8', 2.6)); rt.bulb.position.set(11, 2.15, 5.5); g.add(rt.bulb);
       rt.bulbSrc = W.addSource(era, { id: 'bulb', x: 11, z: 5.5, y: 2.1, color: '#fff0c8', i: 9, dist: 10, shadow: true, big: true, flicker: 0.6 });
       W.addSource(era, { id: 'hoursky', x: 11, z: 6, y: 6.5, color: '#9fb8ff', i: 6, dist: 14 });
-      GProp.webs(g, [[0.05, 3.4, 4, Math.PI / 2], [21.95, 3.6, 6, -Math.PI / 2], [8.2, 3.2, 0.1, 0]]);
+      GProp.webs(g, [[0.05, 3.4, 4, Math.PI / 2], [21.95, 3.6, 6, -Math.PI / 2], [8.2, 3.2, 0.1, 0], [0.05, 3.2, 15, Math.PI / 2]]);
+      W.addSource(era, { id: 'dockl', x: 11, z: 19, y: 3.4, color: '#d8c0ff', i: 8, dist: 10 }); W.addSource(era, { id: 'lane1', x: 6, z: 14.2, y: 2.8, color: '#ffd0b0', i: 4, dist: 7 }); W.addSource(era, { id: 'lane2', x: 17, z: 14.2, y: 2.8, color: '#ffd0b0', i: 4, dist: 7 });
     } else {
       for (const [x, z] of [[6, 0.3], [16.5, 0.3]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glowMat('#ffe2a0', 2.4)); m.position.set(x, 3.2, z); g.add(m); W.addSource(era, { id: 'work' + x, x, z: z + 0.6, y: 3.1, color: '#ffd9a0', i: 9, dist: 9, shadow: x < 10, big: true }); }
-      W.addSource(era, { id: 'stagespill', x: 0.6, z: 9.2, y: 1.6, color: '#ffe9c0', i: 6, dist: 6 });
+      for (const [x, z] of [[11, 19], [6, 14.3], [18, 14.3], [8, 10.3]]) { const c = new THREE.Mesh(boxGeo(0.03, 2.4, 0.03), colMat('#2a2630')); c.position.set(x, 4.4, z); g.add(c); const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glowMat('#ffe2a0', 2.4)); m.position.set(x, 3.2, z); g.add(m); W.addSource(era, { id: 'lane' + x + z, x, z, y: 3.1, color: '#ffd9a0', i: z > 18 ? 9 : 5, dist: z > 18 ? 10 : 7, big: z > 18 }); }
+      W.addSource(era, { id: 'stagespill', x: 0.6, z: 20, y: 1.6, color: '#ffe9c0', i: 6, dist: 6 });
     }
     gDoors(R, era, W);
     this.dress(era, g, b, W, rt, G);
@@ -7922,10 +8377,10 @@ ROOMS.gaiety_back = {
       if (!lost) return say(['A stagehand is coming down the ladder, whistling (which is very bad luck in a theatre). Not in this time.']);
       Game.goRoom('gaiety_flies', 'flies-ladder');
     } });
-    W.addThing(E, { id: 'sawbox', x: 11, z: 8.4, r: 1.3, label: 'Look', act: () => say(lost ? ['The famous Sawing-in-Half box, under a dust sheet. Somebody has written ON LOAN TO NOBODY on it.'] : ['SAWING A LADY IN HALF, says the box. It is quite safe. The lady is quite cross about it, though.']) });
-    W.addThing(E, { id: 'props', x: 15.2, z: 10.8, r: 1.2, label: 'Look', act: () => say(lost ? ['A crystal ball that shows only dust, and a rubber chicken that has seen things.'] : ['The prop table: a crystal ball, a wand, and a rubber chicken (for emergencies).']) });
+    W.addThing(E, { id: 'sawbox', x: 11, z: 21.4, r: 1.3, label: 'Look', act: () => say(lost ? ['The famous Sawing-in-Half box, under a dust sheet. Somebody has written ON LOAN TO NOBODY on it.'] : ['SAWING A LADY IN HALF, says the box. It is quite safe. The lady is quite cross about it, though.']) });
+    W.addThing(E, { id: 'props', x: 7.0, z: 21.7, r: 1.2, label: 'Look', act: () => say(lost ? ['A crystal ball that shows only dust, and a rubber chicken that has seen things.'] : ['The prop table: a crystal ball, a wand, and a rubber chicken (for emergencies).']) });
     W.addThing(E, { id: 'pinrail', x: 15.8, z: 0.9, r: 1.3, label: 'Look', act: () => say(['The pin rail: a hundred ropes tied off, each one holding something up there in the dark. Touch nothing.']) });
-    W.addThing(E, { id: 'mirror', x: 19.4, z: 1.2, r: 1.2, label: 'Look', find: lost ? undefined : 'g-ribbon', glint: lost ? undefined : true, reach: [19.4, 1.4], act: () => {
+    W.addThing(E, { id: 'mirror', x: 19.4, z: 1.2, r: 1.2, label: 'Look', find: lost ? undefined : 'g-ribbon', glint: lost ? undefined : true, reach: [19.4, 1.4], noReach: true, act: () => {
       if (lost) return say(['The dressing-table mirror. Juniper sees herself, and behind her, just for a moment, a theatre full of people.']);
       if (S.found['g-ribbon']) return say(['Greasepaint, powder, and a very old sandwich.']);
       say(['Among the greasepaint: a red hair ribbon with H.B. sewn on it in tiny stitches.'], null, () => findItem('g-ribbon', { keep: 'hribbon' }));
@@ -7934,17 +8389,17 @@ ROOMS.gaiety_back = {
       // Footlights, the theatre's own cat, asleep on his trunk
       rt.foot = gNpc(W, E, 'footlights', { x: 7.7, z: 2.15, y: 0.75, dir: 2, cat: true, name: NAMES.footlights, bumps: false, talk: () => Story.talkFootlights() });
       pawSpot(g, W, E, 9.8, 4.1, { start: [9.4, 3.7] });
-      gMinutes(W, E, [[13, 13, [9, 11.6, 18, 15]], [7, 12, [4, 11, 13, 15]]]);
-      gTicketSpot(W, 2, 19.3, 12.5, 0.6);
+      gMinutes(W, E, [[14, 22.4, [9, 17.6, 18, 23.4]], [8, 18.6, [4, 17.4, 16, 20]]]);
+      gTicketSpot(W, 2, 19.3, 20.5, 0.6);
     } else {
       if (!S.ch.lately) rt.lately = gNpc(W, E, 'lately', { x: 17.2, z: 4.6, dir: 3, talk: () => say(['Mr. Lately: "Hm? Oh, don\'t mind me. I\'m only the manager. Lately."']) });
       rt.ossery = gNpc(W, E, 'ossery', { x: 15.6, z: 4.6, dir: 2, name: 'The Great Ossery', talk: () => Story.talkOssery() });
-      gNpc(W, E, 'stagehand', { x: 6, z: 12.5, path: [[6, 12.5], [16, 12.5], [16, 6.5], [6, 6.5]], speed: 1.1, name: 'A Stagehand', say: ['"Mind your feet, miss. And your cat. Mostly your cat."', '"Five minutes, Mr. Ossery! Well. Forty minutes. Whenever the hat turns up."', '"Don\'t whistle backstage. Bad luck. Don\'t say Mac... the Scottish play, neither."'] });
+      gNpc(W, E, 'stagehand', { x: 5, z: 18.6, path: [[5, 18.6], [16, 18.6], [16, 22.6], [13.6, 22.6], [13.6, 18.6]], speed: 1.1, name: 'A Stagehand', say: ['"Looking for Mr. Ossery? Far side of the scenery, miss. It\'s on wheels. Push one by a gap and it\'ll roll into it."', '"Mind your feet, miss. And your cat. Mostly your cat."', '"There\'s no room behind the sea, miss. I\'ve worked here nineteen years. ...Why, what did you hear?"', '"Five minutes, Mr. Ossery! Well. Forty minutes. Whenever the hat turns up."', '"Don\'t whistle backstage. Bad luck. Don\'t say Mac... the Scottish play, neither."'] });
     }
   },
-  update(era, dt, t, W) { const rt = W.rt[era]; if (!rt) return; rt.t += dt; },
+  update(era, dt, t, W) { const rt = W.rt[era]; if (!rt) return; rt.t += dt; Flats.update(dt); Dressing.update(era, dt, rt); },
   anim(era, t, W) {
-    const rt = W.rt[era]; if (!rt) return;
+    const rt = W.rt[era]; if (!rt) return; Flats.anim(rt, t); Dressing.anim(rt, t);
     if (rt.bulb) { rt.bulb.position.x = 11 + Math.sin(t * 0.7) * 0.06; if (rt.bulbSrc) rt.bulbSrc.x = rt.bulb.position.x; }
     if (rt._drift) rt._drift.anim(t);
   }
@@ -7971,7 +8426,7 @@ const FLIES_MAP = [
   '####..................'
 ];
 ROOMS.gaiety_flies = {
-  id: 'gaiety_flies', name: NAMES.gaiety, short: 'The Flies', place: 'gaiety', map: [24, 10, 12, 6], w: 22, d: 14, wallH: 4, start: [1.6, 12.2],
+  id: 'gaiety_flies', name: NAMES.gaiety, short: 'The Flies', place: 'gaiety', map: [25.4, 10, 12, 6], w: 22, d: 14, wallH: 4, start: [1.6, 12.2],
   times: GAIETY_TIMES, catOnly: true,
   doors: [{ id: 'flies-ladder', side: 's', x: 1.6, span: 1.4, cat: true, to: 'gaiety_back', back: 'back-ladder' }],
   eras: { '1893': { light: { key: { color: '#ffd9a8', i: 0.22, dir: [0.2, 1, 0.5] }, hemi: ['#ffcf98', '#1a0c0a', 0.35], fog: ['#100808', 40, 90] }, title: 'High above the stage' }, lost: { light: { key: { color: '#9fb8d8', i: 0.28, dir: [-0.2, 1, 0.6] }, hemi: ['#8a86b4', '#14101a', 0.45], fog: ['#0a0812', 40, 90] }, title: 'High above the stage' } },
@@ -8160,12 +8615,11 @@ const Story = {
     }
     if (id === 'gaiety_hall') {
       if (c.hour1 && !c.encoreWon) { this.encoreStart(!!c.encore); return; }
-      if (era === '1893' && !c.hester && !c.hallIntro) { c.hallIntro = 1; say(['The auditorium is packed and humming. Up on the stage, a girl in a party dress is doing card tricks to keep everybody in their seats.']); }
-      return;
+      return;                                   // (the first sight of it is from the balcony: GAL.update)
     }
     if (id === 'gaiety_back') {
-      if (era === '1893' && !c.lately) this.latelyScene();
-      else if (era === 'lost' && first && !c.footlights && !loading) say(['Backstage, lost. Dust sheets everywhere, and a deep rumbling snore: a big ginger cat, asleep on a trunk.']);
+      // (Mr. Lately is on the far side of the scenery: the scene waits until you get there, in Dressing.update)
+      if (first && !loading && !c.gaBack) { c.gaBack = 1; say(era === 'lost' ? ['Backstage, lost. Somebody left a whole forest in the way, and a sea, and most of a castle. From somewhere behind it all comes a deep, rumbling snore.'] : ['Backstage. Somebody has left a whole forest in the way, and a sea, and most of a castle.', 'And somewhere behind it all, somebody is whispering.']); }
       return;
     }
     if (id === 'gaiety_flies' && !c.fliesIntro) {
@@ -8253,7 +8707,7 @@ const Story = {
     }
     if (!first) return;
     if (id === 'gaiety_hall' && to === 'lost' && c.hester && !c.hatdown) say(['The auditorium, lost: seats tumbled, the curtain torn, cobwebs like grey lace. Somewhere up high, something black and silky catches the light.']);
-    else if (id === 'gaiety_back' && to === 'lost' && !c.footlights) say(['Backstage, lost. Dust sheets everywhere, and a deep rumbling snore: a big ginger cat, asleep on a trunk.']);
+    else if (id === 'gaiety_back' && to === 'lost' && !c.footlights) say(['Backstage, lost. The painted skies have gone brown at the edges, and from behind them comes a deep, rumbling snore.']);
     else if (id === 'gaiety_flies') Ui.toast(to === '1893' ? 'In 1893 the rotten beam is whole. But somebody is up here...' : 'In the Lost time, the ropes have rotted away.');
   },
   onCtl(who) { },
@@ -8269,11 +8723,11 @@ const Story = {
   },
   talkBarty() {
     const B = 'Barty Crumb';
-    if (S.ch.barty) return say(['"Enjoy the show, miss! If there IS a show. They say Mr. Ossery has mislaid something important."'], B);
+    if (S.ch.barty) return say([(GAL.open() ? '' : '"Little door on the right, miss. GALLERY, it says. ') + (GAL.open() ? '"' : '') + 'Enjoy the show! If there IS a show. They say Mr. Ossery has mislaid something important."'], B);
     if (S.ch.ticket) {
       Script.run([
         { say: [J() + ' holds out the lost ticket.'] },
-        { say: ['"Row M, seat thirteen. Row M only goes up to... hm. Funny. It\'s right there on the ticket, isn\'t it?"', '"In you go, miss. And the cat. Mind he doesn\'t heckle."'], who: B },
+        { say: ['"Row M, seat thirteen. Row M only goes up to... hm. Funny. It\'s right there on the ticket, isn\'t it?"', '"Stalls are packed to the doors, so it\'s the gallery for you, miss: little door on the right, up the back stair, and mind your head. And the cat. Mind he doesn\'t heckle."'], who: B },
         { do: () => { S.ch.barty = 1; Snd.sfx('door'); saveNow('story'); } }
       ]);
       return;
@@ -8410,7 +8864,7 @@ const Story = {
       S.ch.tk = (S.ch.tk || 0) + 1; const n = S.ch.tk;
       Snd.sfx('mew'); Fx.puff(p.x, p.y + 0.2, p.z, '#3a3048', 6);
       p.fleeing = true;
-      const out = { gaiety_lobby: [23.6, 12.4], gaiety_hall: [0.4, 11.6], gaiety_back: [21.6, 13] }[World.room.id] || [p.x, p.z + 3];
+      const out = { gaiety_lobby: [23.6, 12.4], gaiety_hall: [0.4, 11.6], gaiety_back: [21.6, 21.4] }[World.room.id] || [p.x, p.z + 3];
       p.walkTo(out[0], out[1], 4.5);
       if (n >= 3) {
         S.cats.ticket = 1; Tasks.done('ticket');
@@ -8640,7 +9094,7 @@ const Story = {
       }
       return era === '1893' ? 'Get into the show: talk to the usher at the auditorium doors (north).' : 'The doors are boarded up in this time. Flip to 1893 to get into the show.';
     }
-    if (!c.hester) return id === 'gaiety_hall' ? (era === '1893' ? 'Somebody on the stage is waving at you. Go and talk to her.' : 'Flip to 1893: the show is about to start.') : 'In you go: the auditorium doors, north.';
+    if (!c.hester) return id === 'gaiety_hall' ? (era === '1893' ? (Game.pc().z > 24 ? 'Somebody on the stage is waving at you. A stair goes down at each side of the balcony.' : 'Somebody on the stage is waving at you. Go and talk to her.') : 'Flip to 1893: the show is about to start.') : GAL.open() ? 'In you go: the auditorium doors, north.' : 'In you go: the little GALLERY door, to the right of the big ones. Follow the music.';
     if (!c.hatdown) {
       if (id !== 'gaiety_hall') return 'Ossery\'s top hat is lost. Look in the auditorium, in the Lost time.';
       if (era === '1893') return 'Ossery\'s hat is lost. Lost things end up in the Lost time: flip, and look around the auditorium.';
@@ -8650,7 +9104,8 @@ const Story = {
     if (!c.hat) return cat ? NAMES.soot + ' did it. Press the ' + J() + ' button, then pick the hat up.' : 'Pick up the hat from the aisle by the west box.';
     if (!c.card) return era === '1893' && id === 'gaiety_hall' ? 'Give the hat to Hester, on the stage.' : 'Take the hat to Hester, on the stage in 1893.';
     if (!c.vouch) { const n = [0, 1, 2].filter(i => eraFlag('1893', 'gbal' + i)).length; return 'Pop the three finale balloons with Card Throw (' + n + ' of 3): one on each box, one over the pit.' + (era === 'lost' ? ' They are in 1893.' : ' Pick Card with the spell button.'); }
-    if (!c.lately) return id === 'gaiety_hall' ? 'The stagehand will let you through now: the pass door, east of the stage.' : 'Go backstage, through the door east of the stage.';
+    if (id === 'gaiety_back' && !c.hour1 && !cat && Flats.lane(Game.pc()) !== 'back') { const n = Flats.next(Game.pc(), 'back'); return n && n.push ? 'The scenery is in the way, but it is on wheels. Stand by ' + FLAT_NAME[FLAT_ROWS[n.ri].art[n.i]] + ' and push (ACT): it rolls into the empty place beside it.' : 'There is a way through the scenery here. Keep going north.'; }
+    if (!c.lately && !c.footlights) return id === 'gaiety_hall' ? 'The stagehand will let you through now: the pass door, east of the stage.' : 'Go backstage, through the door east of the stage.';
     if (!c.hour1) {
       if (id === 'gaiety_flies') return era === '1893' && !c.shooed ? 'Hour I is at the far end. The stagehand won\'t let a cat past: a meow (CAST) might send him off.' : 'Hour I is at the north-east end. Pounce (DASH) over gaps; where a beam is missing or blocked, flip.';
       if (id !== 'gaiety_back') return 'Backstage, in the Lost time, somebody might know where Old Tock\'s hours went.';
@@ -8682,7 +9137,7 @@ const Story = {
         if (era === '1893') { if (c.ticket || !c.barty0) return T(12, 2.3); if (!c.clerk) return T(3.9, 2.9); return null; }
         return (c.barty0 || c.clerk) && !c.ticket ? T(5.2, 6.0) : null;
       }
-      return !c.hester && era === '1893' ? T(12, 1.0) : null;
+      return !c.hester && era === '1893' ? (GAL.open() ? T(12, 1.0) : T(19.4, 1.0)) : null;
     }
     if (id === 'gaiety_hall') {
       if (B) { if (B.era !== era) return null; if (B.knot === 0) return T(B.x - 1.6, B.z + 2.6); if (B.knot === 1) return T(B.x, 6.6); return T(B.x, 6.4); }
@@ -8696,7 +9151,8 @@ const Story = {
       return c.hour1 ? null : T(27, 9.2);
     }
     if (id === 'gaiety_back') {
-      if (c.hour1) return T(0.8, 9.2);
+      if (c.hour1) { const n = cat ? null : Flats.next(Game.pc(), 'dock'); return n ? T(n.x, n.z) : T(0.8, 20); }
+      if (!cat) { const n = Flats.next(Game.pc(), 'back'); if (n) return T(n.x, n.z); }
       if (era !== 'lost') return null;
       if (!cat) return T(9.8, 4.1);
       return c.footlights ? T(3.0, 1.0) : T(7.7, 2.9);
@@ -16677,7 +17133,7 @@ const Game = {
     const so = this.soot, H = this.hero, R = World.room;
     if (R.home) return 'The manor stays in one time. The places behind its doors have two.';
     if (!S.flags.flip) return 'locked';
-    if (this.ctl === 'hero' && (so.state === 'gone' || Math.hypot(so.x - H.x, so.z - H.z) > 4.5)) return 'soot';
+    if (this.ctl === 'hero' && (so.state === 'gone' || Math.hypot(so.x - H.x, so.z - H.z) > (so.state === 'perch' && World.room.id === 'gaiety_back' ? 6.5 : 4.5))) return 'soot';   // (from his own cushion he can reach the whole dressing room)
     if (R.noFlip) { const m = R.noFlip(this.era); if (m) return m; }
     if (Story.flipBlock) { const m = Story.flipBlock(); if (m) return m; }
     return true;
@@ -16950,7 +17406,7 @@ const Game = {
     else if (Story.boss && Story.boss.cam) { const b = Story.boss.cam; tx = lerp(tx, b.x, b.k); tz = lerp(tz, b.z, b.k); }
     if (!(Script.look && Script.look.free)) {
       const xlo = hw - 1, xhi = R.w + 1 - hw; tx = xlo > xhi ? R.w / 2 : clamp(tx, xlo, xhi);
-      const zlo = hd - (R.north || 3.6), zhi = R.d + 0.9 - hd; tz = zlo > zhi ? (zlo + zhi) / 2 : clamp(tz, zlo, zhi);
+      const zlo = hd - (R.north || 3.6), zhi = (R.south ? R.south(H) : R.d) + 0.9 - hd; tz = zlo > zhi ? (zlo + zhi) / 2 : clamp(tz, zlo, zhi);
     }
     if (!c.init) { c.x = tx; c.z = tz; c.init = true; }
     const k = 1 - Math.exp(-el * 3.5); c.x += (tx - c.x) * k; c.z += (tz - c.z) * k;
@@ -17012,7 +17468,7 @@ function boot() {
   });
   window.addEventListener('pagehide', () => { if (Game.state === 'play') saveNow('pagehide'); });
   window.BM3 = {
-    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan,
+    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan, Flats,
     audit: () => Ui.audit, hits: () => Ui.hits.map(h => ({ id: h.id, x: h.x, y: h.y, w: h.w, h: h.h })),
     tap(id) { const h = Ui.hits.find(q => q.id === id); if (!h) return false; if (h.fn) h.fn(); return true; },
     newGame(n) { Game.slot = n || 0; S = newSave(Game.slot); Game.startPlay(true); },
