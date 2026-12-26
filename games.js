@@ -49,7 +49,7 @@
    schedule to keep.
    why  is optional: a few words from Nora about a pick, shown inside its book:
         why: { nubbins: 'her words here' } */
-window.NORA_PICKS = { games: ['blackthorn', 'christmasdash', 'lifewithcats'], why: {} };
+window.NORA_PICKS = { games: ['christmasdash', 'blackthorn3', 'lifewithcats'], why: {} };
 
 /* The gift shop. While  open  is false the page says it's opening soon, with
    no link. On launch day set open: true and the button appears. */
@@ -99,6 +99,23 @@ window.NORA_GAMES = [
     stamp: '#f3c27a',
     face: 'jersey',
     emblem: '<path d="M19 58V30a13 13 0 0 1 26 0v28l-4.3-3.5-4.4 3.5-4.3-3.5-4.4 3.5-4.3-3.5z"/><ellipse cx="27" cy="32" rx="2" ry="3" fill="currentColor" stroke="none"/><ellipse cx="37" cy="32" rx="2" ry="3" fill="currentColor" stroke="none"/><path d="M23.5 38.5h2.5M38 38.5h2.5"/><path d="M19 45l-4-3M45 44l4-5"/><path d="M52 4v3M49 7h6v9h-6zM50 16h4"/>'
+  },
+  {
+    key: 'blackthorn3',
+    title: 'Blackthorn Manor III',
+    kind: 'Time-hopping spell adventure',
+    shelf: 'adventures',
+    made: '2026-12-12',
+    platforms: ['iPad', 'PC', 'iPhone'],
+    blurb: "Old Tock strikes thirteen, and his hours scatter across five hundred years.",
+    shots: ['previews/blackthorn3-play.jpg', 'previews/blackthorn3-title.jpg'],
+    href: 'blackthorn3.html',
+    ground: '#120f1c',
+    foil: '#f2a53a',
+    cloth: '#1c1822',
+    stamp: '#ffbe55',
+    face: 'jersey',
+    emblem: '<path d="M14.500 25L12 6l13 9.500a24 24 0 0 1 14 0L52 6l-2.500 19a22 22 0 1 1-35 0z"/><path d="M32 21v2.500M32 52.500V55M15 38h2.500M46.500 38H49M20 26l1.700 1.700M44 26l-1.700 1.700M20 50l1.700-1.700M44 50l-1.700-1.700"/><path d="M32 38V27.500M32 38l7.500 4.500"/><circle cx="32" cy="38" r="2" fill="currentColor" stroke="none"/><path d="M56 44l1.700 4.300L62 50l-4.300 1.700L56 56l-1.700-4.300L50 50l4.300-1.700z" fill="currentColor" stroke="none"/>'
   },
   {
     key: 'catbakery',

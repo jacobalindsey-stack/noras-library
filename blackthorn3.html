@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.4.1'; // 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.4.2'; // 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -5558,7 +5558,7 @@ Object.assign(Ui, {
       c.globalAlpha = 1;
     } else this.text(capFor(T.era), W / 2, L.capY, 'hud', TITLE_ERA[T.era].col, { align: 'c' });
     this.plaque('play', L.bx, L.by, L.bw, L.bh, Save.slots.some(s => s) ? 'Play' : 'Begin', () => Game.toFiles());
-    this.text('v' + GAME_VERSION + (window.BM3 && BM3.dev ? ' - dev: Jump anywhere, top left' : ' - test build'), W / 2, L.verY, 'small', UIC.dim, { align: 'c' });
+    this.text('v' + GAME_VERSION + (window.BM3 && BM3.dev ? ' - dev: Jump anywhere, top left' : ''), W / 2, L.verY, 'small', UIC.dim, { align: 'c' });
     // full screen in the corner (or the Add to Home Screen card on iPhone)
     if (!Scr.standalone) this.button('full', W - Scr.safe.r - 60, Scr.safe.t + 12, 48, 48, '', () => this.toggleFull(), { icon: 'full' });
     if (Continuity.juniperName && t < 8) this.text('Welcome back. The manor remembers you.', W / 2, L.capY - this.lineH('small') - 6, 'small', UIC.dim, { align: 'c' });
