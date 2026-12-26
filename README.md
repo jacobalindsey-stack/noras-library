@@ -27,10 +27,17 @@ Every push to `main` redeploys the site.
 
 Blackthorn Manor III (`blackthorn3.html`): **launched Dec 26 2026**, on the
 Adventures shelf and the big middle book of Nora's picks, at v1.4.2 (the same
-game as 1.4.1; its title no longer says "test build"). Before that it was a
+game as 1.4.1; its title no longer says "test build"). **Later that day
+(v1.5.0): a new title screen.** The manor from outside, in 3D, in a
+thunderstorm: the first bolt lands the logo, and each one after it hits the
+clock tower and knocks the house into its next time (now, 2193, 1893). The girl
+at the gate changes with it; Soot on his gatepost doesn't. Tap the sky for a
+bolt, the girl for a wave, Soot for a meow. Flashes stay gentle, and with Screen
+shake off the light only swells. Saves and the game itself are unchanged.
+Before the launch it was a
 hidden test page, and this is how it was built. **Dec 12 2026:** Milestone 1, "The Toy House": the Grand Foyer in 1893, now and 2193,
 built `blackthorn3/index.html` from the `claude/blackthorn3-thirteenth-hour`
-branch of reimagined-chainsaw (now fafe44f, v1.4.2). Saves under `bm3.` keys
+branch of reimagined-chainsaw (now 11354b1, v1.5.0). Saves under `bm3.` keys
 (three files, two backups each, and an IndexedDB copy). Played start to
 finish by a bot through the real controls; every screen checked at 12 sizes.
 **Dec 13 2026:** a new title: the real Foyer plays behind a pixel logo and

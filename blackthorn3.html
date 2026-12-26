@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.4.2'; // 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.5.0'; // 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -706,6 +706,10 @@ const GRADES = {
   hour: { exp: 1.16, lift: [0.016, 0.012, 0.004], gamma: 1.02, gain: [1.04, 0.98, 0.88], sat: 0.8, vig: 0.4, con: 0.3, split: 0.6 },
   lost: { exp: 1.3, lift: [0.006, 0.006, 0.014], gamma: 1.0, gain: [1.06, 1.0, 0.94], sat: 0.84, vig: 0.38, con: 0.34, split: 0.45 }
 };
+/* how far the change of time has to travel to reach a point: slantwise across the screen in play, or
+   (on the title) outward from where the lightning hit: uHit is that spot, z 1 when it is in use */
+const WIPE_FN = `float wipeD(vec2 uv){ if (uHit.z > 0.5) { vec2 k = vec2(uRes.x / uRes.y, 1.0), f = max(uHit.xy, 1.0 - uHit.xy) * k; return length((uv - uHit.xy) * k) / length(f); }
+          return (uv.x * uRes.x + (1.0 - uv.y) * uRes.y * 0.45) / (uRes.x + uRes.y * 0.45); }`;
 const Gfx = {
   renderer: null, canvas: null, scene: null, camera: null, ok: false, lost: false,
   rt: {}, mats: {}, quad: null, quadScene: null, quadCam: null,
@@ -736,10 +740,10 @@ const Gfx = {
   makeMats() {
     const M = this.mats;
     M.merge = new THREE.ShaderMaterial({
-      uniforms: { tA: { value: null }, tB: { value: null }, uWipe: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+      uniforms: { tA: { value: null }, tB: { value: null }, uWipe: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uHit: { value: new THREE.Vector3(0, 0, 0) } },
       vertexShader: FSQ_VS, depthTest: false, depthWrite: false,
-      fragmentShader: `uniform sampler2D tA, tB; uniform float uWipe; uniform vec2 uRes; varying vec2 vUv;
-        float wipeMask(vec2 uv){ float d = (uv.x * uRes.x + (1.0 - uv.y) * uRes.y * 0.45) / (uRes.x + uRes.y * 0.45); return step(d, uWipe); }
+      fragmentShader: `uniform sampler2D tA, tB; uniform float uWipe; uniform vec2 uRes; uniform vec3 uHit; varying vec2 vUv;
+        ${WIPE_FN} float wipeMask(vec2 uv){ return step(wipeD(uv), uWipe); }
         void main(){ vec4 a = texture2D(tA, vUv), b = texture2D(tB, vUv); gl_FragColor = mix(a, b, wipeMask(vUv)); }`
     });
     // bloom's bright pass: NaN and Inf pixels are dropped, so one bad pixel can never spread through the blur
@@ -766,16 +770,16 @@ const Gfx = {
       uniforms: {
         tSrc: { value: null }, tDepth: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uS: { value: 1 },
         uNear: { value: 0.5 }, uFar: { value: 200 }, uFocusFar: { value: 40 }, uFocusNear: { value: 10 }, uDof: { value: 1 },
-        uBloom: { value: 0.55 }, uBright: { value: 1 }, uWipe: { value: -1 }, uTime: { value: 0 }, uChime: { value: 0 }, uFlash: { value: 0 },
+        uBloom: { value: 0.55 }, uBright: { value: 1 }, uWipe: { value: -1 }, uTime: { value: 0 }, uChime: { value: 0 }, uFlash: { value: 0 }, uHit: { value: new THREE.Vector3(0, 0, 0) },
         gA: { value: gradeU() }, gB: { value: gradeU() }
       },
       vertexShader: FSQ_VS, depthTest: false, depthWrite: false,
       fragmentShader: `
         struct Grade { float exp; vec3 lift; float gamma; vec3 gain; float sat; float vig; float con; float split; };
-        uniform sampler2D tSrc, tDepth, tBloom; uniform vec2 uRes; uniform float uS, uNear, uFar, uFocusFar, uFocusNear, uDof, uBloom, uBright, uWipe, uTime, uChime, uFlash;
+        uniform sampler2D tSrc, tDepth, tBloom; uniform vec2 uRes; uniform float uS, uNear, uFar, uFocusFar, uFocusNear, uDof, uBloom, uBright, uWipe, uTime, uChime, uFlash; uniform vec3 uHit;
         uniform Grade gA, gB; varying vec2 vUv;
         float linZ(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
-        float wipeD(vec2 uv){ return (uv.x * uRes.x + (1.0 - uv.y) * uRes.y * 0.45) / (uRes.x + uRes.y * 0.45); }
+        ${WIPE_FN}
         vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         vec3 grade(vec3 c, Grade g, vec2 uv){
           c = aces(c * g.exp);
@@ -811,7 +815,7 @@ const Gfx = {
           if (uWipe > -0.5) {
             float d = wipeD(vUv) - uWipe;
             float edge = exp(-abs(d) * 90.0);
-            c += vec3(1.0, 0.86, 0.55) * edge * 1.2;
+            c += (uHit.z > 0.5 ? vec3(0.62, 0.8, 1.0) : vec3(1.0, 0.86, 0.55)) * edge * 1.2;
             vec2 cell = floor(vUv * uRes / (2.0 * uS));
             float sp = h21(cell + floor(uTime * 12.0));
             if (d < 0.0 && d > -0.16 && sp > 0.985) c += vec3(1.0, 0.95, 0.75) * (1.0 + d * 6.0);
@@ -903,13 +907,13 @@ const Gfx = {
   pass(mat, target) { this.quad.material = mat; this.renderer.setRenderTarget(target || null); this.renderer.render(this.quadScene, this.quadCam); },
 
   setGrade(u, era) {
-    const g = GRADES[era] || GRADES.now;
+    const g = GRADES[era] || GRADES.now, title = Game.state === 'title' || Game.state === 'files';
     // the room's light level eases in, so a place brightening as it is put right is seen happening
-    const room = typeof World !== 'undefined' && World.room, want = room && typeof moodLevel === 'function' ? moodLevel(room.id, era) : 1;
+    const room = !title && typeof World !== 'undefined' && World.room, want = room && typeof moodLevel === 'function' ? moodLevel(room.id, era) : 1;
     const mk = this.mood || (this.mood = {}), key = (room ? room.id : '') + era;
     mk[key] = mk[key] === undefined ? want : mk[key] + (want - mk[key]) * 0.03;
-    u.exp = g.exp * mk[key] * MOOD_BASE; u.lift.set(g.lift[0], g.lift[1], g.lift[2]); u.gamma = g.gamma * GAMMA_LIFT; u.gain.set(g.gain[0], g.gain[1], g.gain[2]); u.sat = g.sat; u.vig = g.vig; u.con = g.con || 0; u.split = g.split || 0;
-    Look.grade(u, era);
+    u.exp = g.exp * (title ? Storm.exp : mk[key]) * MOOD_BASE; u.lift.set(g.lift[0], g.lift[1], g.lift[2]); u.gamma = g.gamma * GAMMA_LIFT; u.gain.set(g.gain[0], g.gain[1], g.gain[2]); u.sat = g.sat; u.vig = g.vig; u.con = g.con || 0; u.split = g.split || 0;
+    if (!title) Look.grade(u, era);
   },
 
   /* one frame: renderEra(era) draws an era's dressing of the current room into a target */
@@ -919,6 +923,7 @@ const Gfx = {
     renderEra(eraA, rt.a);
     let src = rt.a, wipe = -1;
     const sw = this.sweep;
+    const ht = sw && sw.hit; for (const q of [M.comp.uniforms.uHit.value, M.merge.uniforms.uHit.value]) q.set(ht ? ht[0] : 0, ht ? ht[1] : 0, ht ? 1 : 0);
     if (sw) {
       renderEra(sw.to, rt.b);
       wipe = sw.k;
@@ -4129,6 +4134,13 @@ const Snd = {
     }
   },
 
+  /* the rain on the title: one quiet loop, there only while the storm is on screen */
+  rain(on) {
+    if (!this.ok || !!this.rainN === !!on) return; const c = this.ctx, t = c.currentTime;
+    if (on) { const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = this.noiseBuf; src.loop = true; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.35; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.075, t + 1.2); src.connect(f); f.connect(g); g.connect(this.sfxBus); src.start(); this.rainN = { src, g }; }
+    else { const q = this.rainN; this.rainN = null; q.g.gain.cancelScheduledValues(t); q.g.gain.setTargetAtTime(0.0001, t, 0.25); try { q.src.stop(t + 1.5); } catch (e) { } }
+  },
+
   /* ---- effects ---- */
   sfx(name, o) {
     if (!this.ok || this.ctx.state !== 'running' || Opts.sfx === 0) return;
@@ -4141,6 +4153,9 @@ const Snd = {
     overstep: (s, t, B, o) => { const v = o.v || 0.6; s.osc('sine', 150, t, 0.07, B, { v: 0.34 * v, glide: 85 }); s.noise(t, 0.035, B, { f: 520, q: 1.6, v: 0.5 * v }); s.osc('square', 96, t + 0.03, 0.06, B, { v: 0.06 * v, lp: 400 }); },
     drip: (s, t, B, o) => { const v = o.v || 0.6, f = 900 + Math.random() * 900; s.osc('sine', f, t, 0.03, B, { v: 0.13 * v, glide: f * 1.7, glideT: 0.03 }); s.osc('sine', f * 1.5, t + 0.05, 0.03, B, { v: 0.05 * v, glide: f * 2.1, glideT: 0.03 }); },
     lap: (s, t, B) => { s.noise(t, 0.9, B, { type: 'lowpass', f: 420, f2: 240, v: 0.13, a: 0.35, s: 0.7, r: 0.5 }); s.noise(t + 0.5, 0.5, B, { f: 900, f2: 500, q: 0.6, v: 0.04, a: 0.2, s: 0.6, r: 0.3 }); },
+    /* a crack (if it is close), a tumble of low rolls, and a long grumble going away */
+    thunder: (s, t, B, o) => { const n = o.near || 0.5, t0 = t + (o.wait || 0); if (n > 0.8) { s.noise(t0, 0.09, B, { type: 'highpass', f: 1400, v: 0.4, s: 0.5, r: 0.05 }); s.noise(t0 + 0.05, 0.22, B, { f: 900, f2: 260, q: 0.5, v: 0.6, s: 0.6, r: 0.12 }); s.osc('sine', 74, t0 + 0.03, 0.5, B, { v: 0.5, glide: 30, r: 0.2 }); }
+      for (let i = 0; i < 5; i++) s.noise(t0 + 0.1 + i * (0.2 + Math.random() * 0.24), 0.35 + Math.random() * 0.4, B, { type: 'lowpass', f: 230 - i * 26, f2: 70, v: (0.95 - i * 0.15) * n, a: 0.05, s: 0.6, r: 0.3 }); s.noise(t0 + 0.3, 2.4, B, { type: 'lowpass', f: 120, f2: 50, v: 0.7 * n, a: 0.4, d: 0.9, s: 0.4, r: 0.7 }); },
     whoosh: (s, t, B) => s.noise(t, 0.22, B, { f: 600, f2: 2600, q: 0.8, v: 0.3, a: 0.04, s: 0.8 }),
     broom: (s, t, B) => { s.noise(t, 0.25, B, { f: 900, f2: 3000, q: 0.7, v: 0.26, a: 0.03, s: 0.8 }); s.osc('sine', 880, t, 0.15, B, { v: 0.06, glide: 1760 }); },
     slide: (s, t, B) => s.noise(t, 0.45, B, { f: 2500, f2: 1200, q: 0.6, v: 0.18, a: 0.02, s: 0.9 }),
@@ -4396,7 +4411,7 @@ const Ui = {
     if (this.scrolling) { this.scrolling = false; if (performance.now() - rec.lt < 80 && Math.abs(rec.v) > 60) this.fling = clamp(rec.v, -2600, 2600); return; }   // a flick keeps going
     if (!h || rec.moved > 14 || rec.px !== undefined) return;
     const s = 8; if (rec.x < h.x - s || rec.y < h.y - s || rec.x > h.x + h.w + s || rec.y > h.y + h.h + s) return;
-    Snd.sfx('ui'); try { h.fn && h.fn(); } catch (e) { console.error(e); }
+    this.upAt = rec; if (h.id !== 'sky') Snd.sfx('ui'); try { h.fn && h.fn(); } catch (e) { console.error(e); }
     this.dirty = true;
   },
   cancel(rec) { this.press = null; this.scrolling = false; },
@@ -4833,7 +4848,7 @@ const Ui = {
   /* ---- title, files ---- */
   drawFiles() {
     const W = Scr.w, H = Scr.h;
-    this.fill('#100c1c', 0, 0, W, H, Gfx.ok ? 0.84 : 1);   // the house keeps playing behind
+    this.fill('#100c1c', 0, 0, W, H, Gfx.ok ? 0.72 : 1);   // the storm carries on behind
     const top = Scr.safe.t + 12, left = Scr.safe.l + 12;
     this.button('back', left, top, 48, 48, '', () => Game.toTitle(), { icon: 'back' });
     this.text('Choose a file', left + 64, top + 24 - this.F('hud') * 3.5 / Scr.dpr, 'hud', UIC.gold);
@@ -5442,11 +5457,11 @@ const Continuity = {
 };
 
 /* ---- 17_title.js ---- */
-/* ===== TITLE: the toy house as a live diorama under a pixel logo =====
-   The Grand Foyer itself plays behind the title (Game.renderTitle in 99_main.js): one heroine and
-   Soot in front of the grand stair, and every few seconds the era sweep carries the whole house on
-   to its next time (1893, now, 2193), the music changing arrangement on the same beat. That is the
-   game in one picture: the same house, three times, three girls, one cat.
+/* ===== TITLE: the words over the storm =====
+   The picture behind them is 17b_storm.js: the manor on its hill, struck by lightning into its next
+   time (1893, now, 2193) every few seconds, the music changing arrangement on the same beat. That is
+   the game in one picture: the same house, three times, three girls, one cat. The first strike drops
+   the logo into place; every strike after it whitens the letters and sets sparks running along them.
 
    The logo is painted once into small canvases at one canvas px per art px: every font pixel of the
    5 x 7 font is K art px square, with a lit top edge, a shaded bottom edge, a dropped edge below and a
@@ -5523,45 +5538,61 @@ Object.assign(Ui, {
      subtitle and the caption above the button. */
   titleLayout() {
     const W = Scr.w, H = Scr.h, s = Scr.safe, d = Scr.dpr, land = W > H, P = Logo.plan();
-    const maxW = Math.min(W - s.l - s.r - 32, 760), maxH = H * (land ? 0.27 : 0.2);
+    // a phone held sideways is too short to stack: the words stand on the left and the manor on the right
+    const side = land && H < 480, x0 = s.l + 16, x1 = side ? Math.round(W * 0.5) : W - s.r - 16, cx = (x0 + x1) / 2;
+    const maxW = Math.min(x1 - x0, 760), maxH = H * (side ? 0.4 : land ? 0.27 : 0.2);
     const A = Math.max(1, Math.floor(Math.min(maxW * d / P.w, maxH * d / P.h)));
-    const k = A / d, lw = P.w * k, lh = P.h * k, lx = Math.round((W - lw) / 2 * d) / d;
+    const k = A / d, lw = P.w * k, lh = P.h * k, lx = Math.round((cx - lw / 2) * d) / d;
     let ly = s.t + Math.max(12, Math.min(40, H * 0.04));
     // never under the full-screen corner button
     if (!Scr.standalone && lx + lw > W - s.r - 64) ly = Math.max(ly, s.t + 12 + 48 + 10);
     // the subtitle never outshouts the logo: on narrow screens it steps down a size
     const subRole = this.textW('THE THIRTEENTH HOUR', 'title') > lw * 0.8 ? 'hud' : 'title';
-    const subY = ly + lh + Math.max(8, 5 * k), subH = Scr.capPt(subRole);
+    const subH = Scr.capPt(subRole);
     const verH = Scr.capPt('small'), verY = H - s.b - 10 - verH;
-    const bh = Scr.kind === 'phone' && land ? 52 : 60, bw = Math.min(W - s.l - s.r - 48, 320);
-    const by = verY - 12 - bh, bx = (W - bw) / 2;
+    const bh = Scr.kind === 'phone' && land ? 52 : 60, bw = Math.min(x1 - x0 - 16, 320);
+    const by = verY - 12 - bh, bx = cx - bw / 2;
     const capY = by - 14 - Scr.capPt('hud');
-    return { A, k, lx, ly, lw, lh, subY, subH, subRole, bx, by, bw, bh, capY, verY, bandTop: subY + subH + 8, bandBot: capY - 8 };
+    if (side) ly = Math.max(ly, ly + (capY - subH - Math.max(8, 5 * k) - lh - ly) * 0.4);
+    const sy = ly + lh + Math.max(8, 5 * k);
+    return { side, cx, A, k, lx, ly, lw, lh, subY: sy, subH, subRole, bx, by, bw, bh, capY, verY, bandTop: side ? s.t + 10 : sy + subH + 8, bandBot: side ? H - s.b - 16 : capY - 8, mid: side ? (x1 + W - s.r) / 2 / W : 0.5, wide: side ? (W - s.r - x1) / W : 1 };
   },
 
   drawTitle() {
     const W = Scr.w, H = Scr.h, c = this.x, d = Scr.dpr, L = this.titleLayout(), T = Game.title, t = this.t;
     if (!Gfx.ok) this.fill('#0b0814', 0, 0, W, H);
-    // shade behind the words, so they read over the house
-    this.shade(0, L.bandTop + 28, [[0, 0.9], [(L.subY + L.subH) / (L.bandTop + 28), 0.7], [1, 0]]);
-    this.shade(L.capY - 56, H, [[0, 0], [56 / (H - L.capY + 56), 0.72], [1, 0.92]]);
-    // the logo; a glint rides across it with the era sweep
-    const sw = Gfx.sweep;
-    this.drawLogo(L, sw ? sw.k : null, T);
-    this.text('THE THIRTEENTH HOUR', W / 2, L.subY, L.subRole, UIC.text, { align: 'c' });
+    // a little shade behind the words, so they read over the sky (the storm stays bright)
+    const sh = 1 - 0.45 * (Gfx.ok ? Storm.light() : 0);
+    if (L.side) { const g = c.createLinearGradient(0, 0, W * 0.6 * d, 0); g.addColorStop(0, 'rgba(7,5,12,' + 0.8 * sh + ')'); g.addColorStop(0.7, 'rgba(7,5,12,' + 0.6 * sh + ')'); g.addColorStop(1, 'rgba(7,5,12,0)'); c.fillStyle = g; c.fillRect(0, 0, Math.ceil(W * 0.6 * d), this.cv.height); }
+    else this.shade(0, L.bandTop + 34, [[0, 0.62 * sh], [(L.subY + L.subH) / (L.bandTop + 34), 0.42 * sh], [1, 0]]);
+    if (!L.side) this.shade(L.capY - 50, H, [[0, 0], [50 / (H - L.capY + 50), 0.55], [1, 0.88]]);
+    // a tap on the sky brings a bolt down there; Soot likes a word, and so does the girl at the gate
+    if (Gfx.ok && Storm.built && Storm.k) {
+      this.hit('sky', 0, 0, W, L.side ? H : L.capY - 4, () => { const p = this.upAt || { x: W / 2, y: H / 2 }, [hx, hy] = Storm.at(0, Storm.CAMY, 0), q = Scr.h / (2 * Storm.tan); if (!Gfx.sweep) Storm.strike('at', { x: (p.x - hx) / q, y: Math.max(0.1, (hy - p.y) / q) }); }, { focusable: false });
+      const [gx, gy] = Storm.at(-Storm.half * 0.36, 1.2, 0.9), [sx, sy] = Storm.at(Storm.half, 3.1, 0.1), z = Scr.h / (2 * Storm.tan * Storm.CAMZ);
+      this.hit('gate-girl', gx - 0.7 * z, gy - 1.3 * z, 1.4 * z, 2.5 * z, () => { Storm.wave = 1.6; Snd.sfx('light'); }, { focusable: false });
+      this.hit('gate-soot', sx - 0.9 * z, sy - 1.0 * z, 1.8 * z, 2.0 * z, () => { Storm.pet = 2.2; Snd.sfx('meow'); }, { focusable: false });
+      if (Storm.pet > 0) for (let i = 0; i < 3; i++) { const u = clamp(2.2 - Storm.pet - i * 0.25, 0, 1.4) / 1.4; if (u > 0 && u < 1) { c.globalAlpha = 1 - u; this.icon('heart', sx + (i - 1) * 0.45 * z, sy - (0.9 + u * 0.9) * z, 16); c.globalAlpha = 1; } }
+    }
+    // the logo falls into the first strike, and a glint crosses it now and then
+    const sw = Gfx.sweep, since = Gfx.ok ? T.t - T.landed : 9, landed = !Gfx.ok || T.landed > 0, gl = (T.t % 5.5) / 1.5, drop = landed ? 0 : (1 - Math.pow(clamp((T.t - 0.62) / 0.38, 0, 1), 2)) * (L.ly + L.lh + 40), thump = landed && since < 0.3 && !Storm.soft() ? Math.sin(since / 0.3 * Math.PI) * 5 * (1 - since / 0.3) : 0;
+    c.save(); c.translate(0, Math.round((thump - drop) * d)); this.drawLogo(L, landed && !sw && gl < 1.1 ? gl : null, T); c.restore();
+    c.globalAlpha = landed ? clamp((since - 0.25) / 0.5, 0, 1) : 0; this.text('THE THIRTEENTH HOUR', L.cx, L.subY, L.subRole, UIC.text, { align: 'c' }); c.globalAlpha = 1;
+    this.drawBolt(d);
+    for (const s of Storm.sparks) { c.globalAlpha = clamp(s.l / 0.3, 0, 1); this.fill(['#fff6d8', '#ffc75a', '#a8d0ff'][s.c], L.lx + s.x * L.lw + s.px, L.ly + L.lh * (0.25 + s.y * 0.4) + s.py, L.k * 1.5, L.k * 1.5); } c.globalAlpha = 1;
     // whose time is showing
     const capFor = e => heroineName(ERA_HEROINE[e]) + ', ' + TITLE_ERA[e].when;
     if (sw) {
       const k = clamp(sw.k, 0, 1), e = k < 0.5 ? T.era : sw.to;
       c.globalAlpha = Math.abs(1 - 2 * k);
-      this.text(capFor(e), W / 2, L.capY, 'hud', TITLE_ERA[e].col, { align: 'c' });
+      this.text(capFor(e), L.cx, L.capY, 'hud', TITLE_ERA[e].col, { align: 'c' });
       c.globalAlpha = 1;
-    } else this.text(capFor(T.era), W / 2, L.capY, 'hud', TITLE_ERA[T.era].col, { align: 'c' });
+    } else this.text(capFor(T.era), L.cx, L.capY, 'hud', TITLE_ERA[T.era].col, { align: 'c' });
     this.plaque('play', L.bx, L.by, L.bw, L.bh, Save.slots.some(s => s) ? 'Play' : 'Begin', () => Game.toFiles());
-    this.text('v' + GAME_VERSION + (window.BM3 && BM3.dev ? ' - dev: Jump anywhere, top left' : ''), W / 2, L.verY, 'small', UIC.dim, { align: 'c' });
+    this.text('v' + GAME_VERSION + (window.BM3 && BM3.dev ? ' - dev: Jump anywhere, top left' : ''), L.cx, L.verY, 'small', UIC.dim, { align: 'c' });
     // full screen in the corner (or the Add to Home Screen card on iPhone)
     if (!Scr.standalone) this.button('full', W - Scr.safe.r - 60, Scr.safe.t + 12, 48, 48, '', () => this.toggleFull(), { icon: 'full' });
-    if (Continuity.juniperName && t < 8) this.text('Welcome back. The manor remembers you.', W / 2, L.capY - this.lineH('small') - 6, 'small', UIC.dim, { align: 'c' });
+    if (Continuity.juniperName && t < 8) this.text('Welcome back. The manor remembers you.', L.cx, L.capY - this.lineH('small') - 6, 'small', UIC.dim, { align: 'c' });
   },
 
   /* a vertical wash of night from y0 to y1 (pt); stops are [where 0..1, alpha] */
@@ -5573,12 +5604,14 @@ Object.assign(Ui, {
 
   drawLogo(L, gk, T) {
     const c = this.x, d = Scr.dpr, A = L.A, P = Logo.plan(), x0 = Math.round(L.lx * d), y0 = Math.round(L.ly * d);
+    const lit = Gfx.ok && Storm.bolt && Storm.bolt.kind === 'tower' ? Storm.light() : 0;
     const glint = gk !== null && gk > -0.06 && gk < 1.06;
     const piece = (cv, ax, ay, glow) => {
       const X = x0 + ax * A, Y = Math.round(y0 + ay * A);
       const src = glint ? this.glinted(cv, X / d, Y / d, A / d, gk) : cv;
       if (glow) { c.save(); c.shadowColor = glow; c.shadowBlur = A * 4; }
       c.drawImage(src, X, Y, cv.width * A, cv.height * A);
+      if (lit > 0.03) { c.globalAlpha = Math.min(1, lit); c.globalCompositeOperation = 'lighter'; c.drawImage(cv, X, Y, cv.width * A, cv.height * A); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
       if (glow) c.restore();
     };
     const art = (ax, ay, aw, ah, col) => { c.fillStyle = col; c.fillRect(x0 + ax * A, y0 + ay * A, aw * A, ah * A); };
@@ -5594,7 +5627,22 @@ Object.assign(Ui, {
     piece(Logo.manor(), P.manX, P.y2);
     // the three times; the one on show glows and gives a little hop as it arrives
     const hop = T ? Math.max(0, Math.sin(clamp((T.t - T.arrive) / 0.35, 0, 1) * Math.PI)) * 2 : 0;
+    this.logoArcs(x0, y0, A, P);
     ERAS.forEach((e, i) => { const cur = T && e === T.era && !Gfx.sweep; piece(Logo.numeral(e), P.iX + i * P.step, P.y2 - (cur ? hop : 0), cur ? TITLE_ERA[e].col : null); });
+  },
+  /* the bolt that hits the tower comes down in front of the words, or the words would hide it */
+  drawBolt(d) {
+    const B = Gfx.ok && Storm.bolt, a = B && B.kind === 'tower' ? Storm.boltA() : 0; if (a < 0.02 || !Storm.segs) return;
+    const c = this.x, z = B.a[4], px = Math.max(2, Gfx.P), q = Scr.h * d / (2 * Storm.tan * (Storm.CAMZ - z)), R = [];
+    for (const [x0, y0, x1, y1, w] of Storm.segs) { const [ax, ay] = Storm.at(x0, y0, z), [bx, by] = Storm.at(x1, y1, z); if (ay < -40 && by < -40) continue; const n = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * d / px)); for (let i = 0; i < n; i++) R.push(Math.round(lerp(ax, bx, i / n) * d / px) * px, Math.round(lerp(ay, by, i / n) * d / px) * px, w * q); }
+    for (const [col, k, al] of [['#6a78ff', 5, 0.22], ['#a9c4ff', 2.6, 0.5], ['#ffffff', 1, 1]]) { c.globalAlpha = a * al; c.fillStyle = col; c.beginPath(); for (let i = 0; i < R.length; i += 3) { const w = Math.max(1, Math.round(R[i + 2] * 1.3 * k / px)) * px; c.rect(R[i] - (w >> 1), R[i + 1] - (w >> 1), w, w); } c.fill(); } c.globalAlpha = 1;
+  },
+  /* after a strike, small sparks of it run along the letters */
+  logoArcs(x0, y0, A, P) {
+    const B = Gfx.ok && Storm.bolt; if (!B || B.kind !== 'tower' || B.t > 0.75 || Storm.soft()) return; const c = this.x, r = RNG(1 + Math.floor(B.t * 16) + Storm.count * 40), h = Logo.big().height;
+    c.save(); c.shadowColor = '#7fb0ff'; c.shadowBlur = A * 3; c.fillStyle = B.t < 0.4 ? '#f4f8ff' : '#9cc4ff';
+    for (let i = 0; i < (B.t < 0.4 ? 4 : 2); i++) { let ax = r.int(4, P.w - 40), ay = r.int(2, h - 4); const n = r.int(9, 22); for (let k = 0; k < n; k++) { c.fillRect(x0 + ax * A, y0 + ay * A, A, A); ax += 1; ay = clamp(ay + r.int(-2, 2), 0, h); if (r() < 0.4) c.fillRect(x0 + ax * A, y0 + ay * A, A, A * 2); } }
+    c.restore();
   },
   /* a copy of a logo piece with a bright band where the sweep's edge crosses it (same slant as the
      sweep in the picture), whole art px wide so it stays crisp */
@@ -5634,6 +5682,390 @@ Object.assign(Ui, {
     return this.hit(id, bx, by, bw, bh, fn);
   }
 });
+
+/* ---- 17b_storm.js ---- */
+/* ===== STORM: the title's own place. The manor from outside, on its hill, on a night of thunder =====
+   (Jacob, Dec 26: "I think the title screen could use a rework. BT 1 had a great one. Lightning and
+   such.") Blackthorn 1's title was the house on the hill against the moon. This is that picture with
+   a third dimension and three times in it: one storm runs through 1893, now and 2193, and each time
+   lightning strikes the clock tower the hour comes loose and the house is in another of its times.
+   The change rolls outward from the strike. The girl at the gate changes with the house. Soot, on
+   his gatepost, does not. In the flash, and only then, a man in a top hat is standing somewhere.
+   It has its own scene, camera and lights, so nothing here touches the rooms of the game. */
+const STORM_ERA = {
+  '1893': {
+    top: '#101c52', mid: '#4a4796', hor: '#ff9c5e', cloud: '#272a62', cloudHi: '#b8789a', moon: '#fff0c8', fog: '#6a4a78', mist: '#d898a0',
+    hemi: ['#8a90e0', '#5a3448', 1.5], fill: ['#ffc8a0', 0.5], rim: ['#ffe2b8', 1.7], lamp: '#ffb050', wall: ['#8a6a62', '#a5837a', '#c4a594'], trim: '#d8bfa0', roof: ['#2e3560', '#3f4a80', '#5866a0'], grass: ['#2e4438', '#3f5a42', '#567550'], bark: '#3a2a30', lit: '#ffb648', girl: 'hester'
+  },
+  now: {
+    top: '#150b3e', mid: '#52288e', hor: '#e0609a', cloud: '#2a1756', cloudHi: '#8f62cc', moon: '#eef0ff', fog: '#54307a', mist: '#a884dc',
+    hemi: ['#8f78e8', '#38204e', 1.45], fill: ['#c0a8ff', 0.42], rim: ['#d8d0ff', 1.8], lamp: '#ff9a3c', wall: ['#4e4068', '#65547f', '#7f6c98'], trim: '#8d7aa8', roof: ['#241a44', '#33265c', '#483878'], grass: ['#2a2e48', '#38405a', '#4b5470'], bark: '#1d1430', lit: '#ffae3c', girl: 'juniper'
+  },
+  future: {
+    top: '#04183a', mid: '#2c4aa8', hor: '#e88ad8', cloud: '#0c2a58', cloudHi: '#5a98e0', moon: '#dcfaff', fog: '#3a5a98', mist: '#8cc4f0',
+    hemi: ['#78c4f0', '#1c4460', 1.5], fill: ['#a8e8ff', 0.45], rim: ['#c8f6ff', 1.8], lamp: '#5cf0e8', wall: ['#6c8298', '#879db0', '#a8bccb'], trim: '#cfe2ec', roof: ['#143a52', '#1d5068', '#2c6c84'], grass: ['#1c4a4c', '#28605c', '#3a7a6c'], bark: '#22384a', lit: '#8ff4ff', girl: 'wren'
+  }
+};
+const Storm = {
+  scene: null, cam: null, built: false, U: null, eras: {}, exp: 1,
+  bolt: null, shakeT: 0, hits: [], next: 1.0, sheet: 3, count: 0, spot: 0, manT: 0, sparks: [], startle: 0, soot: null,
+  CAMY: 1.75, CAMZ: 10,
+
+  /* ---- the shape of the ground ---- */
+  pathX(z) { const u = clamp(-z / 31, 0, 1); return 0.5 * u + 3.0 * Math.sin(u * TAU) * (0.5 + u * 0.7); },
+  ground(x, z) {
+    const u = clamp((-z - 5) / 24, 0, 1), up = u * u * (3 - 2 * u), side = 1 / (1 + Math.pow(Math.abs(x) / 25, 4)), back = z < -46 ? 1 - Math.min(1, (-46 - z) / 24) : 1;
+    const roll = (Math.sin(x * 0.31 + z * 0.2) + Math.sin(x * 0.13 - z * 0.27 + 2)) * 0.22 * clamp((Math.abs(x - this.pathX(z)) - 1.6) / 4, 0, 1) * clamp(-z / 6, 0, 1);
+    return up * 3.4 * side * back + roll - (1 - side) * 1.2 * u;
+  },
+
+  /* ---- small helpers for the model ---- */
+  uvK(g, u, v) { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); return g; },
+  gable(w, h, d) {   // a roof whose ridge runs along z, open underneath
+    const a = w / 2, b = d / 2, sl = Math.hypot(a, h), P = [], U = [], q = (p, u) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...p[i]); U.push(...u[i]); } };
+    q([[-a, 0, b], [0, h, b], [0, h, -b], [-a, 0, -b]].reverse(), [[0, 0], [0, sl], [d, sl], [d, 0]].reverse());
+    q([[a, 0, b], [0, h, b], [0, h, -b], [a, 0, -b]], [[0, 0], [0, sl], [d, sl], [d, 0]].map(e => e));
+    for (const s of [1, -1]) { const t = [[-a, 0, s * b], [a, 0, s * b], [0, h, s * b]], uv = [[0, 0], [w, 0], [w / 2, h]]; const o = s > 0 ? [0, 1, 2] : [0, 2, 1]; for (const i of o) { P.push(...t[i]); U.push(...uv[i]); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g;
+  },
+  hip(w, h, d, top) {   // a four-sided roof, cut flat at the top (top: 0 comes to a point)
+    const k = top || 0, a = w / 2, b = d / 2, c = a * k, e = b * k, P = [], U = [];
+    const S = [[[-a, 0, b], [a, 0, b], [c, h, e], [-c, h, e], w], [[a, 0, b], [a, 0, -b], [c, h, -e], [c, h, e], d], [[a, 0, -b], [-a, 0, -b], [-c, h, -e], [c, h, -e], w], [[-a, 0, -b], [-a, 0, b], [-c, h, e], [-c, h, -e], d], [[-c, h, e], [c, h, e], [c, h, -e], [-c, h, -e], 1]];
+    for (const [p, q, r, s, W] of S) for (const [v, u] of [[p, [0, 0]], [q, [W, 0]], [r, [W * (0.5 + k / 2), h * 1.3]], [p, [0, 0]], [r, [W * (0.5 + k / 2), h * 1.3]], [s, [W * (0.5 - k / 2), h * 1.3]]]) { P.push(...v); U.push(...u); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g;
+  },
+  tx(w, h, fn, o) { o = o || {}; const t = new THREE.CanvasTexture(bake(w, h, fn)); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; if (o.rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(o.rep, o.rep); } t.userData.keep = true; Gfx.track(t, w, h, false); return t; },
+  lam(hex, map, o) { return new THREE.MeshLambertMaterial(Object.assign({ color: new THREE.Color(hex), map: map || null }, o || {})); },
+  glow(hex, k, map) { const c = new THREE.Color(hex).multiplyScalar(k); return new THREE.MeshBasicMaterial({ color: c, map: map || null }); },
+
+  /* a bare tree (or one still in leaf), grown the same way every time */
+  tree(b, x, z, s, seed, bark, leaf) {
+    const r = RNG(seed), y0 = this.ground(x, z) - 0.2, up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const grow = (p, dir, len, rad, n) => {
+      const end = p.clone().addScaledVector(dir, len); q.setFromUnitVectors(up, dir); e.setFromQuaternion(q);
+      b.add(new THREE.CylinderGeometry(rad * 0.68, rad, len * 1.04, n > 3 ? 6 : 4, 1), bark, (p.x + end.x) / 2, (p.y + end.y) / 2, (p.z + end.z) / 2, { rx: e.x, ry: e.y, rz: e.z, cast: n > 2 });
+      if (leaf && n <= 3) for (let i = 0; i < 3; i++) b.add(new THREE.IcosahedronGeometry(s * (0.17 + r() * 0.17), 0), leaf[r.int(0, leaf.length - 1)], end.x + (r() - 0.5) * s * 0.8, end.y + (r() - 0.4) * s * 0.6, end.z + (r() - 0.5) * s * 0.7, { ry: r() * 3, rx: r() * 3, sy: 0.75 });
+      if (!n) return;
+      const k = n > 4 ? 2 : r() < 0.35 ? 3 : 2; for (let i = 0; i < k; i++) {
+        const a = r() * TAU, t = 0.35 + r() * 0.5, d2 = dir.clone().add(new THREE.Vector3(Math.cos(a) * t, 0.1 + r() * 0.25 - (n < 3 ? 0.2 : 0), Math.sin(a) * t * 0.6)).normalize();
+        grow(end, d2, len * (0.66 + r() * 0.2), rad * 0.62, n - 1);
+      }
+    };
+    grow(new THREE.Vector3(x, y0, z), new THREE.Vector3((r() - 0.5) * 0.25, 1, 0).normalize(), s * 1.7, s * 0.24, 5);
+  },
+
+  /* ---- the manor, in one of its times ---- */
+  house(era, g, spots) {
+    const E = STORM_ERA[era], b = new Builder(), T = this.T, now = era === 'now', fut = era === 'future', old = era === '1893', r = RNG(77);
+    const stone = this.lam('#ffffff', this.tx(64, 64, x => { Paint.stone(x, 64, 64, E.wall, 21); if (now) for (let i = 0; i < 26; i++) rect(x, i % 3 ? '#3a4a4e' : '#3a3054', r.int(0, 60), r.int(0, 60), r.int(1, 4), r.int(2, 9)); }, { rep: 0.22 }));
+    const roof = this.lam('#ffffff', this.tx(64, 64, x => { rect(x, E.roof[1], 0, 0, 64, 64); const q = RNG(31); for (let y = 0; y < 64; y += 8) { rect(x, E.roof[0], 0, y + 7, 64, 1); for (let i = (y / 8 & 1) * 4; i < 64; i += 8) { rect(x, E.roof[0], i, y, 1, 8); if (q() < 0.4) rect(x, q() < 0.5 ? E.roof[2] : shade(E.roof[1], -0.15), i + 1, y, 7, 7); if (now && q() < 0.05) rect(x, '#0d0a14', i + 1, y + 1, 7, 6); } } }, { rep: 0.3 }), { side: THREE.DoubleSide });
+    const trim = this.lam(E.trim), dark = this.lam('#1a1426'), iron = this.lam(fut ? '#5a7a8c' : '#241c34');
+    const edge = fut ? this.glow('#48e8f0', 1.7) : null;
+    const pane = (lit, arch) => this.tx(14, 22, x => {
+      const W = 14, H = 22, frame = shade(E.trim, -0.35); rect(x, frame, 0, 0, W, H);
+      if (lit) { for (let y = 2; y < H - 1; y++) rect(x, y < 7 ? '#ffffff' : y < 14 ? '#ffe0b0' : '#ffb870', 2, y, W - 4, 1); if (old) { rect(x, '#d86a48', 2, 2, 2, 17); rect(x, '#d86a48', W - 4, 2, 2, 17); } } else { rect(x, '#141030', 2, 2, W - 4, H - 3); rect(x, '#3b3a78', 3, 3, 2, 6); rect(x, '#2a2858', 8, 12, 3, 5); }
+      rect(x, frame, 6, 2, 1, H - 3); rect(x, frame, 2, 9, W - 4, 1); if (!fut) rect(x, frame, 2, 15, W - 4, 1);
+      if (arch) { rect(x, shade(E.wall[1], -0.1), 0, 0, 2, 2); rect(x, shade(E.wall[1], -0.1), W - 2, 0, 2, 2); rect(x, frame, 2, 2, 1, 1); rect(x, frame, W - 3, 2, 1, 1); }
+    });
+    const litM = this.glow(fut ? '#9ff6ff' : E.lit, fut ? 1.5 : 1.9, pane(true, true)), litM2 = this.glow(fut ? '#ffd9a0' : '#ff8e3c', 1.5, pane(true, true)), darkM = this.lam('#ffffff', pane(false, true)), board = this.lam('#6a5068');
+    // a window: x, y (its middle), the wall's z, width, height; now: most of the house is dark
+    let wn = 0; const litNow = new Set([2, 7, 13, 18, 22]);
+    const win = (x, y, z, w, h, o) => {
+      const k = wn++, on = o === 'lit' || (o !== 'dark' && (now ? litNow.has(k) : fut ? k % 5 !== 3 : k % 9 !== 7)), ry = o && o.ry || 0;
+      b.add(new THREE.PlaneGeometry(w, h), on ? (k % 4 === 1 ? litM2 : litM) : darkM, x, y, z + 0.04, { recv: false, ry });
+      b.add(new THREE.BoxGeometry(w + 0.3, 0.14, 0.3), trim, x, y - h / 2 - 0.07, z + 0.1);
+      if (on) spots.push({ x, y, z: z + 0.5, col: fut ? '#7fe8ff' : E.lit, s: 1.4 + w * 0.8, k: 0.35 });
+      else if (now && k % 4 === 0) for (const [dy, a] of [[-0.35, 0.12], [0.25, -0.1]]) b.add(new THREE.BoxGeometry(w + 0.35, 0.2, 0.08), board, x, y + dy * h * 0.8, z + 0.1, { rz: a });
+      return on;
+    };
+    const box = (w, h, d, m, x, y, z, o) => b.add(boxGeo(w, h, d), m, x, y, z, Object.assign({ cast: true }, o)), roofAt = (geo, x, y, z, o) => b.add(geo, roof, x, y, z, Object.assign({ cast: true }, o));
+    const cornice = (w, d, x, y, z) => { box(w + 0.4, 0.28, d + 0.4, trim, x, y, z); if (edge) b.add(boxGeo(w + 0.5, 0.09, d + 0.5), edge, x, y - 0.2, z, { recv: false }); };
+    const spike = (x, y, z, h) => { b.add(new THREE.ConeGeometry(0.09, h, 4), iron, x, y + h / 2, z); b.add(new THREE.SphereGeometry(0.14, 5, 4), iron, x, y + h * 0.3, z); };
+    // a plinth under everything
+    box(30.5, 2.2, 10, dark, 0.2, -1.0, -4.6); box(31, 0.5, 10.6, stone, 0.2, 0.2, -4.6);
+    // the main block, its two gables and its great roof
+    box(15.5, 6.2, 8, stone, 0.25, 3.3, -4.4); cornice(15.5, 8, 0.25, 6.5, -4.4);
+    roofAt(this.hip(16.4, 3.4, 9, 0.55), 0.25, 6.6, -4.4);
+    for (let i = 0; i <= 16; i++) spike(-4 + i * 0.53, 9.95, -1.95, 0.5);
+    for (const sx of [-4.9, 5.7]) {
+      box(4.2, 7.2, 1.6, stone, sx, 3.8, -0.4); roofAt(this.gable(5, 2.8, 4.4), sx, 7.4, -1.6); box(0.22, 0.22, 4.5, trim, sx, 10.15, -1.6); spike(sx, 10.1, 0.55, 1.0);
+      win(sx - 0.95, 2.3, 0.4, 1.1, 1.9); win(sx + 0.95, 2.3, 0.4, 1.1, 1.9); win(sx - 0.95, 5.2, 0.4, 1.1, 1.8); win(sx + 0.95, 5.2, 0.4, 1.1, 1.8);
+      b.add(new THREE.CircleGeometry(0.5, 8), now && sx > 0 ? darkM : litM2, sx, 8.3, 0.63, { recv: false }); b.add(new THREE.TorusGeometry(0.55, 0.1, 4, 8), trim, sx, 8.3, 0.62);
+    }
+    for (const x of [-2.1, 3.0]) { win(x, 2.3, -0.4, 0.9, 1.9); win(x, 5.2, -0.4, 0.9, 1.7); }
+    // the clock tower
+    box(4.0, 13.2, 4.0, stone, 0.5, 6.8, -1.4); for (const sx of [-1.95, 1.95]) for (const sz of [-1.95, 1.95]) box(0.5, 13.2, 0.5, trim, 0.5 + sx, 6.8, -1.4 + sz);
+    cornice(4.2, 4.2, 0.5, 7.2, -1.4); cornice(4.3, 4.3, 0.5, 13.4, -1.4);
+    roofAt(this.hip(5.2, 6.2, 5.2, 0.03), 0.5, 13.5, -1.4); for (const [sx, sz] of [[-2.1, 2.1], [2.1, 2.1], [-2.1, -2.1], [2.1, -2.1]]) roofAt(this.hip(0.8, 1.9, 0.8, 0), 0.5 + sx, 13.5, -1.4 + sz);
+    b.add(cylGeo(0.05, 0.1, 2.2, 5), iron, 0.5, 20.4, -1.4, { rz: now ? 0.1 : 0 }); b.add(new THREE.SphereGeometry(0.22, 6, 5), fut ? edge : trim, 0.5, 19.8, -1.4);
+    win(0.5, 5.6, 0.6, 1.2, 2.0, 'lit');
+    // the clock itself: thirteen marks
+    const face = this.tx(48, 48, x => { pxCircle(x, 24, 24, 23, fut ? '#06303e' : '#5a4020'); pxCircle(x, 24, 24, 21, fut ? '#0e5668' : now ? '#e8d6a0' : '#fff3cf'); for (let i = 0; i < 13; i++) { const a = -Math.PI / 2 + i / 13 * TAU, big = i === 0; pxCircle(x, Math.round(24 + Math.cos(a) * 17), Math.round(24 + Math.sin(a) * 17), big ? 2 : 1, fut ? '#c8fff8' : big ? '#c2322a' : '#3a2218'); } });
+    b.add(new THREE.CircleGeometry(1.45, 24), this.glow('#ffffff', fut ? 1.5 : 1.15, face), 0.5, 10.4, 0.66, { recv: false }); b.add(new THREE.TorusGeometry(1.5, 0.16, 6, 20), fut ? edge : trim, 0.5, 10.4, 0.66);
+    spots.push({ x: 0.5, y: 10.4, z: 1.3, col: fut ? '#50e8ff' : '#ffd890', s: 5.4, k: 0.42 });
+    // the wings and their turrets
+    box(6.5, 4.6, 7, stone, -10.4, 2.5, -4.6); cornice(6.5, 7, -10.4, 4.9, -4.6);
+    if (!fut) { roofAt(this.gable(7.4, 2.8, 7.4), -10.4, 5.0, -4.6, { ry: Math.PI / 2 }); }
+    box(5.8, 5.2, 7, stone, 10.9, 2.8, -4.6); cornice(5.8, 7, 10.9, 5.5, -4.6); roofAt(this.gable(7.4, 3.0, 6.6), 10.9, 5.6, -4.6, { ry: Math.PI / 2 });
+    for (const x of [-12.3, -10.4, -8.5]) win(x, 2.6, -1.1, 1.0, 2.0); for (const x of [9.3, 11.0, 12.6]) { win(x, 1.9, -1.1, 0.9, 1.6); win(x, 4.3, -1.1, 0.9, 1.3); }
+    for (const [x, R0, h, ch] of [[-14.2, 1.7, 7.6, 4.4], [14.6, 2.0, 9.6, 5.2]]) {
+      b.add(this.uvK(cylGeo(R0, R0, h, 8), 12, h), stone, x, h / 2, -2.6, { cast: true, ry: Math.PI / 8 }); b.add(cylGeo(R0 + 0.3, R0 + 0.15, 0.4, 8), trim, x, h, -2.6, { ry: Math.PI / 8 }); if (edge) b.add(cylGeo(R0 + 0.34, R0 + 0.34, 0.1, 8), edge, x, h - 0.3, -2.6, { recv: false, ry: Math.PI / 8 });
+      b.add(this.uvK(new THREE.ConeGeometry(R0 + 0.6, ch, 8), 12, ch), roof, x, h + 0.2 + ch / 2, -2.6, { cast: true, ry: Math.PI / 8, rz: now && x > 0 ? -0.05 : 0 }); spike(x, h + ch, -2.6, 1.2);
+      const zf = -2.6 + R0 * Math.cos(Math.PI / 8); win(x, h - 1.7, zf, 0.85, 1.6, x > 0 ? 'lit' : undefined); win(x, h - 4.6, zf, 0.8, 1.5);
+    }
+    // chimneys
+    for (const [x, y, h] of [[-9.2, 6.6, 3], [-6.6, 8.6, 3], [7.2, 8.6, 3.2], [12.2, 7.2, 2.8]]) { if (fut && x < -9) continue; box(0.9, h, 0.9, stone, x, y, -5.2, { rz: now && x > 7 && x < 8 ? 0.07 : 0 }); box(1.15, 0.25, 1.15, trim, x, y + h / 2, -5.2); if (old) this.smoke.push([x, y + h / 2, -5.2]); }
+    // the porch
+    for (let i = 0; i < 4; i++) box(4.6 - i * 0.5, 0.25, 0.6, trim, 0.5, 0.1 + i * 0.22, 2.9 - i * 0.45);
+    for (const sx of [-1.7, 1.7]) { b.add(cylGeo(0.2, 0.24, 3, 8), trim, 0.5 + sx, 2.3, 1.7, { cast: true }); } roofAt(this.gable(4.6, 1.4, 2.4), 0.5, 3.8, 1.5); box(4.4, 0.2, 2.2, trim, 0.5, 3.8, 1.5);
+    b.add(new THREE.PlaneGeometry(1.9, 2.7), this.glow(fut ? '#80f0ff' : '#ffb050', now ? 0.9 : 1.5, this.tx(20, 28, x => { rect(x, '#6a3a20', 0, 0, 20, 28); for (const q of [2, 11]) { rect(x, '#ffd890', q, 3, 7, 11); rect(x, '#8a4a28', q, 16, 7, 9); rect(x, '#6a3a20', q + 3, 3, 1, 11); } rect(x, '#2a1410', 9, 0, 2, 28); })), 0.5, 2.15, 0.68, { recv: false });
+    spots.push({ x: 0.5, y: 2.6, z: 2.6, col: E.lamp, s: 6, k: 0.55 });
+    if (now) { // ivy up the tower's side, pumpkins on the steps
+      const ivy = this.lam('#3c6a4a'), q = RNG(9); for (let i = 0; i < 70; i++) { const y = Math.pow(q(), 1.5) * 9; b.add(boxGeo(0.35 + q() * 0.4, 0.3 + q() * 0.4, 0.12), ivy, 2.5 - q() * (2.2 - y * 0.2), 0.6 + y, 0.68); }
+      for (const [x, z, s] of [[-2.2, 3.2, 0.42], [3.3, 3.3, 0.5], [2.6, 3.7, 0.32]]) this.pumpkin(b, x, 0.35, z, s, spots);
+    }
+    if (old) { // bunting from the tower to the gables, and a carriage at the door
+      const cols = ['#d8483a', '#ffd36b', '#4a9a8a'].map(h => this.glow(h, 0.55));
+      for (const s of [-1, 1]) for (let i = 1; i < 12; i++) { const u = i / 12, x = 0.5 + s * (2.1 + u * 3.6), y = 7.0 + u * 0.5 - Math.sin(u * Math.PI) * 1.1; b.add(new THREE.ConeGeometry(0.17, 0.42, 3), cols[i % 3], x, y, 0.95, { rx: Math.PI }); }
+      const X = 6.2, Z = 5.4, red = this.lam('#8e2a3c'); box(2.1, 1.3, 1.2, red, X, 1.45, Z); box(2.3, 0.16, 1.4, dark, X, 2.15, Z); box(0.8, 0.5, 0.05, litM2, X, 1.6, Z + 0.62); box(0.9, 0.16, 1.0, dark, X - 1.4, 1.2, Z);
+      for (const [dx, q] of [[-0.75, 0.42], [0.75, 0.55]]) b.add(new THREE.TorusGeometry(q, 0.07, 4, 12), iron, X + dx, 0.75, Z + 0.72);
+      const hz = this.lam('#6a4a3a'), hx = X - 3.3; box(1.3, 0.62, 0.45, hz, hx, 1.35, Z); box(0.35, 0.9, 0.35, hz, hx - 0.62, 1.85, Z, { rz: 0.5 }); box(0.55, 0.3, 0.3, hz, hx - 1.0, 2.25, Z, { rz: 0.35 }); for (const [dx, dz] of [[-0.5, -0.14], [-0.4, 0.14], [0.45, -0.14], [0.55, 0.14]]) box(0.14, 0.9, 0.14, hz, hx + dx, 0.65, Z + dz);
+      spots.push({ x: X - 1, y: 1.9, z: Z + 0.8, col: E.lamp, s: 2, k: 0.7 });
+    }
+    if (fut) { // the west wing's roof is a glass dome, with a ring of light round it
+      const gl = new THREE.MeshLambertMaterial({ color: new THREE.Color('#8fe8f8'), transparent: true, opacity: 0.32, emissive: new THREE.Color('#2ab8d0'), emissiveIntensity: 0.8, depthWrite: false });
+      const D = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 8, 0, TAU, 0, Math.PI / 2), gl); D.position.set(-10.4, 5, -4.6); g.add(D);
+      const W = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(3.24, 2)), new THREE.LineBasicMaterial({ color: new THREE.Color('#8ff8ff').multiplyScalar(1.3), transparent: true, opacity: 0.75 })); W.position.copy(D.position); g.add(W); spots.push({ x: -10.4, y: 6.6, z: -2, col: '#48d8e8', s: 8, k: 0.4 });
+    }
+    b.finish(g);
+    // the clock's hands and, in 2193, a ring of light turning round the spire
+    const hand = (l, w) => { const q = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(w, l, 0.06), this.glow(fut ? '#e0ffff' : '#1a0e14', fut ? 1.6 : 1)); m.position.y = l * 0.42; q.add(m); q.position.set(0.5, 10.4, 0.76); g.add(q); return q; };
+    const H = { m: hand(1.15, 0.13), h: hand(0.78, 0.19) };
+    if (fut) { const R = H.ring = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.07, 4, 26), edge); R.position.set(0.5, 15.2, -1.4); g.add(R); }
+    return H;
+  },
+  pumpkin(b, x, y, z, s, spots) {
+    const M = this.pm || (this.pm = [this.lam('#e87a28', null, { emissive: new THREE.Color('#a03a08'), emissiveIntensity: 0.5 }), this.glow('#ffd860', 2.2), this.lam('#4a6a30')]);
+    b.add(new THREE.SphereGeometry(s, 9, 7), M[0], x, y + s * 0.8, z, { sy: 0.82, cast: true }); b.add(cylGeo(s * 0.1, s * 0.16, s * 0.4, 5), M[2], x, y + s * 1.7, z, { rz: 0.2 });
+    for (const e of [-1, 1]) b.add(new THREE.CircleGeometry(s * 0.2, 3), M[1], x + e * s * 0.38, y + s * 0.98, z + s * 0.92, { recv: false, rz: Math.PI / 2, ry: e * 0.3 });
+    for (let i = -2; i <= 2; i++) b.add(new THREE.PlaneGeometry(s * 0.2, s * 0.16), M[1], x + i * s * 0.2, y + s * (0.5 + Math.abs(i) * 0.09), z + s * (0.99 - Math.abs(i) * 0.05), { recv: false, ry: i * 0.18 });
+    spots.push({ x, y: y + s * 0.8, z: z + s + 0.1, col: '#ff9a30', s: s * 4.6, k: 0.6, flick: 1 });
+  },
+
+  /* ---- everything in front of the house: the drive, its lamps, trees, stones ---- */
+  grounds(era, g, spots) {
+    const E = STORM_ERA[era], b = new Builder(), now = era === 'now', fut = era === 'future', old = era === '1893';
+    const turf = this.lam('#ffffff', this.tx(64, 64, x => { Paint.noise(x, 64, 64, E.grass[1], 0.24, 5); const r = RNG(8); for (let i = 0; i < 160; i++) rect(x, r() < 0.5 ? E.grass[0] : E.grass[2], r.int(0, 62), r.int(0, 60), 1, r.int(1, 3)); }, { rep: 0.5 }));
+    const land = new THREE.PlaneGeometry(150, 84, 75, 56); land.rotateX(-Math.PI / 2); land.translate(0, 0, -32); { const p = land.attributes.position, u = land.attributes.uv; for (let i = 0; i < p.count; i++) { const q = p.getX(i) / 75, x = 40 * q + 110 * q * q * q, z = p.getZ(i); p.setX(i, x); p.setY(i, this.ground(x, z)); u.setXY(i, x, z); } land.computeVertexNormals(); }
+    const L = new THREE.Mesh(land, turf); L.receiveShadow = true; g.add(L);
+    // the drive, winding up from the gate: wet, so it takes the light
+    const wet = new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.15, map: this.tx(32, 32, x => { Paint.stone(x, 32, 32, fut ? ['#2a5a6c', '#3c7488', '#5a94a4'] : old ? ['#6a4e5c', '#8a6a74', '#a88a8e'] : ['#443660', '#5c4c7c', '#786698'], 4); }, { rep: 0.9 }) });
+    const P = [], U = [], N = 70; for (let i = 0; i < N; i++) { const z0 = 9 - i / N * 37.6, z1 = 9 - (i + 1) / N * 37.6, q = z => { const w = 1.25 + clamp(-z / 31, 0, 1) * 0.9, c = this.pathX(z); return [[c - w, this.ground(c, z) + 0.05, z], [c + w, this.ground(c, z) + 0.05, z]]; }, [a, c] = q(z0), [d, e] = q(z1); for (const v of [a, c, e, a, e, d]) { P.push(...v); U.push(v[0], -v[2]); } }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); pg.computeVertexNormals(); const pm = new THREE.Mesh(pg, wet); pm.receiveShadow = true; g.add(pm);
+    if (fut) for (const s of [-1, 1]) for (let i = 0; i < 30; i++) { const z = 3 - i * 1.05, c = this.pathX(z), w = 1.35 + clamp(-z / 31, 0, 1) * 0.9; b.add(boxGeo(0.12, 0.05, 0.5), this.strip || (this.strip = this.glow('#48e8f0', 1.4)), c + s * w, this.ground(c, z) + 0.07, z, { recv: false }); }
+    // lamps up the drive
+    const post = this.lam(fut ? '#c8dce4' : '#2a2038'), bulb = this.glow(E.lamp, 2.2);
+    [5, 10, 15.5, 21, 26.5].forEach((z, i) => {
+      const s = i % 2 ? -1 : 1, x = this.pathX(-z) + s * (2.0 + i * 0.22), y = this.ground(x, -z); if (now && i === 2) { b.add(cylGeo(0.06, 0.09, 1.4, 5), post, x, y + 0.6, -z, { rz: 0.3 }); return; }
+      if (fut) { b.add(new THREE.SphereGeometry(0.24, 8, 6), bulb, x, y + 2.1, -z, { recv: false }); b.add(new THREE.TorusGeometry(0.42, 0.04, 4, 12), post, x, y + 2.1, -z, { rx: 1.3 }); }
+      else { b.add(cylGeo(0.06, 0.1, 2.2, 6), post, x, y + 1.1, -z, { cast: true }); b.add(boxGeo(0.36, 0.5, 0.36), bulb, x, y + 2.45, -z, { recv: false }); b.add(this.hip(0.6, 0.34, 0.6, 0.1), post, x, y + 2.7, -z); b.add(boxGeo(0.46, 0.08, 0.46), post, x, y + 2.18, -z); }
+      spots.push({ x, y: y + (fut ? 2.1 : 2.45), z: -z + 0.3, col: E.lamp, s: 3.2, k: 0.75, flick: fut ? 0 : 1 }); spots.push({ x, y: y + 0.12, z: -z + 0.5, col: E.lamp, s: 3.4, k: 0.2 });
+    });
+    // trees either side: in leaf in 1893, bare now, clipped neat in 2193
+    const bark = this.lam(E.bark), leaf = old ? ['#c8602c', '#e08a34', '#a8442c'].map(h => this.lam(h)) : null;
+    if (!fut) for (const [x, z, s, q] of [[-9.6, -4, 1.65, 4], [old ? 12.4 : 10.6, -5.5, 1.75, 12], [-17, -14, 1.5, 21], [19, -15, 1.6, 33], [-8.2, -21, 0.95, 8], [28, -26, 1.5, 17], [-29, -27, 1.6, 6]]) this.tree(b, x, z, s, q, bark, leaf);
+    else { const top = this.lam('#2c8a74'), band = this.glow('#48f0c8', 1.1); for (const [x, z, s] of [[-9.6, -4, 1.7], [10.4, -5.5, 1.9], [-17, -14, 1.9], [19, -15, 2.0], [-8.2, -21, 1.1], [9.5, -19, 1.1], [28, -26, 2], [-29, -27, 2]]) { const y = this.ground(x, z); b.add(cylGeo(0.12 * s, 0.16 * s, 1.2 * s, 6), bark, x, y + 0.5 * s, z); for (let i = 0; i < 3; i++) { b.add(new THREE.ConeGeometry((1.15 - i * 0.28) * s, 1.7 * s, 7), top, x, y + (1.7 + i * 1.0) * s, z, { cast: true, ry: i }); b.add(new THREE.TorusGeometry((1.1 - i * 0.28) * s, 0.035 * s, 4, 14), band, x, y + (0.9 + i * 1.0) * s, z, { rx: Math.PI / 2, recv: false }); } } }
+    if (now) { const st = this.lam('#7a7296'), r = RNG(14); for (const [x, z] of [[-5.2, -3.2], [-6.9, -5.6], [-4.8, -7.4], [-8.4, -8.8], [6.3, -3.6], [7.9, -7.2], [5.6, -8.4]]) { const y = this.ground(x, z), h = 0.7 + r() * 0.4, a = (r() - 0.5) * 0.3; b.add(boxGeo(0.62, h, 0.18), st, x, y + h / 2, z, { rz: a, cast: true }); b.add(cylGeo(0.31, 0.31, 0.18, 10), st, x - Math.sin(a) * h * 0.5, y + h, z, { rx: Math.PI / 2, cast: true }); } }
+    b.finish(g);
+    // hills behind, in the mist
+    for (const [z, h, seed, k] of [[-62, 7.5, 3, 0.5], [-84, 13, 9, 0.8]]) { const r = RNG(seed), A = []; let y = h * 0.6; for (let i = 0; i <= 90; i++) { y = h * (0.55 + 0.3 * Math.sin(i * 0.17 + seed) + 0.16 * Math.sin(i * 0.41 + seed * 2)) + (r() < 0.5 ? r() * 1.5 : 0); A.push(y); }
+      const s = new THREE.Shape(); s.moveTo(-160, -12); A.forEach((v, i) => s.lineTo(-160 + i * 320 / 90, v)); s.lineTo(160, -12); const c = new THREE.Color(E.roof[0]).lerp(new THREE.Color(E.fog), k); const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: c, fog: false })); m.position.z = z; m.scale.x = 1.9; g.add(m); (this.ridges = this.ridges || []).push({ m: m.material, c: c.clone() }); }
+  },
+
+  /* ---- the gate, right in front of us. Built round x = 0 with its posts at +-1; `put` spreads them ---- */
+  gate(era, g, side) {
+    const E = STORM_ERA[era], b = new Builder(), now = era === 'now', fut = era === 'future', s = side;
+    const stone = this.lam('#ffffff', this.tx(32, 64, x => Paint.stone(x, 32, 64, E.wall, 6), { rep: 1 })), cap = this.lam(E.trim), iron = this.lam(fut ? '#8ac8d8' : '#3a2c50');
+    b.add(boxGeo(0.95, 2.3, 0.95), stone, 0, 1.15, 0, { cast: true }); b.add(boxGeo(1.2, 0.2, 1.2), cap, 0, 2.35, 0, { cast: true }); b.add(boxGeo(1.05, 0.22, 1.05), cap, 0, 0.1, 0);
+    b.add(boxGeo(0.98, 0.12, 0.98), fut ? this.strip : cap, 0, 1.95, 0, { recv: false });
+    // the wall running off to the side, with railings on it
+    b.add(boxGeo(30, 0.85, 0.5), stone, s * 15.4, 0.42, 0, { cast: true }); b.add(boxGeo(30, 0.12, 0.66), cap, s * 15.4, 0.9, 0);
+    for (let i = 0; i < 70; i++) { const x = s * (0.8 + i * 0.42), h = 1.0 + (i % 4 === 0 ? 0.18 : 0), a = now && i % 7 === 5 ? 0.2 : 0; b.add(cylGeo(0.035, 0.035, h, 4), iron, x, 0.95 + h / 2, 0, { rz: a }); if (!fut) b.add(new THREE.ConeGeometry(0.075, 0.2, 4), iron, x - Math.sin(a) * h * 0.5, 1.02 + h, 0, { rz: a }); } b.add(boxGeo(30, 0.06, 0.06), fut ? this.strip : iron, s * 15.4, 1.72, 0);
+    // its half of the gate, swung open toward the house
+    if (!fut) { const a = s * (now ? 0.95 : 1.2), W = 1.7; for (let i = 0; i <= 6; i++) { const u = i / 6 * W, h = 1.75 + Math.sin((1 - i / 6) * Math.PI / 2) * 0.55; b.add(cylGeo(0.035, 0.035, h, 4), iron, -s * (0.45 + Math.cos(a) * u), h / 2 + 0.1, -Math.abs(Math.sin(a)) * u); b.add(new THREE.ConeGeometry(0.07, 0.2, 4), iron, -s * (0.45 + Math.cos(a) * u), h + 0.18, -Math.abs(Math.sin(a)) * u); } for (const y of [0.4, 1.5]) b.add(boxGeo(W, 0.07, 0.07), iron, -s * (0.45 + Math.cos(a) * W / 2), y, -Math.abs(Math.sin(a)) * W / 2, { ry: s * Math.abs(a) }); }
+    const spots = []; if (s < 0) { // the west post carries this time's own light; the east one carries Soot
+      if (now) this.pumpkin(b, 0, 2.42, 0, 0.46, spots);
+      else if (fut) { b.add(new THREE.SphereGeometry(0.34, 12, 9), this.glow(E.lamp, 2.0), 0, 3.0, 0, { recv: false }); b.add(new THREE.TorusGeometry(0.56, 0.05, 4, 16), cap, 0, 3.0, 0, { rx: 1.2 }); spots.push({ x: 0, y: 3, z: 0.4, col: E.lamp, s: 3.4, k: 0.35 }); }
+      else { b.add(boxGeo(0.5, 0.7, 0.5), this.glow(E.lamp, 2.0), 0, 2.85, 0, { recv: false }); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add(boxGeo(0.07, 0.8, 0.07), iron, dx * 0.27, 2.85, dz * 0.27); b.add(this.hip(0.8, 0.42, 0.8, 0.12), iron, 0, 3.22, 0); spots.push({ x: 0, y: 2.85, z: 0.4, col: E.lamp, s: 4.2, k: 0.75, flick: 1 }); }
+    }
+    b.finish(g); return spots;
+  },
+
+  /* ---- the lot ---- */
+  build() {
+    if (this.built) return; this.built = true; this.smoke = [];
+    const S0 = this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.5, 200);
+    S0.fog = new THREE.Fog(0x503070, 22, 118);
+    // a soft noise that tiles, for the clouds, the mist and the moon's face
+    const n = 128, nc = bake(n, n, x => { const im = x.createImageData(n, n), r = RNG(41), G = [4, 8, 16, 32].map(q => { const a = []; for (let i = 0; i < q * q; i++) a.push(r()); return [q, a]; }); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0, k = 0.53; for (const [q, a] of G) { const u = i / n * q, w = j / n * q, x0 = u | 0, y0 = w | 0, fx = smooth(u - x0), fy = smooth(w - y0), at = (p, s) => a[(s % q) * q + p % q]; v += k * lerp(lerp(at(x0, y0), at(x0 + 1, y0), fx), lerp(at(x0, y0 + 1), at(x0 + 1, y0 + 1), fx), fy); k *= 0.5; } const c = Math.round(clamp(v, 0, 1) * 255), o = (j * n + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = c; im.data[o + 3] = 255; } x.putImageData(im, 0, 0); });
+    const nt = new THREE.CanvasTexture(nc); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearFilter; nt.generateMipmaps = false; nt.userData.keep = true; Gfx.track(nt, n, n, false);
+    const col = () => ({ value: new THREE.Color() }), U = this.U = { tN: { value: nt }, uT: { value: 0 }, uF: { value: 0 }, uHit: { value: new THREE.Vector2(0, 60) }, uMoon: { value: new THREE.Vector3(24, 40, 12) }, cTop: col(), cMid: col(), cHor: col(), cCl: col(), cHi: col(), cMoon: col(), cMist: col(), uStorm: { value: 0 } };
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(760, 260), new THREE.ShaderMaterial({
+      uniforms: U, depthWrite: false, vertexShader: 'varying vec2 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xy; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform sampler2D tN; uniform float uT, uF, uStorm; uniform vec2 uHit; uniform vec3 uMoon, cTop, cMid, cHor, cCl, cHi, cMoon; varying vec2 vP;
+        float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        void main(){
+          float y = clamp(vP.y / 100.0, 0.0, 1.0);
+          vec3 c = mix(mix(cHor, cMid, smoothstep(0.0, 0.3, y)), cTop, smoothstep(0.24, 0.8, y));
+          // stars, where the cloud lets them through
+          vec2 g = vP * 0.55, id = floor(g), f = fract(g) - 0.5; float h = h2(id), st = step(0.93, h) * smoothstep(0.24, 0.1, max(abs(f.x), abs(f.y))) * smoothstep(0.12, 0.4, y);
+          c += vec3(0.85, 0.9, 1.0) * st * (0.6 + 0.4 * sin(uT * (1.0 + h * 3.0) + h * 40.0));
+          // the moon
+          vec2 md = (vP - uMoon.xy) / uMoon.z; float r = length(md);
+          float cr = texture2D(tN, md * 0.23 + 0.31).r, disc = smoothstep(1.0, 0.97, r);
+          vec3 m = cMoon * (1.25 - 0.55 * smoothstep(0.5, 0.56, cr) - 0.22 * smoothstep(0.4, 0.44, texture2D(tN, md * 0.4 + 0.7).r) - 0.25 * smoothstep(0.7, 1.0, r));
+          c = mix(c, m, disc); c += cMoon * (0.26 * exp(-max(r - 1.0, 0.0) * 2.2) + 0.09 * exp(-max(r - 1.0, 0.0) * 0.5)) * (1.0 - disc);
+          // three banks of cloud, in flat steps like cut paper
+          float ml = exp(-max(r - 0.6, 0.0) * 0.5), fl = uF * (0.45 + 1.5 * exp(-length((vP - uHit) * vec2(0.8, 1.2)) * 0.022));
+          for (int i = 0; i < 3; i++) { float k = float(i); vec2 p = vP * vec2(0.0019, 0.0062) * (1.0 + k * 0.4) + vec2(uT * (0.0016 + k * 0.0014) + k * 0.37 + 0.12, k * 0.31 + 0.05);
+            float d = texture2D(tN, p).r * 0.86 + texture2D(tN, p * 3.1 + vec2(uT * 0.002, 0.0)).r * 0.16;
+            float cov = 0.56 - 0.012 * k + 0.1 * smoothstep(0.3, 0.05, y) - 0.1 * smoothstep(0.55, 0.9, y) + 0.42 * exp(-r * r * 0.75);
+            float a = smoothstep(cov, cov + 0.01, d), hi = smoothstep(cov + 0.022, cov + 0.034, d), hh = smoothstep(cov + 0.07, cov + 0.09, d);
+            vec3 q = mix(cHi, cCl, 0.45 + 0.4 * hi + 0.15 * hh) * (0.62 + k * 0.16); q += cMoon * 0.3 * ml * (1.0 - hi); q = mix(q, cHor, 0.35 * smoothstep(0.3, 0.0, y));
+            q += vec3(0.62, 0.7, 1.0) * fl * (0.72 - 0.42 * hi - 0.16 * hh);
+            c = mix(c, q, a * (0.93 - 0.12 * k)); }
+          c += vec3(0.24, 0.3, 0.62) * fl * 0.2;
+          gl_FragColor = vec4(c, 1.0); }` }));
+    sky.position.set(0, 90, -112); sky.renderOrder = -5; S0.add(sky);
+    // lights: a fixed set, so no shader recompiles
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x404040, 1); this.rim = new THREE.DirectionalLight(0xffffff, 1.6); this.rim.position.set(34, 40, -60); this.fill = new THREE.DirectionalLight(0xffffff, 0.4); this.fill.position.set(-14, 16, 30);
+    const f = this.flash = new THREE.DirectionalLight(0xcfdcff, 0); f.position.set(-16, 30, 12); f.target.position.set(0, 2, -20); f.castShadow = true; f.shadow.mapSize.set(1024, 1024); Object.assign(f.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 1, far: 110 }); f.shadow.bias = -0.002; f.shadow.normalBias = 0.08; f.shadow.autoUpdate = false;
+    this.lamp = new THREE.PointLight(0xffb060, 14, 9, 1.6); this.door = new THREE.PointLight(0xffb060, 60, 20, 1.6); this.near = new THREE.PointLight(0xffe0c0, 5, 7, 1.5);
+    S0.add(this.hemi, this.rim, this.fill, f, f.target, this.lamp, this.door, this.near);
+    // the hill and house, once for each time
+    this.lot = new THREE.Group(); S0.add(this.lot); const HZ = -31;
+    for (const era of ERAS) {
+      const g = new THREE.Group(), hg = new THREE.Group(), spots = [], hs = []; const H = this.house(era, hg, hs); hg.position.set(0, this.ground(0, HZ) - 0.1, HZ); g.add(hg);
+      for (const q of hs) spots.push(Object.assign({}, q, { house: 1 })); this.grounds(era, g, spots);
+      const gw = new THREE.Group(), ge = new THREE.Group(); const gs = this.gate(era, gw, -1); this.gate(era, ge, 1); g.add(gw, ge);
+      const fig = makeFigure(STORM_ERA[era].girl, { blobW: 16 }); if (fig) { fig.inner.scale.y = 1; fig.addTo(g); }
+      this.eras[era] = { g, hg, H, spots, gs, gw, ge, fig }; g.visible = false; this.lot.add(g);
+    }
+    const so = this.soot = makeFigure('soot', { blob: false }); if (so) { so.inner.scale.y = 1; so.addTo(S0); if (so.blob) so.blob.visible = false; }
+    // the man in the flash: a shape cut out of the night, nothing more
+    const mn = makeFigure('lately'); if (mn) { mn.inner.scale.y = 1; const k = new THREE.MeshBasicMaterial({ color: 0x050308, fog: false }); mn.root.traverse(o => { if (o.isMesh) { o.material = k; o.castShadow = false; } }); const M = this.man = new THREE.Group(); M.add(mn.mesh); mn.mesh.position.set(0, 0, 0); this.manF = mn;
+      const hat = new THREE.Mesh(cylGeo(0.3, 0.27, 0.62, 10), k), br = new THREE.Mesh(cylGeo(0.5, 0.5, 0.07, 12), k); hat.position.y = 2.65; br.position.y = 2.36; M.add(hat, br); M.visible = false; S0.add(M); }
+    // glowing spots: one cloud of points for every lamp, window and pumpkin
+    const N = 96, hg2 = new THREE.BufferGeometry(); for (const [k, q] of [['position', 3], ['aCol', 3], ['aSize', 1]]) hg2.setAttribute(k, new THREE.BufferAttribute(new Float32Array(N * q), q));
+    this.halo = new THREE.Points(hg2, new THREE.ShaderMaterial({ uniforms: { uPx: { value: 100 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec3 aCol; attribute float aSize; uniform float uPx; varying vec3 vC; void main(){ vC = aCol; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = min(500.0, aSize * uPx / -p.z); }', fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0, a = max(0.0, 1.0 - d); gl_FragColor = vec4(vC * (a * a * 0.6 + a * a * a * a * 0.5), 1.0); }' })); this.halo.frustumCulled = false; this.halo.renderOrder = 6; S0.add(this.halo);
+    // mist lying in the hollows
+    this.mists = [[-4.5, 1.7, 0.34], [-13, 3.0, 0.42], [-23, 4.6, 0.5], [-52, 9, 0.75]].map(([z, h, a], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(320, h * 2), new THREE.ShaderMaterial({ uniforms: { tN: U.tN, uT: U.uT, uF: U.uF, cMist: U.cMist, uA: { value: a }, uI: { value: i } }, transparent: true, depthWrite: false, vertexShader: 'varying vec2 vU; varying float vX; void main(){ vU = uv; vX = position.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform sampler2D tN; uniform float uT, uF, uA, uI; uniform vec3 cMist; varying vec2 vU; varying float vX; void main(){ float n = texture2D(tN, vec2(vX * 0.012 + uT * (0.006 + uI * 0.002) + uI * 0.3, vU.y * 0.3 + uI * 0.4)).r, m = texture2D(tN, vec2(vX * 0.03 - uT * 0.008, vU.y * 0.5)).r; float a = smoothstep(0.34, 0.75, n * 0.7 + m * 0.4) * smoothstep(1.0, 0.45, vU.y) * smoothstep(0.0, 0.3, vU.y); gl_FragColor = vec4(cMist * (0.62 + uF * 0.35), a * uA); }' })); m.position.set(0, this.ground(0, z) + h * 0.55 - (i === 3 ? 3 : 0), z); m.renderOrder = 3 + i * -0.1; S0.add(m); return m; });
+    // rain, its splashes, and leaves on the wind: all moved by the graphics chip
+    { const R = RNG(5), n0 = 620, p = [], e = []; for (let i = 0; i < n0; i++) { const x = (R() - 0.5) * 34, y = R() * 18, z = 6.5 - Math.pow(R(), 0.7) * 26, v = 17 + R() * 8; for (const k of [0, 1]) { p.push(x, y, z); e.push(k, v); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aE', new THREE.Float32BufferAttribute(e, 2));
+      const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { uT: U.uT, uF: U.uF, cMist: U.cMist }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec2 aE; uniform float uT; varying float vA; void main(){ vec3 p = position; float y = mod(p.y - uT * aE.y, 18.0); p.x += (18.0 - y) * -0.16 + aE.x * -0.085; p.y = y - 1.0 + aE.x * -0.55; vA = 1.0 - aE.x * 0.7; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }', fragmentShader: 'uniform float uF; uniform vec3 cMist; varying float vA; void main(){ gl_FragColor = vec4((cMist * 0.5 + vec3(0.2)) * (0.36 + uF * 0.9) * vA, 1.0); }' })); m.frustumCulled = false; m.renderOrder = 7; S0.add(m); }
+    { const R = RNG(6), p = [], q = []; for (let i = 0; i < 150; i++) { p.push(0, 0, 0); q.push(R(), R(), R()); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(q, 3));
+      this.splash = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uT: U.uT, uPx: this.halo.material.uniforms.uPx, cMist: U.cMist, uF: U.uF }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec3 aR; uniform float uT, uPx; varying float vK; float h(float n){ return fract(sin(n) * 43758.5453); } void main(){ float t = uT * 2.6 + aR.x * 7.0, c = floor(t); vK = fract(t); vec3 p = vec3((h(c + aR.y * 91.0) - 0.5) * 15.0, 0.12, 5.0 - h(c * 1.7 + aR.z * 57.0) * 11.0); vec4 q = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = (0.05 + vK * 0.16) * uPx / -q.z; }', fragmentShader: 'uniform vec3 cMist; uniform float uF; varying float vK; void main(){ vec2 p = (gl_PointCoord - 0.5) * vec2(2.0, 5.0); float r = length(p); if (r > 1.0 || r < 0.5) discard; gl_FragColor = vec4((cMist * 0.6 + 0.2) * (1.0 - vK) * (0.5 + uF), 1.0); }' })); this.splash.frustumCulled = false; this.splash.renderOrder = 5; S0.add(this.splash); }
+    { const R = RNG(16), p = [], q = []; for (let i = 0; i < 46; i++) { p.push((R() - 0.5) * 30, R() * 9, 4 - R() * 18); q.push(R(), R()); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(q, 2));
+      this.leaves = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uT: U.uT, uPx: this.halo.material.uniforms.uPx, uC: col(), uC2: col() }, vertexShader: 'attribute vec2 aR; uniform float uT, uPx; varying float vR, vS; void main(){ vec3 p = position; float s = 2.2 + aR.x * 2.4; p.x = mod(p.x - uT * s + 15.0, 30.0) - 15.0; p.y = 0.3 + mod(p.y - uT * (0.35 + aR.y * 0.5) + sin(uT * 1.7 + aR.x * 20.0) * 0.8, 9.0); vR = aR.y; vS = uT * (3.0 + aR.x * 4.0) + aR.y * 6.0; vec4 q = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = (0.13 + aR.x * 0.09) * uPx / -q.z; }', fragmentShader: 'uniform vec3 uC, uC2; varying float vR, vS; void main(){ vec2 p = gl_PointCoord - 0.5; float c = cos(vS), s = sin(vS); p = mat2(c, -s, s, c) * p; if (abs(p.x) + abs(p.y) * 2.0 > 0.45) discard; gl_FragColor = vec4(mix(uC, uC2, step(0.5, vR)), 1.0); }' })); this.leaves.frustumCulled = false; S0.add(this.leaves); }
+    // smoke from the chimneys of 1893
+    this.puffs = []; { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color('#9a86b8'), transparent: true, opacity: 0.3, map: softPool(), alphaMap: softPool(), depthWrite: false }); this.smoke.forEach((c, i) => { for (let k = 0; k < 4; k++) { const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); q.userData = { c, k: k / 4 + i * 0.13 }; this.eras['1893'].hg.add(q); this.puffs.push(q); } }); }
+    // bats; in 2193, three small drones with their lamps on
+    const bm = new THREE.MeshBasicMaterial({ color: 0x0a0616, side: THREE.DoubleSide, fog: false }), wing = s => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.12, 0, s * 0.9, 0.34, 0, s * 0.55, -0.16, 0, 0, 0.12, 0, s * 0.55, -0.16, 0, 0, -0.18, 0, s * 0.9, 0.34, 0, s * 1.25, -0.1, 0, s * 0.55, -0.16, 0], 3)); return q; };
+    this.bats = []; for (let i = 0; i < 6; i++) { const q = new THREE.Group(), L = new THREE.Mesh(wing(-1), bm), R = new THREE.Mesh(wing(1), bm), B = new THREE.Mesh(new THREE.SphereGeometry(0.17, 5, 4), bm); B.scale.y = 1.5; q.add(L, R, B); q.userData = { L, R, i }; q.visible = false; S0.add(q); this.bats.push(q); }
+    this.drones = []; { const sh = this.lam('#d0e4ec'), eye = this.glow('#7ff6ff', 2), cone = new THREE.MeshBasicMaterial({ color: new THREE.Color('#48d8e8'), transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); for (let i = 0; i < 3; i++) { const q = new THREE.Group(), a = new THREE.Mesh(new THREE.SphereGeometry(0.42, 9, 6), sh), e = new THREE.Mesh(new THREE.SphereGeometry(0.2, 7, 5), eye), t = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 4, 14), sh), c = new THREE.Mesh(new THREE.ConeGeometry(1.5, 5, 12, 1, true), cone); a.scale.y = 0.65; e.position.set(0, -0.12, 0.3); t.rotation.x = Math.PI / 2; c.position.y = -2.7; q.add(a, e, t, c); this.eras.future.g.add(q); this.drones.push(q); } }
+    // the lightning: a ribbon, cut again for every strike
+    const MAXV = 6 * 420, lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXV * 3), 3)); lg.setDrawRange(0, 0);
+    this.boltM = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 3.8, 5.2), transparent: true, opacity: 1, fog: false, side: THREE.DoubleSide, depthWrite: false })); this.boltM.frustumCulled = false; this.boltM.visible = false; this.boltM.renderOrder = 2; S0.add(this.boltM);
+  },
+
+  /* ---- lightning ---- */
+  cut(ax, ay, bx, by, z, w) {
+    const pos = this.boltM.geometry.attributes.position, P = pos.array; let n = 0; const S = this.segs = [];
+    const seg = (x0, y0, x1, y1, a, b) => { if (n + 18 > P.length) return; S.push([x0, y0, x1, y1, a]); const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, px = -dy / l, py = dx / l; for (const [x, y] of [[x0 + px * a, y0 + py * a], [x0 - px * a, y0 - py * a], [x1 - px * b, y1 - py * b], [x0 + px * a, y0 + py * a], [x1 - px * b, y1 - py * b], [x1 + px * b, y1 + py * b]]) { P[n++] = x; P[n++] = y; P[n++] = z; } };
+    const line = (x0, y0, x1, y1, w0, w1, depth) => {
+      let L = [[x0, y0], [x1, y1]], amp = Math.hypot(x1 - x0, y1 - y0) * 0.13;
+      while (L.length < (depth ? 17 : 65)) { const M = [L[0]]; for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], [c, d] = L[i], q = (Math.random() - 0.5) * 2 * amp, l = Math.hypot(c - a, d - b) || 1; M.push([(a + c) / 2 - (d - b) / l * q, (b + d) / 2 + (c - a) / l * q], L[i]); } L = M; amp *= 0.54; }
+      for (let i = 1; i < L.length; i++) { const u = i / L.length; seg(L[i - 1][0], L[i - 1][1], L[i][0], L[i][1], lerp(w0, w1, u - 1 / L.length), lerp(w0, w1, u));
+        if (depth < 2 && i > L.length * 0.1 && i < L.length * 0.86 && Math.random() < (depth ? 0.1 : 0.1)) { const s = Math.random() < 0.5 ? -1 : 1, len = Math.hypot(x1 - x0, y1 - y0) * (0.16 + Math.random() * 0.22), a = Math.atan2(y1 - y0, x1 - x0) + s * (0.35 + Math.random() * 0.6); line(L[i][0], L[i][1], L[i][0] + Math.cos(a) * len, L[i][1] + Math.sin(a) * len, w0 * 0.5, w0 * 0.1, depth + 1); } }
+    };
+    line(ax, ay, bx, by, w, w * 0.6, 0); this.boltM.geometry.setDrawRange(0, n / 3); pos.needsUpdate = true;
+  },
+  /* kind: 'tower' hits the rod; 'far' comes down behind the hills; 'at' comes down where a finger touched */
+  strike(kind, o) {
+    if (!this.built || (this.bolt && this.bolt.t < 0.9)) return false; o = o || {};
+    const k = this.k, h = this.eras[Game.title.era].hg, z = kind === 'tower' ? h.position.z + -1.4 * k : -58, d = this.CAMZ - z, top = this.CAMY + d * this.tan * 2.4;
+    let bx, by; if (kind === 'tower') { bx = 0.5 * k; by = h.position.y + 21.4 * k; } else { bx = o.x !== undefined ? o.x * d : (Math.random() - 0.5) * d * this.tan * Gfx.lowW / Gfx.lowH * 1.7; by = o.y !== undefined ? this.CAMY + o.y * d : this.CAMY + 2 + Math.random() * 6; }
+    const ax = bx + (Math.random() - 0.5) * d * 0.5; this.bolt = { t: 0, kind, a: [ax, top, bx, by, z, d * (kind === 'tower' ? 0.0075 : 0.0045)], re: false, k: kind === 'tower' ? 1 : 0.62 };
+    this.cut(...this.bolt.a); const f = 122 / d; this.U.uHit.value.set((ax * 0.4 + bx * 0.6) * f, this.CAMY + (top * 0.35 + by * 0.65 - this.CAMY) * f);
+    this.flash.position.set(bx * 0.5 + (bx > 0 ? 12 : -12), 26, 14); this.flash.shadow.needsUpdate = true; this.count++;
+    if (kind === 'tower') { this.shakeT = 0.45; this.startle = 1.5; this.burst(26); this.spot = (this.spot + 1) % 4; this.manT = 1; }
+    Snd.sfx('thunder', { near: kind === 'tower' ? 1 : 0.5, wait: kind === 'tower' ? 0.03 : 0.35 + Math.random() * 0.5 });
+    return true;
+  },
+  soft() { if (this._soft === undefined) { try { this._soft = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { this._soft = false; } } return this._soft || !Opts.shake; },
+  /* how bright this instant is: two beats of light and a glow that dies away (never more than two flashes to a strike) */
+  light() { const b = this.bolt; if (!b) return 0; const t = b.t; if (this.soft()) return b.k * 0.3 * Math.sin(clamp(t / 0.9, 0, 1) * Math.PI); return b.k * (t < 0.07 ? 1 : t < 0.13 ? 0.28 : t < 0.24 ? 0.85 : 0.8 * Math.exp(-(t - 0.24) * 5.5)); },
+  boltA() { const B = this.bolt; return !B ? 0 : this.soft() ? 0.5 * Math.sin(clamp(B.t / 0.8, 0, 1) * Math.PI) : B.t < 0.07 ? 1 : B.t < 0.13 ? 0.25 : B.t < 0.26 ? 1 : Math.max(0, 1 - (B.t - 0.26) / 0.16); },
+  burst(n) { for (let i = 0; i < n; i++) this.sparks.push({ x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 210, vy: -40 - Math.random() * 130, l: 0.5 + Math.random() * 0.6, c: i % 3 }); },
+
+  /* ---- time passing ---- */
+  /* the game is starting: give back the memory the strike's shadows used */
+  rest() { if (this.flash && this.flash.shadow.map) { this.flash.shadow.map.dispose(); this.flash.shadow.map = null; } this.bolt = null; },
+  reset() { this.next = 1.0; this.bolt = null; this.count = 0; this.sparks.length = 0; this.shakeT = 0; this.manT = 0; this.startle = 0; this.sheet = 3.2; this.swell = 0; this.spot = 3; this.pet = 0; this.spinT = 9; this.wave = 0; },
+  update(dt, T) {
+    const b = this.bolt; if (b) { b.t += dt; if (!b.re && b.t > 0.13) { b.re = true; this.cut(...b.a); } if (b.t > 1.6) this.bolt = null; }
+    this.shakeT = Math.max(0, this.shakeT - dt); this.startle = Math.max(0, this.startle - dt); this.pet = Math.max(0, this.pet - dt); this.wave = Math.max(0, this.wave - dt); this.spinT += dt; this.manT = Math.max(0, this.manT - dt);
+    // heat lightning, far off inside the cloud, between the real strikes
+    this.sheet -= dt; if (this.sheet < 0) { this.sheet = 2.6 + Math.random() * 3; this.swell = 0.9; if (!this.bolt) this.U.uHit.value.set((Math.random() - 0.5) * 150, 30 + Math.random() * 50); } this.swell = Math.max(0, (this.swell || 0) - dt);
+    for (const s of this.sparks) { s.l -= dt; s.px = (s.px || 0) + s.vx * dt; s.vy += 260 * dt; s.py = (s.py || 0) + s.vy * dt; } if (this.sparks.length) this.sparks = this.sparks.filter(s => s.l > 0);
+    this.exp = T.t < 1 ? 0.42 : Math.min(1, 0.42 + (T.t - 1) * 2.2);
+  },
+
+  /* ---- where the camera stands ---- */
+  frame(T) {
+    const asp = Gfx.lowW / Gfx.lowH, H = Scr.h, cam = this.cam, wide = T.wide || 1, bt = clamp((T.band ? T.band[0] : H * 0.35) / H, 0.02, 0.7), bb = clamp((T.band ? T.band[1] : H * 0.8) / H, bt + 0.15, 0.97), HZ = 31 + this.CAMZ;
+    // the top of the spire sits just under the words, the girl's boots just over the button; a narrow screen gets a smaller house
+    const f = k => ((this.CAMY / this.CAMZ) + (this.ground(0, -31) + 20.5 * k - this.CAMY) / HZ) / (2 * (bb - bt - 0.012)); let k = 1, tan = f(1);
+    for (let i = 0; i < 8; i++) { tan = clamp(f(k), 0.34, 1.05); k = clamp(tan * asp * wide * HZ * 2 * 0.97 / 33.5, 0.62, 1.1); } tan = clamp(f(k), 0.34, 1.05); this.k = k; this.tan = tan;
+    cam.fov = Math.atan(tan) * 360 / Math.PI; cam.aspect = asp; const sway = this.soft() ? 0 : 1, t = T.t, zoom = T.t < 6 ? (1 - smooth(clamp(T.t / 6, 0, 1))) * 1.1 * sway : 0;
+    cam.position.set(Math.sin(t * 0.13) * 0.32 * sway, this.CAMY + Math.sin(t * 0.17) * 0.08 * sway, this.CAMZ + zoom); cam.rotation.set(0, 0, 0);
+    // lens shift, not tilt: the tower stays upright
+    const want = bb - 0.5 - (this.CAMY / this.CAMZ) / (2 * tan); let ox = Math.round((0.5 - (T.mid || 0.5)) * Gfx.lowW), oy = -Math.round(want * Gfx.lowH);
+    if (this.shakeT > 0 && sway) { const a = this.shakeT / 0.45 * 3; ox += (Math.random() - 0.5) * a; oy += (Math.random() - 0.5) * a; }
+    cam.setViewOffset(Gfx.lowW, Gfx.lowH, ox, oy, Gfx.lowW, Gfx.lowH); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    this.half = clamp(tan * asp * wide * this.CAMZ * 0.44, 1.75, 3.5);   // how far apart the gateposts stand
+  },
+  /* a point of the scene in pt on the screen */
+  at(x, y, z) { const v = (this._v || (this._v = new THREE.Vector3())).set(x, y, z).project(this.cam); return [(v.x + 1) / 2 * Scr.w, (1 - v.y) / 2 * Scr.h]; },
+
+  show(era, t) {
+    const E = STORM_ERA[era], O = this.eras[era], U = this.U, k = this.k, L = this.light(), C = this._c || (this._c = {}), c = h => C[h] || (C[h] = new THREE.Color(h)), HY = this.ground(0, -31) - 0.1;
+    for (const e of ERAS) this.eras[e].g.visible = e === era;
+    U.uT.value = t; U.uF.value = L + 0.24 * Math.sin(clamp((this.swell || 0) / 0.9, 0, 1) * Math.PI) * (this.soft() ? 0.5 : 1); U.cTop.value.copy(c(E.top)); U.cMid.value.copy(c(E.mid)); U.cHor.value.copy(c(E.hor)); U.cCl.value.copy(c(E.cloud)); U.cHi.value.copy(c(E.cloudHi)); U.cMoon.value.copy(c(E.moon)); U.cMist.value.copy(c(E.mist));
+    U.uMoon.value.set(6.6 * k * 2.97, this.CAMY + (HY + 13.6 * k - this.CAMY) * 2.97, 4.7 * k * 2.97);
+    this.scene.fog.color.copy(c(E.fog)).lerp(c('#a8b4f0'), L * 0.18); for (const r of this.ridges) r.m.color.copy(r.c).lerp(c('#8a98e0'), L * 0.2);
+    this.hemi.color.copy(c(E.hemi[0])); this.hemi.groundColor.copy(c(E.hemi[1])); this.hemi.intensity = E.hemi[2]; this.fill.color.copy(c(E.fill[0])); this.fill.intensity = E.fill[1]; this.rim.color.copy(c(E.rim[0])); this.rim.intensity = E.rim[1]; this.flash.intensity = L * 2.7;
+    O.hg.scale.setScalar(k); O.hg.position.y = HY; const h = this.half; O.gw.position.x = -h; O.ge.position.x = h;
+    const fl = 0.9 + Math.sin(t * 11) * 0.06 + Math.sin(t * 23) * 0.04; this.lamp.color.copy(c(E.lamp)); this.lamp.position.set(-h + 0.3, 2.7, 1.1); this.lamp.intensity = 13 * fl; this.door.color.copy(c(E.lamp)); this.door.position.set(0.5 * k, HY + 2.8 * k, -31 + 3.4 * k); this.near.color.copy(c(E.rim[0])); this.near.position.set(h * 0.5, 3.4, 3.2);
+    // the clock: a minute to midnight, until a strike knocks its hands loose
+    const H = O.H, s = this.spinT, loose = s < 2.2 ? (1 - s / 2.2) * (1 - s / 2.2) * 34 : 0; H.m.rotation.z = 0.09 + (Math.floor(t) % 2) * 0.02 + loose; H.h.rotation.z = 0.03 - loose * 0.4; if (H.ring) { H.ring.rotation.set(Math.PI / 2 + Math.sin(t * 0.5) * 0.12, Math.cos(t * 0.4) * 0.12, 0); H.ring.position.y = 15.2 + Math.sin(t * 0.8) * 0.4; }
+    // halos
+    const a = this.halo.geometry.attributes; let n = 0; const put = (q, x, y, z, s0) => { if (n >= 96) return; const f = (q.flick ? 0.9 + Math.sin(t * 9 + n * 2) * 0.07 + Math.sin(t * 17 + n * 5) * 0.05 : 1) * q.k, C0 = c(q.col); a.position.setXYZ(n, x, y, z); a.aCol.setXYZ(n, C0.r * f, C0.g * f, C0.b * f); a.aSize.setX(n, q.s * s0); n++; };
+    for (const q of O.spots) q.house ? put(q, q.x * k, HY + q.y * k, -31 + q.z * k, k) : put(q, q.x, q.y, q.z, 1); for (const q of O.gs) put(q, -h + q.x, q.y, q.z, 1);
+    this.halo.geometry.setDrawRange(0, n); a.position.needsUpdate = a.aCol.needsUpdate = a.aSize.needsUpdate = true; this.halo.material.uniforms.uPx.value = Gfx.rh / (2 * this.tan);
+    this.leaves.material.uniforms.uC.value.copy(c(era === '1893' ? '#e8843a' : era === 'now' ? '#c0602c' : '#48e0c0')); this.leaves.material.uniforms.uC2.value.copy(c(era === '1893' ? '#c8482c' : era === 'now' ? '#8a4a6a' : '#a8f0ff'));
+    // the girl at the gate, watching the house; a close strike makes her jump and look round
+    const F = O.fig; if (F) { const st = this.startle, look = st > 0.15 && st < 1.38, x = -h * 0.36, hop = st > 1.18 ? Math.sin((1.5 - st) / 0.32 * Math.PI) * 0.22 : 0; F.mesh.scale.setScalar(1.28); F.place(x, hop, 0.9); F.set(this.wave > 0 ? 'g' : st > 1.2 ? 'h' : Math.sin(t * 0.7) > 0.3 ? 'i1' : 'i0', this.wave > 0 || look ? 0 : 1); }
+    // Soot, who has seen all this before
+    const so = this.soot; if (so) { so.mesh.scale.setScalar(1.55); so.place(h, 2.45, 0.12); so.set(this.pet > 0.5 ? 't0' : (t % 13) > 10.6 ? 'groom' : 'sit', 0); so.yawG.rotation.y = -0.42; }
+    const M = this.man; if (M) { const up = this.manT > 0 && L > 0.1, p = [[4.4, HY + 9.95 * k, -31 - 3.0 * k, 1.5, 1], [-h * 3.4, 0, -13, 1.15, 0], [this.pathX(-13) + 0.9, 0, -13, 1.15, 0], [-10.2, HY + 7.7 * k, -31 - 4.6 * k, 1.5, 1]][this.spot % 4]; M.visible = up; if (up) { const x = p[4] ? p[0] * k : p[0]; M.position.set(x, p[4] ? p[1] : this.ground(x, p[2]), p[2]); M.scale.setScalar(p[3]); this.manF.set('i0', 0); } }
+    for (const q of this.puffs) { const u = q.userData, v = (t * 0.16 + u.k) % 1; q.position.set(u.c[0] - v * v * 3, u.c[1] + 0.3 + v * 3.2, u.c[2] + 0.4); q.scale.setScalar(0.7 + v * 2.2); q.visible = v < 0.97; }
+    // bats cross in a string every so often (not in 2193, where three drones keep watch instead)
+    const cyc = (t + 6) % 15; this.bats.forEach((q, i) => { const v = cyc * 7.5 - i * 1.7; q.visible = era !== 'future' && v > 0 && v < 62; if (!q.visible) return; q.position.set((31 - v) * (Math.floor((t + 6) / 15) % 2 ? -1 : 1), HY + 14.5 * k + Math.sin(t * 2.1 + i * 1.9) * 1.4 + i * 0.35, -29); const w = Math.sin(t * 17 + i * 2.3) * 0.85; q.userData.L.rotation.y = w; q.userData.R.rotation.y = -w; q.scale.setScalar(0.85); });
+    if (era === 'future') this.drones.forEach((q, i) => q.position.set(Math.sin(t * 0.21 + i * 2.1) * (7 + i * 4), 7.5 + i * 1.8 + Math.sin(t * 0.9 + i) * 0.4, -20 - i * 3 + Math.cos(t * 0.21 + i * 2.1) * 3));
+    const B = this.bolt, soft = this.soft(); this.boltM.visible = !!B && B.t < 0.42 && !soft || !!B && soft && B.t < 0.8; if (B) this.boltM.material.opacity = this.boltA();
+  }
+};
 
 /* ---- 18_cast.js ---- */
 /* ===== CAST: Chapter One's people and creatures, painted like everyone else =====
@@ -17389,9 +17821,8 @@ const Game = {
   state: 'boot', slot: 0, era: '1893', hero: null, soot: null, t: 0, paused: false, itemPose: 0, ctl: 'hero', away: null,
   actTarget: null, cardQ: [], hitStopN: 0, shakeT: 0, shakeA: 0, cam: { x: 13, z: 10, y: 0.6, init: false }, sweepPlan: null,
   reveal: 0, fade: 0, autoT: 0, pendingAct: null, wasPlaying: false, built: false,
-  // the title's diorama: which time is showing, when the next sweep comes, where the focus sits on screen
-  title: { era: '1893', t: 0, nextT: 5, plan: null, band: null, D: 50, arrive: -9 },
-  TITLE_MARK: { x: 10.6, z: 5.7 },
+  // the title: which time the storm is over, when the next strike comes, when the logo landed
+  title: { era: 'now', t: 0, nextT: 8, plan: null, band: null, arrive: -9, landed: -9 },
 
   init() {
     this.hero = new Hero(); this.soot = new Soot();
@@ -17408,99 +17839,46 @@ const Game = {
 
   /* ---- screens ---- */
   toTitle() {
-    const back = this.state === 'files';           // back from the files: the house just keeps playing
+    const back = this.state === 'files';           // back from the files: the storm just carries on
     this.state = 'title'; Ui.page = null; Ui.card = null; this.cardQ.length = 0; Talk.clear();
     if (back) return;
     this.sweepPlan = null; Gfx.sweep = null; Ui.catEyes = 0; this.itemPose = 0; this.pendingAct = null; In.walkTo = null; this.ctl = 'hero'; this.away = null; this.soot.state = 'sit';
     Magic.reset(); Fx.clear();
-    const T = this.title; T.era = '1893'; T.t = 0; T.nextT = 5; T.plan = null; T.arrive = -9;
-    if (Gfx.ok) {
-      this.ensureWorld(); Gfx.canvas.style.display = 'block';
-      const H = this.hero, so = this.soot, M = this.TITLE_MARK;
-      H.place(M.x, M.z); H.dir = 0; H.state = 'walk'; H.anim = 0; H.castT = 0; H.knockT = 0; H.inv = 0; H.hop = 0; H.fallT = 0; H.dashT = 0; H.slideT = 0;
-      so.place(M.x + 1.15, M.z + 0.35); so.state = 'sit'; so.dir = 0; so.anim = 0; so.carry = null; so.emote = null; so.petT = 0;
-      this.titleResize();
-    }
+    const T = this.title; T.era = 'now'; T.t = 0; T.nextT = 8; T.plan = null; T.arrive = -9; T.landed = -9;
+    if (Gfx.ok) { LightRig.flashlight(false); Storm.build(); Storm.reset(); Gfx.canvas.style.display = 'block'; this.titleResize(); }
     Snd.stopMusic(); if (Snd.ok && Snd.ctx.state === 'running') Snd.startMusic(T.era);
   },
-  toFiles() { this.state = 'files'; Snd.unlock(); if (Snd.ok && !Snd.playing) Snd.startMusic(this.title.era); },
-  /* the title shows the toy foyer turning through all three of the house's times, with each girl in hers */
-  ensureWorld() { if (World.room && World.room.id === 'foyer' && World.times.length === 3) return; World.build('foyer', { title: true }); this.hero.attach(e => ERA_HEROINE[e]); this.soot.attach(); },
-  /* the house fills the screen behind the title, at about the game's own pixel size */
+  toFiles() { this.state = 'files'; Snd.unlock(); if (!Gfx.sweep) Storm.strike('far'); if (Snd.ok && !Snd.playing) Snd.startMusic(this.title.era); },
+  /* the storm fills the screen behind the title, at about the game's own pixel size */
   titleResize() {
     if (!Gfx.ok) return;
     const tiles = Scr.w > Scr.h ? 30 : Scr.kind === 'phone' ? 15 : 21;
     const P = Math.max(2, Math.round(Scr.w * Scr.dpr / (tiles * TILE)));
     Gfx.resize(P, { x: 0, y: 0, w: Scr.w, h: Scr.h });
     const L = Ui.titleLayout();
-    this.title.band = [L.bandTop, L.bandBot];
-  },
-  /* a save that only the title reads: the house dressed for show (candles lit, the carving made), never written anywhere */
-  titleSave() {
-    if (this._ts) return this._ts;
-    const ts = newSave(-1);
-    for (let i = 0; i < 6; i++) ts.flags['era:now:cdl' + i] = 1;
-    ts.flags['era:now:jack0'] = 1; ts.flags['era:now:jack1'] = 1; ts.flags['era:now:web'] = 1;
-    ts.hist['era:1893:carving'] = 1;
-    return this._ts = ts;
+    this.title.band = [L.bandTop, L.bandBot]; this.title.mid = L.mid; this.title.wide = L.wide;
   },
   updateTitle(dt) {
-    const T = this.title; T.t += dt;
-    if (!World.room) return;
-    const keep = S; S = this.titleSave();
-    try {
-      World.update(T.era, dt, T.t);
-      this.soot.state = (T.t % 11) > 8.6 ? 'groom' : 'sit';
-      // every few seconds the house moves on to its next time, on the music's beat
-      if (!T.plan && !Gfx.sweep && T.t >= T.nextT) { const to = NEXT_ERA[T.era]; T.plan = { to, start: T.t + Snd.setEra(to) }; }
-      if (T.plan && T.t >= T.plan.start) { Gfx.sweep = { to: T.plan.to, k: 0, t0: T.t, dur: 1.6 }; T.plan = null; }
-      const s = Gfx.sweep;
-      if (s) { s.k = smooth(clamp((T.t - s.t0) / s.dur, 0, 1)) * 1.08 - 0.04; if (T.t - s.t0 >= s.dur) { T.era = s.to; Gfx.sweep = null; T.nextT = T.t + 5.5; T.arrive = T.t; } }
-    } finally { S = keep; }
-  },
-  updateTitleCam() {
-    const T = this.title, R = World.room, lowW = Gfx.lowW, lowH = Gfx.lowH, cam = Gfx.camera, M = this.TITLE_MARK;
-    const visW = lowW / TILE;
-    let cx = R.w / 2;
-    if (visW < R.w + 2) {
-      // narrow screens drift slowly across the room, never far from the heroine
-      const lo = visW / 2 - 1, hi = R.w + 1 - visW / 2, amp = Math.min((hi - lo) / 2, visW * 0.2);
-      cx = clamp(M.x + 1.2 + Math.sin(T.t * 0.05) * amp, lo, hi);
+    const T = this.title; T.t += dt; Snd.rain(true);
+    if (!Gfx.ok) return;
+    Storm.update(dt, T);
+    // the first strike lands the logo; each one after it finds the clock tower on the music's beat and knocks the house into its next time
+    if (Storm.count === 0 && T.t >= 1) { Storm.frame(T); Storm.strike('tower'); T.landed = T.t; T.nextT = T.t + 6.5; }
+    if (!T.plan && !Gfx.sweep && T.t >= T.nextT && !(Storm.bolt && Storm.bolt.t < 1)) { const to = NEXT_ERA[T.era]; T.plan = { to, start: T.t + Snd.setEra(to) }; }
+    if (T.plan && T.t >= T.plan.start) {
+      const p = Storm.strike('tower') || Storm.bolt ? Storm.at(0.5 * Storm.k, Storm.ground(0, -31) + 21.2 * Storm.k, -32.4) : [Scr.w / 2, Scr.h * 0.35];
+      Gfx.sweep = { to: T.plan.to, k: 0, t0: T.t + 0.05, dur: 1.15, hit: [p[0] / Scr.w, 1 - p[1] / Scr.h] }; Storm.spinT = 0; T.plan = null;
     }
-    const cz = M.z - 0.4;
-    const D = T.D = (lowH / TILE) / (2 * Math.tan(CAM.fov * Math.PI / 360));
-    const qs = TILE * Gfx.S, qx = Math.round(cx * qs) / qs, kz = qs * CAM.sin, qz = Math.round(cz * kz) / kz;
-    cam.position.set(qx, D * CAM.sin, qz + D * CAM.cos); cam.lookAt(qx, 0, qz);
-    // frame the house in the band between the words: the whole room if it fits, else from the top of
-    // the north wall down; the heroine always stays above the button
-    cam.clearViewOffset(); cam.updateMatrixWorld();
-    const v = this._tv || (this._tv = new THREE.Vector3());
-    const sy = (x, y, z) => (1 - v.set(x, y, z).project(cam).y) / 2 * lowH;
-    const k = Scr.dpr / Gfx.P, bt = (T.band ? T.band[0] : Scr.h * 0.3) * k, bb = (T.band ? T.band[1] : Scr.h * 0.8) * k;
-    const yt = sy(qx, FOY.wallH + 1.7, 0), yb = sy(qx, 0, R.d + 0.6), yh = sy(M.x, 0, M.z);
-    let shift = yb - yt <= bb - bt ? (bt + bb) / 2 - (yt + yb) / 2 : bt - yt;
-    shift = Math.min(shift, bb - 6 - yh);
-    cam.setViewOffset(lowW, lowH, 0, -Math.round(shift), lowW, lowH);
-    const u = Gfx.mats.comp.uniforms; u.uFocusFar.value = D + R.d * CAM.cos + 4; u.uFocusNear.value = D - 4; u.uDof.value = 1;
+    const s = Gfx.sweep;
+    if (s) { s.k = Math.pow(clamp((T.t - s.t0) / s.dur, 0, 1), 1.35) * 1.06; if (T.t - s.t0 >= s.dur) { T.era = s.to; Gfx.sweep = null; T.nextT = T.t + 6.5; T.arrive = T.t; } }
   },
   renderTitle(el) {
-    if (!Gfx.ok || !World.room || Gfx.lost || (window.BM3 && BM3.noRender && (Loop.frames % 30))) { Ui.draw(el); return; }
-    const T = this.title, keep = S; S = this.titleSave();
-    try {
-      this.updateTitleCam();
-      const H = this.hero, so = this.soot, M = this.TITLE_MARK, t = T.t;
-      const renderEra = (e, target) => {
-        World.show(e);
-        LightRig.apply(e, M.x + 1, M.z, t); Look.apply(e, t); Gfx.scene.background = null;
-        const f = Gfx.scene.fog; f.near = T.D - 12; f.far = T.D + 38;
-        // Wren keeps her flashlight on in the museum at night
-        H.dir = 0;
-        if (e === 'future') LightRig.flashlight(true, H.x + 0.2, H.y + 1.1, H.z + 0.2, 0.42, 0.91, 22); else LightRig.flashlight(false);
-        World.anim(e, t); H.draw(e, t); so.draw(e, t);
-        Gfx.renderer.setRenderTarget(target); Gfx.renderer.render(Gfx.scene, Gfx.camera);
-      };
-      Gfx.frame(renderEra, T.era, t);
-    } finally { S = keep; }
+    if (!Gfx.ok || !Storm.built || Gfx.lost || (window.BM3 && BM3.noRender && (Loop.frames % 30))) { Ui.draw(el); return; }
+    const T = this.title, bk = Gfx.bloomK; Storm.frame(T);
+    const u = Gfx.mats.comp.uniforms; u.uFocusFar.value = 190; u.uFocusNear.value = 0.1; u.uDof.value = 0;
+    Gfx.bloomK = 0.72; Gfx.flash = Storm.light() * 0.015;
+    try { Gfx.frame((e, target) => { Storm.show(e, T.t); Gfx.renderer.setRenderTarget(target); Gfx.renderer.render(Storm.scene, Storm.cam); }, T.era, T.t); }
+    finally { Gfx.bloomK = bk; Gfx.flash = 0; }
     Ui.draw(el);
   },
   openFile(n, waited) {
@@ -17527,7 +17905,7 @@ const Game = {
   startPlay(fresh) {
     if (!ROOMS[S.room]) { S.room = 'foyer'; S.x = 18.6; S.z = 5.2; }
     World.build(S.room); this.hero.attach(); this.soot.attach();
-    this.state = 'play'; Gfx.canvas.style.display = 'block'; Gfx.sweep = null; LightRig.flashlight(false);
+    this.state = 'play'; Gfx.canvas.style.display = 'block'; Gfx.sweep = null; this.title.plan = null; Storm.rest(); LightRig.flashlight(false);
     if (Gfx.ok) { Gfx.camera.clearViewOffset(); Gfx.resize(); }
     const R = World.room;
     this.era = World.era = World.has(S.era) ? S.era : (R.home || R.times[0]); S.era = this.era;
@@ -17544,7 +17922,7 @@ const Game = {
     this.hero.inv = 0; this.hero.state = 'walk';
     S.flags['been:' + R.id] = 1;
     this.cam.init = false; this.t = 0; this.paused = false;
-    Snd.unlock(); Snd.startMusic(this.era); Snd.applyVol();
+    Snd.rain(false); Snd.unlock(); Snd.startMusic(this.era); Snd.applyVol();
     LightRig.forceShadows();
     this.fade = 1; this.reveal = fresh ? 3.0 : 0.8;
     if (R.enter) R.enter(this.era, World);
@@ -17962,7 +18340,7 @@ function boot() {
   });
   window.addEventListener('pagehide', () => { if (Game.state === 'play') saveNow('pagehide'); });
   window.BM3 = {
-    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan, Flats,
+    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan, Flats, Storm,
     audit: () => Ui.audit, hits: () => Ui.hits.map(h => ({ id: h.id, x: h.x, y: h.y, w: h.w, h: h.h })),
     tap(id) { const h = Ui.hits.find(q => q.id === id); if (!h) return false; if (h.fn) h.fn(); return true; },
     newGame(n) { Game.slot = n || 0; S = newSave(Game.slot); Game.startPlay(true); },
