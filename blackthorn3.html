@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.5.1'; // 1.5.1: Soot hops up onto anything he walks into and pounces where you mean, and the title has a song (14b_theme.js) instead of rain; 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.6.0'; // 1.6: Ask Soot (40b_help.js) shows the way and is the easy mode; tap Pounce to hop, hold it to leap to a ring; lit edges in the cat crawls; 1.5.1: Soot hops up onto anything he walks into and pounces where you mean, and the title has a song (14b_theme.js) instead of rain; 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -187,7 +187,9 @@ const PHYS = {
   hitStop: 3, hitStopBoss: 6,
   shake: [2, 4],
   soot: { trail: 20, runAt: 48, walk: 76, run: 128, ctl: 104, accel: 900, decel: 1300 },
-  pounce: { speed: 105, time: 0.4, up: 1.15, cool: 0.25 },   // the cat's leap: 2.6 tiles in 0.4 s (two-tile gaps, never three), up to 1.15 tiles high
+  // the cat's leap. A tap: about 2.6 tiles in 0.4 s (two-tile gaps, never three), up to 1.15 high. Held longer than `hold`
+  // seconds: a ring slides out over `grow` seconds to `far` tiles (three-tile gaps, never four: those are for flipping), up to 2.15 high
+  pounce: { speed: 105, time: 0.4, up: 1.15, cool: 0.25, reach: 3.05, hold: 0.17, grow: 0.75, far: 3.75, farUp: 2.15 },
   body: { w: 10, d: 6 }    // the heroine's feet box
 };
 
@@ -2077,7 +2079,9 @@ const POSE = {
     else if (f === 'groom') { T.sit = 1; T.groom = 1; T.blink = 0.7; }
     else if (f === 'sleep') { T.sleep = 1; T.blink = 1; }
     else if (f === 'hiss') { T.arch = 1; T.mouth = 1; }
-    else if (f === 'pounce') { T.stretch = 1; T.tail = 0.6; }
+    else if (f === 'pounce') { T.stretch = 1; T.tail = 0.6; T.nose = -0.45; }
+    else if (f === 'pounceD') { T.stretch = 0.55; T.tail = 1; T.nose = 0.4; }
+    else if (f === 'stalk') { T.stalk = 1; T.tail = 0.3; }
   },
   bun(F, f, T) { if (f[0] === 'w') T.walk = 1; else if (f === 'i1') T.bob = 1; else if (f === 't0') T.talk = 1; },
   minute(F, f, T) { if (f[0] === 'w') T.walk = 1; else if (f === 'i1') T.bob = 1; },
@@ -2105,16 +2109,17 @@ const APPLY = {
   cat(F, C, now) {
     const J = F.J, w = C.walk || 0, s = Math.sin(F.phase), sit = C.sit || 0, slp = C.sleep || 0, arch = C.arch || 0, st = C.stretch || 0, gr = C.groom || 0;
     const pitch = -0.72 * sit;
-    J.body.rotation.x = pitch + st * -0.12;
-    J.body.position.y = (-1.4 * sit - 2.4 * slp + 1.6 * arch + Math.abs(Math.cos(F.phase)) * 0.5 * w) * FPX;
+    const sk = C.stalk || 0, wig = Math.sin(now * 24) * sk;      // crouched, chin down, hindquarters up and wiggling
+    J.body.rotation.x = pitch + st * -0.12 + (C.nose || 0) + sk * 0.16; J.body.rotation.y = wig * 0.13; J.body.rotation.z = wig * 0.07;
+    J.body.position.y = (-1.4 * sit - 2.4 * slp - 1.7 * sk + 1.6 * arch + Math.abs(Math.cos(F.phase)) * 0.5 * w) * FPX;
     J.body.scale.set(1 + slp * 0.12, 1 - slp * 0.25 + arch * 0.12, 1 + st * 0.18 - slp * 0.1);
     // legs: walking pairs; sitting front legs stay upright and reach the floor, hind legs fold
     J.legFL.rotation.x = s * 0.6 * w - pitch - st * 1.0 + slp * -1.4 - gr * 1.1; J.legFR.rotation.x = -s * 0.6 * w - pitch - st * 1.0 + slp * -1.4;
     J.legBL.rotation.x = -s * 0.6 * w - 1.1 * sit + st * 0.9 + slp * 1.4; J.legBR.rotation.x = s * 0.6 * w - 1.1 * sit + st * 0.9 + slp * 1.4;
-    const fl = 1 + sit * 0.85 + arch * 0.25 - slp * 0.6, bl = 1 - sit * 0.45 + arch * 0.25 - slp * 0.6;
+    const fl = 1 + sit * 0.85 + arch * 0.25 - slp * 0.6 - sk * 0.5, bl = 1 - sit * 0.45 + arch * 0.25 - slp * 0.6 - sk * 0.25;
     J.legFL.scale.y = fl - gr * 0.5; J.legFR.scale.y = fl; J.legBL.scale.y = bl; J.legBR.scale.y = bl;
     // head: level while sitting, down for a groom or a nap
-    J.head.rotation.x = -pitch + gr * 0.55 + slp * 0.45 + (C.nod || 0) * Math.sin(now * 8);
+    J.head.rotation.x = -pitch - (C.nose || 0) * 0.6 - sk * 0.2 + gr * 0.55 + slp * 0.45 + (C.nod || 0) * Math.sin(now * 8);
     J.head.rotation.z = gr * 0.35 + Math.sin(now * 0.9 + F.root.id) * 0.05 * (1 - w);
     J.head.position.y = (8.6 - slp * 2.2) * FPX;
     if (J.prop) J.prop.rotation.y = now * (3 + 14 * w);
@@ -2261,14 +2266,14 @@ function setEraFlag(era, k, v) { if (S) { S.flags[eraKey(era, k)] = v === undefi
 const MOOD = {
   clock_shop: { '1893': 1.28, lost: 1.23 },
   clock_street: { '1893': 1.15 },
-  clock_walls: { '1893': 1.23, lost: 1.23 },
+  clock_walls: { '1893': 1.4, lost: 1.45 },
   clock_works: { '1893': 1.28, lost: 1.15 },
   fair_gate: { '1893': 1.9, lost: 1.28 },
-  fair_ghost: { '1893': 1.3, lost: 1.23 },
+  fair_ghost: { '1893': 1.45, lost: 1.45 },
   fair_midway: { '1893': 1.9, lost: 1.23 },
   fair_ride: { '1893': 1.58, lost: 1.28 },
   gaiety_back: { '1893': 1.9, lost: 1.81 },
-  gaiety_flies: { '1893': 1.1, lost: 1.1 },
+  gaiety_flies: { '1893': 1.45, lost: 1.65 },
   gaiety_hall: { '1893': 1.28, lost: 1.73 },
   gaiety_lobby: { '1893': 0.86, lost: 1.51 },
   museum_atrium: { '1893': 1.32, lost: 1.15 },
@@ -2279,12 +2284,12 @@ const MOOD = {
   pier_head: { '1893': 0.7, lost: 0.83 },
   pier_legs: { '1893': 1, lost: 1 },
   pier_neck: { '1893': 0.75, lost: 0.95 },
-  pier_under: { '1893': 1.05, lost: 1.1 },
+  pier_under: { '1893': 1.2, lost: 1.3 },
   pier_walk: { '1893': 0.7, lost: 0.88 },
   sloe_cottage: { '1893': 1.11, lost: 1.23 },
   sloe_mere: { '1893': 1.81, lost: 1.45 },
   sloe_moor: { '1893': 1.73, lost: 1.51 },
-  sloe_roots: { '1893': 1.3, lost: 1.23 },
+  sloe_roots: { '1893': 1.45, lost: 1.45 },
   well_bottom: { '1893': 0.94, lost: 1.11 },
   well_office: { '1893': 1.58, lost: 1.39 },
   well_stair: { lost: 1.23 },
@@ -2821,9 +2826,9 @@ class Hero {
     }
   }
   damage(halves) {
-    if (Opts.easy) { Ui.hpFlash = 0.4; return; }      // Easy mode: bumps and tumbles, never harm
+    if (Help.lucky()) { Ui.hpFlash = 0.4; Help.saved(this); return; }      // Soot's luck: bumps and tumbles, never harm
     S.hp = Math.max(0, S.hp - halves); Ui.hpFlash = 1;
-    if (S.hp <= 0) { S.hp = S.maxHp; Game.wakeUp(); }
+    if (S.hp <= 0) { S.hp = S.maxHp; Help.rescued = null; Game.wakeUp(); } else if (S.hp <= 2) Help.rescue();
     saveSoon();
   }
   hurt(halves, fx, fz, msg) {
@@ -2881,30 +2886,68 @@ class Soot {
   }
   /* the perch he is standing on, if it is one */
   perchUnder(era) { if (this.y < 0.2) return null; for (const s of World.solids[era]) if (s.perch !== undefined && Math.abs(s.perch - this.y) < 0.06 && this.x >= s.x && this.x <= s.x + s.w && this.z >= s.z && this.z <= s.z + s.d) return s; return null; }
-  /* where a leap in this direction (a unit vector) should end. A thumb is never exact, so if the plain leap
-     would miss everything, he goes for the nearest thing up there that is roughly that way (Nora, Dec 26:
-     the seat backs in the Gaiety). Null when there is nothing that way to land on */
-  leapAim(era, dx, dz) {
-    const P = PHYS.pounce, R = P.speed * PX * P.time, top = this.y + P.up, me = this.perchUnder(era), at = (x, z) => { let h = 0; for (const s of World.solids[era]) if (s.perch !== undefined && s.perch <= top + 1e-3 && x > s.x + 0.12 && x < s.x + s.w - 0.12 && z > s.z + 0.12 && z < s.z + s.d - 0.12) h = Math.max(h, s.perch); return h; };
-    const h0 = at(this.x + dx * R, this.z + dz * R); if (h0 > 0.2 && h0 > this.y - 0.05) return [dx * R, dz * R];
-    let best = null, bs = 1e9;
-    for (const s of World.solids[era]) {
-      if (s.perch === undefined || s.perch < 0.25 || s.perch < this.y - 0.05 || s.perch > top + 1e-3) continue;
-      const ix = Math.min(0.26, s.w / 2), iz = Math.min(0.2, s.d / 2);
-      for (const k of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
-        const x = clamp(this.x + dx * R * k, s.x + ix, s.x + s.w - ix), z = clamp(this.z + dz * R * k, s.z + iz, s.z + s.d - iz), vx = x - this.x, vz = z - this.z, d = Math.hypot(vx, vz); if (d < (s === me ? 1.2 : 0.2) || d > R * 1.12) continue;
-        const c = (vx * dx + vz * dz) / d; if (c < 0.78) continue;
-        const q = (1 - c) * 4 + Math.abs(R - d) * 0.12; if (q < bs) { bs = q; best = [vx, vz]; }
-      }
-    }
-    return best;
+  /* ---- where he can land ----
+     Cats look before they leap: every jump picks a real landing first, and there is no such thing as a jump
+     into thin air (Nora, Dec 27: stuck on the rotten beam in the flies). */
+  pitAt(era, x, z) { return World.pits[era].some(p => x > p.x && x < p.x + p.w && z > p.z && z < p.z + p.d); }
+  /* the height he would stand at there, or null if he can't (a wall, a drop, too high for `up`) */
+  landAt(era, x, z, up) {
+    const top = this.y + up; if (boxHits(era, x, z, 0.2, 0.12, 'cat', top)) return null;
+    const ox = this.x, oz = this.z, sup = (a, b) => { this.x = a; this.z = b; return this.support(era, top); }, h = sup(x, z);
+    const flat = [[0.12, 0.1], [-0.12, 0.1], [0.12, -0.1], [-0.12, -0.1]].every(o => sup(x + o[0], z + o[1]) > h - 0.3); this.x = ox; this.z = oz;
+    if (!flat || h > top + 1e-3) return null;
+    if (h < 0.05 && [[0.18, 0.12], [-0.18, 0.12], [0.18, -0.12], [-0.18, -0.12]].some(o => this.pitAt(era, x + o[0], z + o[1]))) return null;
+    return h;
   }
+  clearTo(era, x, z, up) { const d = Math.hypot(x - this.x, z - this.z), n = Math.ceil(d / 0.18); for (let i = 1; i < n; i++) if (boxHits(era, lerp(this.x, x, i / n), lerp(this.z, z, i / n), 0.2, 0.12, 'cat', this.y + up)) return false; return true; }
+  /* how far off the drop is that way (up to `max`), or Infinity */
+  dropIn(era, dx, dz, max) { if (this.y > 0.05) return Infinity; for (let d = 0.05; d <= max; d += 0.1) if (this.pitAt(era, this.x + dx * d, this.z + dz * d)) return d; return Infinity; }
+  /* the best landing for a jump of about `dist` in a direction (a unit vector). A thumb is never exact, so he
+     bends his way to something nearby worth landing on: things to stand on first, then the far side of a gap.
+     { x, z, y, short: true if a drop is in the way and this lands before it }, or null */
+  aim(era, dx, dz, dist, far) {
+    const P = PHYS.pounce, up = far ? P.farUp : P.up, max = far ? P.far : P.reach, drop = this.dropIn(era, dx, dz, max), me = this.perchUnder(era), cand = [];
+    const add = (x, z) => {
+      const vx = x - this.x, vz = z - this.z, d = Math.hypot(vx, vz); if (d < 0.25 || d > max + 1e-3) return;
+      const c = (vx * dx + vz * dz) / d; if (c < 0.76) return;
+      const h = this.landAt(era, x, z, up); if (h === null) return;
+      const perch = h > this.y - 0.05 && h > 0.25 && World.heightAt(x, z) < h - 0.2, short = d < drop && drop < 1.2, off = Math.hypot(x - this.x - dx * dist, z - this.z - dz * dist);
+      if (me && x > me.x && x < me.x + me.w && z > me.z && z < me.z + me.d && d < 1.2) return;
+      cand.push({ x, z, y: h, d, short, q: (1 - c) * (far ? 3 : 4) + (perch && !far ? Math.abs(dist - d) * 0.12 : off * (d > dist ? 0.7 : 1)) + (perch ? (far && h > this.y + 0.3 ? -0.45 : 0) : far ? 0 : 1.5) + (short ? 6 : 0) });
+    };
+    for (const a of [0, 0.17, -0.17, 0.35, -0.35, 0.55, -0.55]) { const ca = Math.cos(a), sa = Math.sin(a), ux = dx * ca - dz * sa, uz = dx * sa + dz * ca; for (let d = 0.35; d <= max + 1e-6; d += 0.15) add(this.x + ux * d, this.z + uz * d); add(this.x + ux * dist, this.z + uz * dist); }
+    // the middle of narrow things (a seat back, a post) that the fan of guesses might step over
+    for (const s of World.solids[era]) { if (s.perch === undefined || s.perch < 0.25 || s.perch < this.y - 0.05 || s.perch > this.y + up + 1e-3) continue; const ix = Math.min(0.26, s.w / 2), iz = Math.min(0.2, s.d / 2); for (const k of [1, 0.7, 0.4]) add(clamp(this.x + dx * dist * k, s.x + ix, s.x + s.w - ix), clamp(this.z + dz * dist * k, s.z + iz, s.z + s.d - iz)); }
+    cand.sort((a, b) => a.q - b.q);
+    for (const c of cand) if (this.clearTo(era, c.x, c.z, up)) return c;
+    return null;
+  }
+  /* off he goes, to a landing chosen by aim(); far: the long leap */
+  leapTo(t, far) {
+    const P = PHYS.pounce, dx = t.x - this.x, dz = t.z - this.z, d = Math.hypot(dx, dz);
+    this.jump = { x0: this.x, z0: this.z, x1: t.x, z1: t.z, y1: t.y, dur: P.time + Math.max(0, d - 2.6) * 0.09 + Math.max(0, t.y - this.y - 1.1) * 0.08, arc: 0.3 + d * (far ? 0.2 : 0.09), far };
+    this.pT = this.jump.dur; this.pCool = this.pT + P.cool; this.y0 = this.y; this.vx = dx / this.pT; this.vz = dz / this.pT;
+    this.dir = dirOf(dx, dz, this.dir); this.pushT = this.leapT = this.edgeT = this.chT = 0; this.mark = null; Snd.sfx('pounce'); In.walkTo = null;
+    S.stats.leaps = (S.stats.leaps || 0) + 1;
+  }
+  /* a tap: a quick pounce that way. False if there is nowhere to land */
   leap(era, dx, dz) {
-    const P = PHYS.pounce, a = this.leapAim(era, dx, dz);
-    this.pT = P.time; this.pCool = P.time + P.cool; this.y0 = this.y; this.vx = a ? a[0] / P.time : dx * P.speed * PX; this.vz = a ? a[1] / P.time : dz * P.speed * PX;
-    this.dir = dirOf(dx, dz, this.dir); this.pushT = 0; this.leapT = 0; this.edgeT = 0; Snd.sfx('pounce'); In.walkTo = null;
+    const t = this.aim(era, dx, dz, PHYS.pounce.speed * PX * PHYS.pounce.time, false);
+    if (t && !t.short) { this.leapTo(t); return true; }
+    this.tooFar(era, dx, dz, !!t && t.d > 0.6 ? t : null, false); return false;
   }
-  overPit(era) { return World.pits[era].some(p => this.x > p.x && this.x < p.x + p.w && this.z > p.z && this.z < p.z + p.d); }
+  /* he looks, and thinks better of it: a hop on the spot, and why */
+  tooFar(era, dx, dz, t, far) {
+    this.pCool = 0.5; this.leapT = this.chT = this.edgeT = 0; this.mark = null; this.hopT = 0.28; this.dir = dirOf(dx, dz, this.dir); Snd.sfx('patter');
+    if (this.dropIn(era, dx, dz, 1.4) === Infinity) return;
+    this.say('q', 1.4); this.balks = (this.balks || 0) + 1;
+    const L = !far && this.aim(era, dx, dz, PHYS.pounce.far, true);
+    if (L && !L.short) { Help.tell('Too far for a quick pounce. HOLD Pounce until the gold ring is on the other side, then let go.'); return; }
+    const o = Help.wayInOther(era, this, dx, dz);
+    if (o) Help.tell('Too far, even for ' + NAMES.soot + '. But ' + (o === '1893' ? 'Then' : 'in the Lost time') + ' there\'s something to walk on: flip!');
+    else Help.tell('Too far, even for ' + NAMES.soot + '.' + (this.balks % 3 === 0 ? ' Stuck? Ask ' + NAMES.soot + ' for the way.' : ''));
+  }
+  overPit(era) { return this.pitAt(era, this.x, this.z); }
   /* a fright (a Lost Minute, a stagehand's broom): a hiss and a hop back to the last safe spot */
   startle(msg) {
     if (this.fallT > 0) return;
@@ -2915,7 +2958,7 @@ class Soot {
     if (this.emoteT > 0) this.emoteT -= dt;
     if (this.meowT > 0) this.meowT -= dt;
     if (this.fallT > 0) {
-      this.fallT += dt; this.anim = 0;
+      this.fallT += dt; this.anim = 0; this.chT = 0; this.mark = null;
       if (this.fallT > (this.fright ? 0.35 : 0.55)) {
         const f = this.fright; this.fallT = 0; this.fright = false; this.pT = 0;
         this.x = this.safe[0]; this.z = this.safe[1]; this.y = this.gy = this.safe[2]; this.vx = this.vz = this.vy = 0;
@@ -2932,31 +2975,48 @@ class Soot {
       if (d < (In.walkTo.next ? 0.4 : 0.2)) In.walkTo = In.walkTo.next || null; else { const k = Math.min(1, d / 0.6); mx = dx / d * k; mz = dz / d * k; }
     }
     if (this.pT > 0) {
-      // in the air: carried along, over gaps and up onto anything no higher than the leap
-      this.pT -= dt;
-      const k = 1 - Math.max(0, this.pT) / P.time, reach = this.y0 + P.up;
-      moveBox(this, era, this.vx * dt, 0, 0.2, 0.12, 'cat', reach); moveBox(this, era, 0, this.vz * dt, 0.2, 0.12, 'cat', reach);
-      const sup = this.support(era, reach);
-      this.gy = sup;
-      this.y = Math.max(sup, lerp(this.y0, sup, smooth(k)) + Math.sin(k * Math.PI) * 0.5);
+      // in the air: along the arc to the landing he picked
+      const J = this.jump; this.pT -= dt;
+      const k = 1 - Math.max(0, this.pT) / J.dur;
+      this.x = lerp(J.x0, J.x1, k); this.z = lerp(J.z0, J.z1, k);
+      const sup = this.gy = this.support(era, this.y0 + PHYS.pounce.farUp);
+      this.y = Math.max(this.pitAt(era, this.x, this.z) ? -9 : sup, lerp(this.y0, J.y1, smooth(k)) + Math.sin(k * Math.PI) * J.arc);
       if (this.pT <= 0) {
-        this.pT = 0; this.y = sup; this.vx *= 0.3; this.vz *= 0.3; this.gripT = 0.45; Snd.sfx('patter');
+        this.pT = 0; this.y = this.gy = J.y1; this.vx *= 0.25; this.vz *= 0.25; this.gripT = 0.45; this.landT = 0.16; Snd.sfx('patter'); if (J.far) Fx.puff(this.x, this.y + 0.08, this.z, '#d8cbb8', 5);
         if (this.y < 0.05 && this.overPit(era)) { this.fallT = 0.001; Snd.sfx('fall'); return; }
       }
       this.anim += dt * 6;
     } else {
+      // Pounce: a tap is a quick hop; hold it and he crouches, and a gold ring slides out to where he will land
+      if (busy) { this.chT = 0; this.mark = null; }
+      if (Math.hypot(mx, mz) > 0.3) { const n = Math.hypot(mx, mz); this.face = [mx / n, mz / n]; }
+      if (this.hopT > 0) this.hopT -= dt; if (this.landT > 0) this.landT -= dt;
+      if (!busy && In.take('dash')) { if (In.held.dash) { this.chT = 1e-4; this.target = null; } else this.leapT = 0.3; } else if (this.leapT > 0) this.leapT -= dt;
+      if (this.chT > 0) {
+        this.chT += dt;
+        if (!In.held.dash) {
+          const T = this.target; const long = this.chT > P.hold && this.vy === 0; this.chT = 0; this.mark = null;
+          if (!long) this.leapT = 0.3;
+          else if (T && T.ok) { this.leapTo(T, true); return; }
+          else { this.tooFar(era, this.aimDir[0], this.aimDir[1], null, true); mx = mz = 0; }
+        } else if (this.chT > P.hold && this.vy === 0 && this.pCool <= 0) {
+          const f = this.face && dirOf(this.face[0], this.face[1], this.dir) === this.dir ? this.face : DIRV[this.dir], u = this.aimDir = f; this.dir = dirOf(u[0], u[1], this.dir);
+          const dist = P.far * Math.min(1, 0.3 + (this.chT - P.hold) / P.grow * 0.7), t = this.aim(era, u[0], u[1], dist, true);
+          this.target = t && !t.short ? { x: t.x, z: t.z, y: t.y, d: t.d, ok: true } : { x: this.x + u[0] * dist, z: this.z + u[1] * dist, y: this.y, ok: false };
+          this.mark = this.target; this.vx = this.vz = 0; this.anim = 0; this.pushT = this.edgeT = 0; In.walkTo = null;
+          return;
+        }
+      }
       const tx = mx * S0.ctl * PX, tz = mz * S0.ctl * PX;
       const acc = (Math.abs(tx) + Math.abs(tz) > 0 ? S0.accel : S0.decel) * PX * dt;
       const dvx = tx - this.vx, dvz = tz - this.vz, dv = Math.hypot(dvx, dvz);
       if (dv <= acc) { this.vx = tx; this.vz = tz; } else { this.vx += dvx / dv * acc; this.vz += dvz / dv * acc; }
       if (Math.hypot(mx, mz) > 0.1) this.dir = dirOf(mx, mz, this.dir);
-      // a press a moment too early still counts
-      if (!busy && In.take('dash')) this.leapT = 0.3; else if (this.leapT > 0) this.leapT -= dt;
       if (!busy && this.leapT > 0 && this.pCool <= 0 && (this.vy === 0 || (this.coyT < 0.16 && this.coyY > 0.2))) {
         if (this.vy !== 0) { this.y = this.coyY; this.vy = 0; }        // just off the edge still counts as on it
         let dx = mx, dz = mz; const n = Math.hypot(dx, dz);
         if (n < 0.2) { dx = DIRV[this.dir][0]; dz = DIRV[this.dir][1]; } else { dx /= n; dz /= n; }
-        this.leap(era, dx, dz); return;
+        this.leap(era, dx, dz); this.leapT = 0; return;
       }
       const reach = this.y + 0.35, on = this.vy === 0 ? this.perchUnder(era) : null, mag = Math.hypot(mx, mz);
       const px = this.x, pz = this.z;
@@ -2972,14 +3032,26 @@ class Soot {
         if (on.perch > 0.5 && this.support(era, reach) < on.perch - 0.4) {
           this.edgeT = (this.edgeT || 0) + dt;
           if (this.edgeT < 0.35) { this.x = px; this.z = pz; this.vx = this.vz = 0; }
-          else if (this.pCool <= 0 && mag > 0.45 && this.leapAim(era, mx / mag, mz / mag)) { this.x = px; this.z = pz; this.leap(era, mx / mag, mz / mag); return; }
+          else if (this.pCool <= 0 && mag > 0.45) { const t = this.aim(era, mx / mag, mz / mag, P.speed * PX * P.time, false); if (t && t.y > this.y - 0.05) { this.x = px; this.z = pz; this.leapTo(t); return; } }
         } else if (Math.hypot(this.x - px, this.z - pz) > 0.02 || mag < 0.1) this.edgeT = 0;
       }
       // pushing into something he could jump onto: up he goes, no button needed
       const face = mag > 0.45 && this.vy === 0 && !Game.actTarget ? (bx && Math.abs(mx) > mag * 0.6 ? [Math.sign(mx) * 0.3, 0] : bz && Math.abs(mz) > mag * 0.6 ? [0, Math.sign(mz) * 0.25] : null) : null;
       const wall = face && boxHits(era, this.x + face[0], this.z + face[1], 0.2, 0.12, 'cat', reach);
       this.pushT = wall && wall.perch !== undefined && wall.perch <= this.y + P.up + 1e-3 ? (this.pushT || 0) + dt : 0;
-      if (this.pushT > 0.2 && this.pCool <= 0) { this.leap(era, mx / mag, mz / mag); return; }
+      if (this.pushT > 0.2 && this.pCool <= 0) { const t = this.aim(era, mx / mag, mz / mag, P.speed * PX * P.time, false); this.pushT = 0; if (t && t.y > this.y + 0.2) { this.leapTo(t); return; } }
+      // a drop: he stops at the edge and has a look. Nobody walks a cat off a beam
+      if (this.y < 0.05 && this.vy === 0 && this.overPit(era) && !this.pitAt(era, px, pz)) {
+        if (!this.pitAt(era, this.x, pz)) { this.z = pz; this.vz = 0; } else if (!this.pitAt(era, px, this.z)) { this.x = px; this.vx = 0; } else { this.x = px; this.z = pz; this.vx = this.vz = 0; }
+        this.ledgeT = (this.ledgeT || 0) + dt;
+        if (mag > 0.45) { const u = [mx / mag, mz / mag], t = this.aim(era, u[0], u[1], P.speed * PX * P.time, false); this.mark = t && !t.short ? { x: t.x, z: t.z, y: t.y, ok: true, tap: true } : null; if (this.ledgeT > 0.8) {
+            // looking over the edge for a moment: what could be done about it
+            this.ledgeT = -7; const n = S.flags.ledge || 0, L = this.mark ? null : this.aim(era, u[0], u[1], P.far, true), o = this.mark || (L && !L.short) ? null : Help.wayInOther(era, this, u[0], u[1]);
+            if (o) Help.tell('Too far to jump. But ' + (o === '1893' ? 'Then' : 'in the Lost time') + ' there\'s something to walk on: flip!');
+            else if (n < 3) { S.flags.ledge = n + 1; Ui.toast(this.mark ? 'A gap! Tap Pounce to jump it.' : 'A long way down. Hold Pounce to see how far ' + NAMES.soot + ' can leap.'); }
+          } }
+      } else if (this.mark && (this.mark.tap && Math.hypot(this.x - px, this.z - pz) > 0.01)) this.mark = null;
+      if (mag < 0.1 && this.ledgeT > 0) this.ledgeT = 0;
       const sup = this.support(era, reach); this.gy = sup;
       if (sup < this.y - 0.01) {
         // off the edge of something: drop (cats don't mind)
@@ -3041,11 +3113,15 @@ class Soot {
       for (; i >= 0; i--) { const [qx, qz] = H.trail[i], l = Math.hypot(qx - px, qz - pz); if (l >= need) { const k = need / l; tgt = [px + (qx - px) * k, pz + (qz - pz) * k]; break; } need -= l; px = qx; pz = qz; }
       if (!tgt) tgt = [H.x, H.z + 0.5];
     }
+    // showing the way (Ask Soot): he trots a little ahead along the paw prints, and waits
+    const ahead = dh < 5 && H.state !== 'fall' ? Help.lead(H) : null; if (ahead) tgt = Math.hypot(ahead[0] - this.x, ahead[1] - this.z) > 0.3 ? ahead : null;
     if (tgt && H.state !== 'fall') {
       const dx = tgt[0] - this.x, dz = tgt[1] - this.z, d = Math.hypot(dx, dz);
       const speed = dh > S0.runAt * PX ? S0.run : S0.walk;
       // too far behind (a dash across the gap, a respawn): find a way round
-      if (dh > 7) {
+      // (or wedged behind something: a low wall between them kept him from being near enough to flip)
+      if (dh > 7 || (this.wedgeT > 1.1 && dh > 1.7)) {
+        this.wedgeT = 0; this.wedgeD = 0;
         // pop up beside her: behind first, then either side, never on a solid or over the gap
         const fx = DIRV[H.dir][0], fz = DIRV[H.dir][1];
         for (const [ox, oz] of [[-fx, -fz], [-fz, fx], [fz, -fx], [fx, fz]]) {
@@ -3053,7 +3129,8 @@ class Soot {
           if (!World.blockedTile(era, tx, tz) && !World.pitTile(era, tx, tz) && !boxHits(era, nx, nz, 0.25, 0.15)) { this.x = nx; this.z = nz; break; }
         }
       }
-      else if (d > 0.05) { const s = Math.min(d, speed * PX * dt); const mvx = dx / d * s, mvz = dz / d * s; moveBox(this, era, mvx, 0, 0.25, 0.15, 'soot'); moveBox(this, era, 0, mvz, 0.25, 0.15, 'soot'); this.dir = dirOf(dx, dz, this.dir); this.anim += dt * speed / 10; }
+      else if (d > 0.05) { const s = Math.min(d, speed * PX * dt); const mvx = dx / d * s, mvz = dz / d * s; const wx = this.x, wz = this.z; moveBox(this, era, mvx, 0, 0.25, 0.15, 'soot'); moveBox(this, era, 0, mvz, 0.25, 0.15, 'soot'); 
+        if (dh > 1.7 && Math.hypot(this.x - wx, this.z - wz) < s * 0.25 || dh > 3 && dh > (this.wedgeD || 0) - 0.4) this.wedgeT = (this.wedgeT || 0) + dt; else { this.wedgeT = 0; this.wedgeD = dh; } this.dir = dirOf(dx, dz, this.dir); this.anim += dt * speed / 10; }
       this.idle = 0; if (this.state !== 'follow') this.state = 'follow';
     } else {
       this.idle += dt; this.anim = 0;
@@ -3081,15 +3158,17 @@ class Soot {
     if (this.state === 'ctl') {
       let dir = this.dir;
       if (this.fallT > 0) f = this.fright ? 'hiss' : 'pounce';
-      else if (this.pT > 0) { f = 'pounce'; dir = this.vx < 0 ? 3 : 2; }
+      else if (this.pT > 0) f = this.pT > this.jump.dur * 0.5 ? 'pounce' : 'pounceD';
+      else if (this.chT > PHYS.pounce.hold) f = 'stalk';
       else if (this.anim > 0) f = 'w' + (Math.floor(this.anim * 2) & 3);
       else f = this.meowT > 0 ? 'groom' : ((t % 7) > 6.2 ? 'groom' : 'sit');
       if ((f === 'sit' || f === 'groom' || f === 'hiss') && dir < 2) dir = dir === 0 && f === 'sit' ? 0 : 2;
-      if (this.carry && f !== 'pounce') f = this.anim > 0 ? 'carry' : f;
+      if (this.carry && !['pounce', 'pounceD', 'stalk'].includes(f)) f = this.anim > 0 ? 'carry' : f;
       if (f === 'carry' && dir < 2) dir = 2;
       bb.set(f, dir);
       const sink = this.fallT > 0 && !this.fright ? Math.min(1, this.fallT / 0.5) : 0;
-      bb.place(this.x, this.y - sink * 1.5, this.z); bb.mesh.scale.set(1 - sink * 0.5, 1 - sink * 0.5, 1); bb.mesh.position.y = this.y - sink * 1.5;
+      const hop = this.hopT > 0 ? Math.sin(clamp(this.hopT / 0.28, 0, 1) * Math.PI) * 0.16 : 0, sq = this.landT > 0 && this.pT <= 0 ? Math.sin(clamp(this.landT / 0.16, 0, 1) * Math.PI) * 0.26 : 0;
+      bb.place(this.x, this.y - sink * 1.5, this.z); bb.mesh.scale.set(1 - sink * 0.5 + sq * 0.5, 1 - sink * 0.5 - sq, 1 + sq * 0.5); bb.mesh.position.y = this.y - sink * 1.5 + hop;
       if (bb.blob) { bb.blob.visible = sink === 0; bb.blob.position.y = this.gy + 0.02; bb.blob.scale.setScalar(1 - clamp(this.y - this.gy, 0, 1) * 0.5); }
       return;
     }
@@ -3276,7 +3355,7 @@ const Magic = {
     let froze = 0;
     for (const m of World.mobs[era]) if (!m.dead && Math.hypot(m.x - C.x, m.z - C.z) < 4.5) { m.frozen = 3; froze++; Fx.glitter(m.x, 0.3, m.z, '#cfe6ff'); }
     if (froze && !S.flags.meowFroze) { S.flags.meowFroze = 1; Ui.toast('The Lost Minutes freeze! A cat\'s meow stops time for a moment.'); }
-    for (const p of World.people[era]) if (!p.hidden && Math.hypot(p.x - C.x, p.z - C.z) < 5.5) p.heardMeow();
+    for (const p of World.people[era]) if (!p.hidden && Math.hypot(p.x - C.x, p.z - C.z) < (p.hearR || 5.5)) p.heardMeow();   // (Sloe in the fog hears a whole leg of the way off: a meow at the next bend used to do nothing)
     for (const t of World.things[era]) if (t.onMeow && (!t.when || t.when()) && Math.hypot(t.x - C.x, t.z - C.z) < (t.meowR || 4)) t.onMeow();
   },
   /* aim: the facing direction, leaned toward the nearest fitting target within the assist cone */
@@ -4608,12 +4687,13 @@ const Ui = {
     if (R.topRow) {
       const r = R.topRow, w = (r.w - 8) / 2;
       this.button('menu', r.x, r.y, w, r.h, '', () => this.openMenu(), { icon: 'book', iconCol: UIC.gold });
-      this.button('easy', r.x + w + 8, r.y, w, r.h, Opts.easy ? 'EASY' : 'Easy', () => { Opts.easy = !Opts.easy; saveOpts(); this.toast(Opts.easy ? 'Easy mode on: no harm, glints everywhere, a guiding arrow.' : 'Easy mode off.'); }, { on: Opts.easy, role: 'btn' });
+      if (!R.easyRow) this.askBtn(r.x + w + 8, r.y, w, r.h, false);
+      else this.button('help', r.x + w + 8, r.y, w, r.h, '', () => this.showHelp(), { icon: 'q' });
     }
-    if (R.easyRow) this.button('help', R.easyRow.x, R.easyRow.y, R.easyRow.w, R.easyRow.h, 'How to play', () => this.showHelp(), { icon: 'q' });
+    if (R.easyRow) this.askBtn(R.easyRow.x, R.easyRow.y, R.easyRow.w, R.easyRow.h, true);
     if (R.corner) {
-      const r = R.corner, n = Scr.layout === 'desk' ? 3 : 2, w = (r.w - 8 * (n - 1)) / n; let x = r.x;
-      if (n === 3) { this.button('menu', x, r.y, w, r.h, 'Book', () => this.openMenu(), { icon: 'book', iconCol: UIC.gold }); x += w + 8; }
+      const r = R.corner, n = Scr.layout === 'desk' ? 4 : 2, w = (r.w - 8 * (n - 1)) / n; let x = r.x;
+      if (n === 4) { this.button('menu', x, r.y, w, r.h, '', () => this.openMenu(), { icon: 'book', iconCol: UIC.gold }); x += w + 8; this.askBtn(x, r.y, w, r.h, false); x += w + 8; }
       this.button('full', x, r.y, w, r.h, '', () => this.toggleFull(), { icon: 'full' }); x += w + 8;
       this.button('sound', x, r.y, w, r.h, '', () => { Opts.muted = !Opts.muted; Snd.applyVol(); saveOpts(); }, { icon: Opts.muted ? 'mute' : 'sound' });
     }
@@ -4657,6 +4737,7 @@ const Ui = {
   },
   timeBtn(o, cx, cy, size, big) {
     const cur = o.cur;
+    if (!cur && o.t && !o.lock && Help.want() === 'flip' && Math.sin(this.t * 7) > -0.3) this.fill('#ffe08a', cx - size / 2 - 3, cy - size / 2 - 3, size + 6, size + 6);
     if (cur) this.fill(UIC.gold, cx - size / 2 - 2, cy - size / 2 - 2, size + 4, size + 4);
     this.fill(o.t === 'lost' ? '#16303a' : o.t === '1893' ? '#3a2614' : UIC.bg2, cx - size / 2, cy - size / 2, size, size);
     if (!o.t) { this.icon('lock', cx, cy, size * 0.42, '#4a3a5a'); this.hit('time-none', cx - size / 2, cy - size / 2, size, size, () => this.toast(World.room && World.room.home ? 'The manor stays in one time. The places behind the doors have two.' : 'This place only has one time.')); return; }
@@ -4720,6 +4801,11 @@ const Ui = {
       if (!Scr.R.goalInPanel) this.text('Move', cx, cy - 4, 'small', 'rgba(244,236,216,0.55)', { align: 'c' });
     }
   },
+  /* Ask Soot is also the easy mode (Jacob, Dec 27: "I don't love just hitting a button for easy"): see src/40b_help.js */
+  askBtn(x, y, w, h, word) {
+    const glow = Help.on || (Help.offering() && Math.sin(this.t * 5) > -0.2);
+    this.button('ask', x, y, w, h, word ? 'Ask ' + NAMES.soot : '', () => Help.ask(), { icon: word ? 'cat' : 'q', iconCol: UIC.gold, on: glow, edge: glow ? UIC.gold : undefined });
+  },
   ACTLABEL() { const t = Game.actTarget; return t ? t.label : ''; },
   drawButtons() {
     const B = Scr.B, d = Scr.dpr, c = this.x, cat = Game.ctl === 'soot', sp = Magic.cur();
@@ -4728,6 +4814,7 @@ const Ui = {
       const down = In.held[id] || this.flashT[id] > 0;
       c.globalAlpha = 0.95;
       c.fillStyle = down ? col : '#1d1530'; c.beginPath(); c.arc(b.cx * d, b.cy * d, b.r * d, 0, TAU); c.fill();
+      if (Help.want() === id) { c.strokeStyle = '#ffe08a'; c.lineWidth = 3 * d; c.globalAlpha = 0.55 + 0.45 * Math.sin(this.t * 7); c.beginPath(); c.arc(b.cx * d, b.cy * d, (b.r + 4) * d, 0, TAU); c.stroke(); c.globalAlpha = 1; }
       c.lineWidth = Math.max(2, Math.round(2 * d)); c.strokeStyle = enabled ? col : '#4a3a5a'; c.beginPath(); c.arc(b.cx * d, b.cy * d, (b.r - 1) * d, 0, TAU); c.stroke();
       c.globalAlpha = 1;
       const isz = b.r * (label ? 0.75 : 0.95);
@@ -4767,7 +4854,7 @@ const Ui = {
   },
   drawKeys() {
     const p = Scr.R.panelBtn; if (!p) return;
-    const src = Game.ctl === 'soot' ? ['WASD or arrows: prowl', 'Space or K: swat', 'J: meow', 'L or Shift: pounce', 'I: back to Juniper', 'T: flip time', 'Esc: book'] : ['WASD or arrows: move', 'Space or K: act', 'J: magic', 'Q and E: change spell', 'L or Shift: dash', 'I: ' + NAMES.soot, 'T: flip time', 'Esc: book', 'F: full screen'];
+    const src = Game.ctl === 'soot' ? ['WASD or arrows: prowl', 'Space or K: swat', 'J: meow', 'L or Shift: pounce (hold: leap)', 'I: back to Juniper', 'T: flip time', 'H: ask the way', 'Esc: book'] : ['WASD or arrows: move', 'Space or K: act', 'J: magic', 'Q and E: change spell', 'L or Shift: dash', 'I: ' + NAMES.soot, 'T: flip time', 'H: ask ' + NAMES.soot + ' the way', 'Esc: book', 'F: full screen'];
     // what fits under the goal: all of it, else the last few, and always the way into the book
     const top = (this.panelEnd || p.y) + 12; let lines = [], keys = src.slice();
     for (; keys.length; keys.shift()) { lines = []; for (const l of keys) for (const w of this.wrap(l, p.w - 24, 'small')) lines.push(w); if (p.y + p.h - 12 - lines.length * this.lineH('small') >= top) break; }
@@ -4791,23 +4878,12 @@ const Ui = {
       if (t.when && !t.when()) continue;
       if (t.glint === undefined) continue;
       const g = typeof t.glint === 'function' ? t.glint() : t.glint; if (!g) continue;
-      const d = Math.hypot(t.x - H.x, t.z - H.z); if (d > 6 && !Opts.easy) continue;
+      const d = Math.hypot(t.x - H.x, t.z - H.z); if (d > 6 && !Help.lucky()) continue;
       const p = this.project(t.x, (t.y || 0.6) + 0.3, t.z); if (!p.in) continue;
       const k = 0.5 + 0.5 * Math.sin(this.t * 4 + t.x);
       if (k > 0.25) this.icon('star', p.x, p.y, 12 + k * 6, '#fff3c0');
     }
-    // the guiding arrow in Easy mode
-    if (Opts.easy && !Talk.active()) {
-      // the story's next step first (a person, a door, a thing); else the nearest thing still hidden
-      let best = Story.target ? Story.target() : null, bd = best ? Math.hypot(best.x - Game.pc().x, best.z - Game.pc().z) : 1e9;
-      if (!best) for (const t of World.things[era]) { if (!t.find || S.found[t.find] || (t.when && !t.when()) || t.hidden) continue; const d = Math.hypot(t.x - H.x, t.z - H.z); if (d < bd) { bd = d; best = t; } }
-      if (best && bd > 1.6) {
-        best = Way.toward(H, best);
-        const a = Math.atan2(best.z - H.z, best.x - H.x), p = this.project(H.x + Math.cos(a) * 1.2, 0.2, H.z + Math.sin(a) * 1.2);
-        c.save(); c.translate(p.x * Scr.dpr, p.y * Scr.dpr); c.rotate(Math.atan2(Math.sin(a) * CAM.sin, Math.cos(a)));
-        c.fillStyle = 'rgba(255,224,138,0.9)'; const s = 8 * Scr.dpr; c.beginPath(); c.moveTo(s, 0); c.lineTo(-s * 0.6, -s * 0.7); c.lineTo(-s * 0.6, s * 0.7); c.closePath(); c.fill(); c.restore();
-      }
-    }
+    Help.draw(c);
     // what ACT would use: a small marker above it
     const at = Game.actTarget;
     if (at && !Talk.active()) { const p = this.project(at.x, (at.y || 0.8) + (at.kind === 'soot' ? 1.75 : 0.9) + Math.sin(this.t * 5) * 0.05, at.z); if (p.in) this.icon('hand', p.x, p.y, 14, UIC.gold); }
@@ -4882,8 +4958,8 @@ const Ui = {
     this.modalStart();
     const w = Math.min(Scr.w - Scr.safe.l - Scr.safe.r - 24, Scr.h < 420 ? 640 : 520), x = (Scr.w - w) / 2;
     const lines = Scr.touch && !Scr.controlsHidden
-      ? ['Put a thumb down anywhere on the left and slide to walk.', 'CAST uses magic (the arrows by it change spells). DASH is a cartwheel. ACT looks, talks and opens.', 'The ' + NAMES.soot + ' button sends him sniffing for secrets. On gold paw prints it lets you BE ' + NAMES.soot + ': meow, pounce, swat, and fit where people can\'t.', 'The two time buttons at the top flip the place between Then and Lost. ' + NAMES.soot + ' has to be close by.']
-      : ['WASD or arrows to walk. Space (or K) acts: looks, talks, opens and pets. Enter does too, and picks things in menus.', 'J casts magic, Q and E change spell, L or Shift dashes, I calls Soot.', 'Soot sniffs for secrets. On gold paw prints, I lets you play as Soot: meow, pounce, swat.', 'T flips the place between Then and Lost (Soot has to be close). Esc opens the book.'];
+      ? ['Put a thumb down anywhere on the left and slide to walk.', 'CAST uses magic (the arrows by it change spells). DASH is a cartwheel. ACT looks, talks and opens.', 'The ' + NAMES.soot + ' button sends him sniffing for secrets. On gold paw prints it lets you BE ' + NAMES.soot + ': meow, pounce, swat, and fit where people can\'t.', 'The two time buttons at the top flip the place between Then and Lost. ' + NAMES.soot + ' has to be close by.', 'Being ' + NAMES.soot + ': tap Pounce for a quick hop. Hold it and a gold ring slides out: let go and he leaps to it.', 'Stuck? Ask ' + NAMES.soot + '. He lays a trail of gold paw prints, and while they glow his luck keeps you safe.']
+      : ['WASD or arrows to walk. Space (or K) acts: looks, talks, opens and pets. Enter does too, and picks things in menus.', 'J casts magic, Q and E change spell, L or Shift dashes, I calls Soot.', 'Soot sniffs for secrets. On gold paw prints, I lets you play as Soot: meow, pounce, swat.', 'As Soot, hold L or Shift for a long leap: a gold ring shows where he will land.', 'T flips the place between Then and Lost (Soot has to be close). Esc opens the book.', 'Stuck? H asks Soot: he lays a trail of gold paw prints, and while they glow his luck keeps you safe.'];
     const { lines: all, role } = this.fitBlock(lines.join('\n'), w - 32, this.boxRoom() - 92 - this.lineH('hud'), ['dlg', 'small', 'min']);
     const h = 92 + this.lineH('hud') + all.length * this.lineH(role), y = this.boxTop(h);
     this.fill('#000', 0, 0, Scr.w, Scr.h, 0.55);
@@ -5120,7 +5196,8 @@ const Ui = {
     y = this.settingRow('s-lefty', x, y, w, 'Left-handed', Opts.lefty ? 'On' : 'Off', () => cyc('lefty', [false, true]));
     y = this.settingRow('s-scheme', x, y, w, 'Walking', Opts.scheme === 'tap' ? 'Tap to walk' : 'Thumb stick', () => cyc('scheme', ['stick', 'tap']));
     y = this.settingRow('s-sens', x, y, w, 'Stick feel', Opts.stickSens < 1 ? 'Gentle' : Opts.stickSens > 1 ? 'Quick' : 'Normal', () => cyc('stickSens', [1, 1.35, 0.75]));
-    y = this.settingRow('s-easy', x, y, w, 'Easy mode', Opts.easy ? 'On' : 'Off', () => { Opts.easy = !Opts.easy; saveOpts(); });
+    y = this.settingRow('s-how', x, y, w, 'How to play', 'Show', () => { this.closeMenu(); this.showHelp(); });
+    y = this.settingRow('s-easy', x, y, w, NAMES.soot + '\'s luck', Opts.easy ? 'Always' : 'When asked', () => { Opts.easy = !Opts.easy; saveOpts(); });
     y = this.settingRow('s-bright', x, y, w, 'Brightness', Math.round(Opts.bright * 100) + '%', () => { const v = [1, 1.15, 1.3, 0.9]; Opts.bright = v[(v.indexOf(Opts.bright) + 1) % v.length] || 1; saveOpts(); });
     if (Scr.kind !== 'phone') y = this.settingRow('s-wide', x, y, w, 'Camera', Opts.wide ? 'Far' : 'Close', () => cyc('wide', [false, true]));
     y = this.settingRow('s-shake', x, y, w, 'Screen shake', Opts.shake ? 'On' : 'Off', () => { Opts.shake = !Opts.shake; saveOpts(); });
@@ -6677,6 +6754,19 @@ function buildDoorPortal(g, x, z, face, col, w, h) {
   const P = { grp, disc, on: 1, anim(tm) { grp.visible = P.on > 0.01; disc.rotation.z = -tm * 0.35; back.material.opacity = 0.25 * P.on + Math.sin(tm * 2) * 0.06 * P.on; disc.material.opacity = P.on * (0.75 + Math.sin(tm * 3) * 0.15); } };
   back.material = back.material.clone(); disc.material.opacity = 1;
   return P;
+}
+
+/* a pale lip along every edge a cat could fall from: where the floor stops has to be plain at a glance,
+   however moody the room (Jacob got stuck at a dark gap between dark beams, Dec 27) */
+function pitLips(b, W, era, R) {
+  const m = glowMat(era === 'lost' ? '#93a8d8' : '#e8b468', 0.55), pit = (x, z) => x >= 0 && z >= 0 && x < R.w && z < R.d && W.pitTile(era, x, z);
+  for (let z = 0; z < R.d; z++) for (let x = 0; x < R.w; x++) {
+    if (pit(x, z)) continue;
+    if (pit(x, z + 1)) b.add(boxGeo(1, 0.05, 0.07), m, x + 0.5, 0.01, z + 0.965);
+    if (pit(x, z - 1)) b.add(boxGeo(1, 0.05, 0.05), m, x + 0.5, 0.01, z + 0.025);
+    if (pit(x + 1, z)) b.add(boxGeo(0.06, 0.05, 1), m, x + 0.97, 0.01, z + 0.5);
+    if (pit(x - 1, z)) b.add(boxGeo(0.06, 0.05, 1), m, x + 0.03, 0.01, z + 0.5);
+  }
 }
 
 /* gold paw prints on the floor: stand on them and the Soot button lets you play as Soot.
@@ -9091,6 +9181,7 @@ ROOMS.gaiety_flies = {
     b.add(boxGeo(0.06, 9, 0.06), iron, 1.3, -4.5, 13.95); b.add(boxGeo(0.06, 9, 0.06), iron, 1.9, -4.5, 13.95);
     for (let y = -8.5; y < 0; y += 0.4) b.add(boxGeo(0.6, 0.04, 0.04), iron, 1.6, y, 13.95);
     W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: lost ? '#c8c0ff' : '#ffe2c0', i: 1.6, dist: 5, always: true, hero: true });
+    pitLips(b, W, era, this);
     this.dress(era, g, b, W, rt, G);
     b.finish(g);
   },
@@ -9522,7 +9613,7 @@ const Story = {
   },
   dazzle() {
     const B = this.boss; if (!B || B.phase !== 'fight' || B.knot !== 2) return false;
-    B.phase = 'dazed'; B.dazeT = Opts.easy ? 12 : 8; B.atk = null; B.hz.length = 0;
+    B.phase = 'dazed'; B.dazeT = Help.lucky() ? 12 : 8; B.atk = null; B.hz.length = 0;
     Snd.sfx('light'); Fx.sparks(B.x, 4.6, B.z + 0.4); Game.hitStop(PHYS.hitStopBoss); Game.soot.say('star', 3);
     Ui.toast('Dazzled! It sways, seeing stars. Now: the ' + NAMES.soot + ' button!');
     return true;
@@ -9679,7 +9770,7 @@ const Story = {
   },
   onWake() { const B = this.boss; if (B) { B.hz.length = 0; B.atk = null; B.atkT = 3; } },
 
-  /* ---- the goal line, the "last time" line, the Easy arrow ---- */
+  /* ---- the goal line, the "last time" line, Ask Soot's target ---- */
   chapter() { return { title: S.ch.home1 ? 'Chapter One: The Gaiety Theatre (done!)' : 'Chapter One: The Gaiety Theatre' }; },
   lastLine() { return 'In ' + placeLine() + '. ' + this.goal(); },
   goal() {
@@ -9709,7 +9800,7 @@ const Story = {
     if (id === 'gaiety_back' && !c.hour1 && !cat && Flats.lane(Game.pc()) !== 'back') { const n = Flats.next(Game.pc(), 'back'); return n && n.push ? 'The scenery is in the way, but it is on wheels. Stand by ' + FLAT_NAME[FLAT_ROWS[n.ri].art[n.i]] + ' and push (ACT): it rolls into the empty place beside it.' : 'There is a way through the scenery here. Keep going north.'; }
     if (!c.lately && !c.footlights) return id === 'gaiety_hall' ? 'The stagehand will let you through now: the pass door, east of the stage.' : 'Go backstage, through the door east of the stage.';
     if (!c.hour1) {
-      if (id === 'gaiety_flies') return era === '1893' && !c.shooed ? 'Hour I is at the far end. The stagehand won\'t let a cat past: a Meow might send him off.' : 'Hour I is at the north-east end. Pounce over gaps; where a beam is missing or blocked, flip.';
+      if (id === 'gaiety_flies') return era === '1893' && !c.shooed ? 'Hour I is at the far end. The stagehand won\'t let a cat past: a Meow might send him off.' : 'Hour I is at the north-east end. A beam that has rotted away is still whole Then, and ropes that block it Then are gone in the Lost time: flip!';
       if (id !== 'gaiety_back') return 'Backstage, in the Lost time, somebody might know where Old Tock\'s hours went.';
       if (era === '1893') return c.footlights ? 'The ladder is busy in 1893. Flip to the Lost time.' : 'Mr. Lately vanished. Flip to the Lost time: somebody backstage might know more.';
       if (!c.footlights) return cat ? 'Talk to the big ginger cat on the trunk.' : 'A big ginger cat on the trunk. Cats only talk to cats: stand on the gold paw prints and press ' + SB + '.';
@@ -9904,7 +9995,7 @@ const Encore = {
       }
     }
     B.hz = B.hz.filter(h => h.t < h.life);
-    const gap = Math.max(0.8, 2.1 - B.knot * 0.45) + (Opts.easy ? 0.9 : 0);
+    const gap = Math.max(0.8, 2.1 - B.knot * 0.45) + (Help.lucky() ? 0.9 : 0);
     if (!B.atk) { B.atkT -= dt; if (B.atkT <= 0) B.atk = { k: ['stomp', 'bags', 'sweep'][B.seq++ % 3], t: 0 }; return; }
     const A = B.atk; A.t += dt;
     if (A.k === 'stomp') {
@@ -10475,6 +10566,7 @@ ROOMS.pier_under = {
     { const glow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 16), addMat('#ffe9a8', 0.25)); glow.rotation.x = -Math.PI / 2; glow.position.set(1.5, 0.02, 13.4); g.add(glow); }
     W.addSource(era, { id: 'shafts', x: 11, z: 7, y: 3, color: lost ? '#9fa8ff' : '#ffd9a0', i: lost ? 6 : 8, dist: 16, big: true, shadow: true });
     W.addSource(era, { id: 'glow', x: 0, z: 0, y: 1.2, color: lost ? '#c8c0ff' : '#ffe2c0', i: 1.8, dist: 5, always: true, hero: true });
+    pitLips(b, W, era, this);
     this.dress(era, g, b, W, rt, P);
     b.finish(g);
   },
@@ -11398,7 +11490,7 @@ const Pier = {
     if (B) B.cam.k = approach(B.cam.k, ['fight', 'perch', 'nest', 'startle', 'tipped'].includes(B.phase) ? 0.55 : 0, dt * 0.8);
   },
 
-  /* ---- the goal line and the Easy arrow ---- */
+  /* ---- the goal line and Ask Soot's target ---- */
   goal() {
     const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button', fetch = S.spells.includes('fetch');
     if (id === 'foyer') return c.hour4 && !c.home2 ? 'Give the hours back to Old Tock.' : c.home2 ? 'Chapter Two is done! Four of Old Tock\'s twelve hours are home. The landing door still ticks: more of the manor is on its way.' + (S.cats.pebble ? '' : ' (A kitten is still hiding on the pier.)') : 'Old Tock says hours Three and Four went EAST. Through the east door!';
@@ -11556,10 +11648,10 @@ const Gull = {
       B.ang += dt * (0.7 + B.stage * 0.15); const tx = 13 + Math.cos(B.ang) * 6.5, tz = 12.5 + Math.sin(B.ang) * 3.5;
       B.x = approach(B.x, tx, dt * 7); B.z = approach(B.z, tz, dt * 7); B.y = approach(B.y, 3.6, dt * 3);
     }
-    const gap = Math.max(1.3, 2.2 - B.stage * 0.3) + (Opts.easy ? 1.2 : 0);
+    const gap = Math.max(1.3, 2.2 - B.stage * 0.3) + (Help.lucky() ? 1.2 : 0);
     if (!B.atk) {
       B.atkT -= dt; if (B.atkT > 0) return;
-      if (B.n >= 2) { B.n = 0; B.phase = 'perch'; B.perchT = Opts.easy ? 8 : 5.5; B.flapK = 1; Snd.sfx('squawk'); Ui.toast(B.stage === 0 ? 'It lands on the bollard to gloat, with a spoon in its beak. Card Throw!' : 'It lands on the tuba! Card Throw!'); return; }
+      if (B.n >= 2) { B.n = 0; B.phase = 'perch'; B.perchT = Help.lucky() ? 8 : 5.5; B.flapK = 1; Snd.sfx('squawk'); Ui.toast(B.stage === 0 ? 'It lands on the bollard to gloat, with a spoon in its beak. Card Throw!' : 'It lands on the tuba! Card Throw!'); return; }
       B.atk = { k: B.seq++ % 2 ? 'shells' : 'swoop', t: 0 }; B.n++; return;
     }
     const A = B.atk; A.t += dt;
@@ -11584,7 +11676,7 @@ const Gull = {
       A.done = true; Snd.sfx('tap'); Snd.sfx('thud');
       for (const p of A.spots) { Fx.puff(p.x, 0.1, p.z, '#f4dcc8', 6); if (Math.hypot(H.x - p.x, H.z - p.z) < 0.7) H.hurt(1, p.x, p.z, Story.tip('shells', 'Shells! Step off the red rings before they land.')); }
     }
-    if (A.t >= 2.0) { B.atk = null; B.atkT = (gap || (Opts.easy ? 3.6 : 2.4)); }
+    if (A.t >= 2.0) { B.atk = null; B.atkT = (gap || (Help.lucky() ? 3.6 : 2.4)); }
   },
   anim(E, era, t) {
     const B = Pier.bossOn(), on = !!B && B.era === era && B.phase !== 'wait' && !(B.phase === 'away' && B.awayK > 1);
@@ -12097,6 +12189,7 @@ ROOMS.clock_walls = {
       const lb = new THREE.Mesh(boxGeo(0.5, 0.08, 0.08), brass); lb.position.x = 0.2; lb.castShadow = true; rt.latch.add(lb);
       const lk = new THREE.Mesh(boxGeo(0.12, 0.2, 0.12), brass); rt.latch.add(lk);
       if (S.ch.kLatch) rt.latch.rotation.z = 1.2; }
+    pitLips(b, W, era, this);
     this.dress(era, g, b, W, rt, K);
     b.finish(g);
   },
@@ -12582,7 +12675,7 @@ const Clock = {
     if (B) B.cam.k = approach(B.cam.k, ['fight', 'dizzy', 'hide', 'startle', 'jammed'].includes(B.phase) ? 0.55 : 0, dt * 0.8);
   },
 
-  /* ---- the goal line and the Easy arrow ---- */
+  /* ---- the goal line and Ask Soot's target ---- */
   goal() {
     const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
     if (id === 'foyer') return c.hour6 && !c.home3 ? 'Give the hours back to Old Tock.' : c.home3 ? 'Chapter Three is done! Six of Old Tock\'s twelve hours are home: halfway. More of the manor is on its way.' + (S.cats.pip ? '' : ' (A kitten is still hiding on Tinker\'s Row.)') : 'Old Tock says hours Five and Six went UP. Up the stairs, through the landing door!';
@@ -12730,7 +12823,7 @@ const Cuckoo = {
         break;
       case 'hide':
         B.out = approach(B.out, 0, dt * 2);
-        if (!Game.busy()) { B.atkT -= dt; if (B.atkT <= 0 && !B.atk) B.atk = { k: 'cogs', t: 0 }; if (B.atk) this.cogs(B, B.atk, dt, H, Opts.easy ? 3.8 : 2.6); }
+        if (!Game.busy()) { B.atkT -= dt; if (B.atkT <= 0 && !B.atk) B.atk = { k: 'cogs', t: 0 }; if (B.atk) this.cogs(B, B.atk, dt, H, Help.lucky() ? 3.8 : 2.6); }
         break;
       case 'startle':
         B.stT += dt; B.out = Math.sin(Math.min(1, B.stT / 1.0) * Math.PI) * 0.35; B.yaw = 0; B.jamK = Math.min(1, B.stT / 0.9);
@@ -12746,12 +12839,12 @@ const Cuckoo = {
   },
   fight(E, B, dt) {
     const H = Game.hero;
-    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Opts.easy ? 1.2 : 0);
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Help.lucky() ? 1.2 : 0);
     if (!B.atk) {
       B.out = approach(B.out, 0.08, dt * 1.5);
       B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 0.8), -1.0, 1.0), dt * 1.2);
       B.atkT -= dt; if (B.atkT > 0) return;
-      if (B.n >= 2) { B.n = 0; B.phase = 'dizzy'; B.dizzyT = Opts.easy ? 8 : 5.5; Snd.sfx('whirr'); Ui.toast('It\'s dizzy, hanging out of its house! Wind it!'); return; }
+      if (B.n >= 2) { B.n = 0; B.phase = 'dizzy'; B.dizzyT = Help.lucky() ? 8 : 5.5; Snd.sfx('whirr'); Ui.toast('It\'s dizzy, hanging out of its house! Wind it!'); return; }
       B.atk = { k: B.seq++ % 2 ? 'cogs' : 'lunge', t: 0 }; B.n++; return;
     }
     const A = B.atk; A.t += dt;
@@ -13369,6 +13462,7 @@ ROOMS.fair_ghost = {
       const lb = new THREE.Mesh(boxGeo(0.08, 0.7, 0.08), iron); lb.position.y = 0.35; lb.castShadow = true; rt.lever.add(lb);
       const kn = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), colMat('#c2455a')); kn.position.y = 0.72; rt.lever.add(kn);
       rt.lever.rotation.x = S.ch.fBrake ? 0.9 : -0.3; }
+    pitLips(b, W, era, this);
     this.dress(era, g, b, W, rt, F);
     b.finish(g);
   },
@@ -13813,7 +13907,7 @@ const Fair = {
     if (B) B.cam.k = approach(B.cam.k, ['fight', 'dizzy', 'hide', 'startle', 'ridden'].includes(B.phase) ? 0.5 : 0, dt * 0.8);
   },
 
-  /* ---- the goal line and the Easy arrow ---- */
+  /* ---- the goal line and Ask Soot's target ---- */
   goal() {
     const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
     if (id === 'foyer') return c.hour8 && !c.home4 ? 'Give the hours back to Old Tock.' : c.home4 ? 'Chapter Four is done! Eight of Old Tock\'s twelve hours are home.' + (S.cats.tuppence ? '' : ' (A kitten is still hiding at the fair.)') : 'Old Tock says hours Seven and Eight went out the FRONT door (south)!';
@@ -13952,7 +14046,7 @@ const Galloper = {
         break;
       case 'hide':
         B.out = approach(B.out, 0, dt * 2); B.yaw = approach(B.yaw, 0, dt);
-        if (!Game.busy()) { B.atkT -= dt; if (B.atkT <= 0 && !B.atk) B.atk = { k: 'shoes', t: 0 }; if (B.atk) this.shoes(B, B.atk, dt, H, Opts.easy ? 3.8 : 2.6); }
+        if (!Game.busy()) { B.atkT -= dt; if (B.atkT <= 0 && !B.atk) B.atk = { k: 'shoes', t: 0 }; if (B.atk) this.shoes(B, B.atk, dt, H, Help.lucky() ? 3.8 : 2.6); }
         break;
       case 'startle':
         B.stT += dt; B.ride = Math.min(1, B.stT / 0.9);
@@ -13968,12 +14062,12 @@ const Galloper = {
   },
   fight(E, B, dt) {
     const H = Game.hero;
-    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Opts.easy ? 1.2 : 0);
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Help.lucky() ? 1.2 : 0);
     if (!B.atk) {
       B.out = approach(B.out, 0.08, dt * 1.5);
       B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 6.9), -1.0, 1.0), dt * 1.2);
       B.atkT -= dt; if (B.atkT > 0) return;
-      if (B.n >= 2) { B.n = 0; B.phase = 'dizzy'; B.dizzyT = Opts.easy ? 8 : 5.5; Snd.sfx('sigh'); Ui.toast('He\'s out of puff! Balloon him!'); return; }
+      if (B.n >= 2) { B.n = 0; B.phase = 'dizzy'; B.dizzyT = Help.lucky() ? 8 : 5.5; Snd.sfx('sigh'); Ui.toast('He\'s out of puff! Balloon him!'); return; }
       B.atk = { k: B.seq++ % 2 ? 'shoes' : 'charge', t: 0 }; B.n++; return;
     }
     const A = B.atk; A.t += dt;
@@ -14510,6 +14604,7 @@ ROOMS.sloe_roots = {
       if (S.ch.slBolt) rt.bolt.position.x = 18.9;
       // a crack of the Foyer's light under it
       const crack = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.3), addMat('#ffd9a0', 0.3)); crack.rotation.x = -Math.PI / 2; crack.position.set(19.5, 0.02, 0.45); g.add(crack); }
+    pitLips(b, W, era, this);
     this.dress(era, g, b, W, rt, F);
     b.finish(g);
   },
@@ -15374,7 +15469,7 @@ const Sloe = {
     if (B) B.cam.k = approach(B.cam.k, ['fight', 'dim', 'hide', 'pounce', 'caught'].includes(B.phase) ? 0.5 : 0, dt * 0.8);
   },
 
-  /* ---- the goal line and the Easy arrow ---- */
+  /* ---- the goal line and Ask Soot's target ---- */
   goal() {
     const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
     if (id === 'foyer') {
@@ -15521,7 +15616,7 @@ const Glim = {
         // darting from reed bed to reed bed, and spitting sparks at Juniper now and then
         B.hideT += dt; if (B.hideT > 2.6) { B.hideT = 0; B.hi = (B.hi + 1) % GLIM_REEDS.length; }
         const tg = GLIM_REEDS[B.hi]; B.hx = approach(B.hx, tg[0], dt * 9); B.hz2 = approach(B.hz2, tg[1], dt * 9);
-        if (!Game.busy()) { B.atkT -= dt; if (B.atkT <= 0 && !B.atk) B.atk = { k: 'sparks', t: 0 }; if (B.atk) this.sparks(B, B.atk, dt, H, Opts.easy ? 3.8 : 2.6, true); }
+        if (!Game.busy()) { B.atkT -= dt; if (B.atkT <= 0 && !B.atk) B.atk = { k: 'sparks', t: 0 }; if (B.atk) this.sparks(B, B.atk, dt, H, Help.lucky() ? 3.8 : 2.6, true); }
         break;
       }
       case 'pounce':
@@ -15536,12 +15631,12 @@ const Glim = {
   },
   fight(E, B, dt) {
     const H = Game.hero;
-    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Opts.easy ? 1.2 : 0);
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Help.lucky() ? 1.2 : 0);
     if (!B.atk) {
       B.out = approach(B.out, 0.1, dt * 1.5);
       B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 3.4), -1.0, 1.0), dt * 1.2);
       B.atkT -= dt; if (B.atkT > 0) return;
-      if (B.n >= 2) { B.n = 0; B.phase = 'dim'; B.dimT = Opts.easy ? 8 : 5.5; Snd.sfx('sigh'); Ui.toast('He\'s flickering and tired! Bloom him!'); return; }
+      if (B.n >= 2) { B.n = 0; B.phase = 'dim'; B.dimT = Help.lucky() ? 8 : 5.5; Snd.sfx('sigh'); Ui.toast('He\'s flickering and tired! Bloom him!'); return; }
       B.atk = { k: B.seq++ % 2 ? 'sparks' : 'dart', t: 0 }; B.n++; return;
     }
     const A = B.atk; A.t += dt;
@@ -15821,7 +15916,7 @@ function msBustStep(B, dt) {
     else { const s = Math.min(hd, dt * 2.2); B.x += hx / hd * s; B.z += hz / hd * s; }
   } else if (d < 5.5 && d > 0.4 && !Game.busy() && !(B.rest > 0)) {
     B.k = Math.min(1, B.k + dt * 0.8);
-    const s = dt * (Opts.easy ? 1.1 : 1.5) * B.k; B.x += dx / d * s; B.z += dz / d * s;
+    const s = dt * (Help.lucky() ? 1.1 : 1.5) * B.k; B.x += dx / d * s; B.z += dz / d * s;
     if (((Game.t * 4) | 0) !== ((Game.t * 4 - dt * 4) | 0)) Snd.sfx('scrape');
   } else B.still = Math.max(0, B.still - dt);
   if (d < 0.6 && !lit && B.k > 0.3 && !B.sighT && !(B.rest > 0)) { H.hurt(1, B.x, B.z, Story.tip('bust', 'Bonk! A bust sneaks up and bumps into you. Shine the flashlight on them and they freeze.')); B.sighT = 1; B.rest = 4; Snd.sfx('sigh'); }
@@ -15992,7 +16087,7 @@ ROOMS.museum_gallery = {
     P('c-lantern', 19.8, 9.4, ['A horn lantern from the moor, 1693. It has never once gone out. The label says DO NOT TAP THE GLASS: HE SULKS.', 'Inside, something small and green is asleep.'], ['A crate with air holes in it, and a faint green glow.']);
     if (!lost) {
       W.addThing(E, { id: 'tall', x: 20.5, z: 2.2, r: 1.1, label: 'Look', act: () => say(['A tall empty case, by a vent with a grille on. There\'s cat hair all over the top of it. Recent cat hair.', S.ch.msPaws ? '' : '(It\'s very dark in here. A flashlight would show more.)']) });
-      W.addThing(E, { id: 'vent', x: 20.5, z: 0.6, cy: 1.0, r: 1.0, catLabel: 'Go', when: () => !S.ch.msOpen, catAct: () => S.ch.msCurio ? Game.tryDoor(this.doors[2]) : say([NAMES.soot + ' sniffs the vent. Somebody lives up here. Better say hello to them first.']) });
+      W.addThing(E, { id: 'vent', x: 20.5, z: 0.6, cy: 1.0, r: 1.4, catLabel: 'Go', when: () => !S.ch.msOpen, catAct: () => S.ch.msCurio ? Game.tryDoor(this.doors[2]) : say([NAMES.soot + ' sniffs the vent. Somebody lives up here. Better say hello to them first.']) });
       W.addThing(E, { id: 'pawprints', x: 17.2, z: 4.2, r: 1.2, label: 'Look', when: () => !S.ch.msPaws, act: () => say(['It\'s too dark to see the floor here. The exit signs only show green on the tiles.', S.spells.includes('flash') ? '(Try the flashlight.)' : '']) });
       W.addThing(E, { id: 'bustW', x: 8.0, z: 8.6, r: 1.0, label: 'Look', act: () => say(['"UNKNOWN GENTLEMAN, MARBLE, c. 1890." He has moved. You\'re sure he has moved.']) });
       rt.curio = gNpc(W, E, 'curio', { x: 21.0, z: 1.2, y: 1.0, dir: 2, cat: true, name: NAMES.curio, bumps: false, hidden: !!S.ch.home6, talk: () => Museum.talkCurio() });
@@ -16077,6 +16172,7 @@ ROOMS.museum_vents = {
       const box = new THREE.Mesh(boxGeo(0.8, 0.8, 0.3), colMat(lost ? '#5e5a66' : '#c8ccd4', { metal: 0.4 })); box.position.y = 0.6; rt.release.add(box);
       rt.lever = new THREE.Mesh(boxGeo(0.12, 0.5, 0.12), colMat(lost ? '#6a6274' : '#c2455a')); rt.lever.position.set(0, 0.6, 0.2); rt.lever.rotation.x = S.ch.msOpen ? -0.9 : 0.5; rt.release.add(rt.lever);
       if (!lost) { const grille = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.4), addMat('#a8d8ff', 0.18)); grille.rotation.x = -Math.PI / 2; grille.position.set(19.5, 0.01, 1.4); g.add(grille); } }
+    pitLips(b, W, era, this);
     this.dress(era, g, b, W, rt, F);
     b.finish(g);
   },
@@ -16505,7 +16601,7 @@ const Museum = {
     if (B) B.cam.k = approach(B.cam.k, ['fight', 'stop', 'hide', 'pounce', 'caught'].includes(B.phase) ? 0.5 : 0, dt * 0.8);
   },
 
-  /* ---- the goal line and the Easy arrow ---- */
+  /* ---- the goal line and Ask Soot's target ---- */
   goal() {
     const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
     if (id === 'foyer') {
@@ -16553,7 +16649,7 @@ const Museum = {
     if (id === 'foyer') { if (c.hour12 && !c.home6) return T(5, 2.2); if (c.home6 || era !== 'now') return null; return T(5, 2.2); }
     if (!isMuseum(id)) return undefined;
     if (c.home6) return null;
-    if (id === 'museum_vents') return c.msOpen ? null : T(19.5, 1.2);
+    if (id === 'museum_vents') return c.msOpen || era === 'lost' ? null : T(19.5, 1.2);   // (nothing is wired up yet in the Lost time)
     if (c.msWon) return id === 'museum_clock' ? T(11, 15.4) : id === 'museum_gallery' ? T(12, 15.4) : id === 'museum_atrium' ? T(11, 15.4) : null;
     if (B) {
       if (B.era !== era) return null;
@@ -16576,8 +16672,8 @@ const Museum = {
       if (c.msOpen) return era === '1893' ? T(12, 1.0) : null;
       if (era !== '1893') return null;
       if (!c.msPaws) return T(17.2, 5.6);
-      if (!c.msCurio) return cat ? T(20.5, 1.5) : T(17.6, 4.2);
-      return cat ? T(20.5, 0.8) : T(17.6, 4.2);
+      if (!c.msCurio) return cat ? T(21.0, 1.2) : T(17.6, 4.2);
+      return cat ? T(20.5, 0.6) : T(17.6, 4.2);
     }
     return null;
   }
@@ -16634,7 +16730,7 @@ const Umbra = {
         const tp = this.tip(B, B.out);
         if (Magic.lightOn(tp.x, tp.z, 1.0)) {
           B.litT += dt; if (((B.t * 8) | 0) % 2 && Math.random() < 0.3) Fx.glitter(tp.x, 1.3, tp.z, '#e8e4ff');
-          if (B.litT >= (Opts.easy ? 0.6 : 0.9)) { this.caughtInLight(B); break; }
+          if (B.litT >= (Help.lucky() ? 0.6 : 0.9)) { this.caughtInLight(B); break; }
         } else B.litT = Math.max(0, B.litT - dt * 0.5);
         if (!Game.busy()) { B.stopT -= dt; if (B.stopT <= 0) { B.phase = 'fight'; B.atkT = 0.8; B.litT = 0; Snd.sfx('whoosh'); } }
         break;
@@ -16664,12 +16760,12 @@ const Umbra = {
   },
   fight(E, B, dt) {
     const H = Game.hero;
-    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Opts.easy ? 1.2 : 0);
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.3) + (Help.lucky() ? 1.2 : 0);
     if (!B.atk) {
       B.out = approach(B.out, 0.1, dt * 1.5);
       B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 3.8), -1.0, 1.0), dt * 1.2);
       B.atkT -= dt; if (B.atkT > 0) return;
-      if (B.n >= 2) { B.n = 0; B.phase = 'stop'; B.stopT = Opts.easy ? 9 : 6; B.litT = 0; Snd.sfx('sigh'); Ui.toast('It\'s stopped to catch its breath! Catch it in the flashlight!'); return; }
+      if (B.n >= 2) { B.n = 0; B.phase = 'stop'; B.stopT = Help.lucky() ? 9 : 6; B.litT = 0; Snd.sfx('sigh'); Ui.toast('It\'s stopped to catch its breath! Catch it in the flashlight!'); return; }
       B.atk = { k: B.seq++ % 2 ? 'drops' : 'sweep', t: 0 }; B.n++; return;
     }
     const A = B.atk; A.t += dt;
@@ -17019,6 +17115,15 @@ ROOMS.well_fog = {
   floor(x, era, G, w, h) { SPaint.moor(x, w, h, G, 921, []); },
   sideArt(x, era, G, h) { SPaint.drystone(x, 16, h, G, 923); },
   wall(x, era, G, Wp, Hp, yRow) { SPaint.sky(x, Wp, Hp, yRow, G, 925); },
+  /* Ask Soot: lead her one bend at a time, and meow at each (she walks straight to the sound) */
+  guide() {
+    if (S.ch.wlLoop) return null;
+    const p = World.people['1893'].find(q => q.onMeow && !q.hidden); if (!p) return null;
+    let i = 1, bd = 1e9;
+    for (let k = 0; k < FOG_PATH.length - 1; k++) { const [ax, az] = FOG_PATH[k], [bx, bz] = FOG_PATH[k + 1], dx = bx - ax, dz = bz - az, t = clamp(((p.x - ax) * dx + (p.z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(p.x - ax - dx * t, p.z - az - dz * t); if (d < bd - 0.05) { bd = d; i = k + 1; } }
+    if (Math.hypot(p.x - FOG_PATH[i][0], p.z - FOG_PATH[i][1]) < 1.2 && i < FOG_PATH.length - 1) i++;
+    return { e: '1893', x: FOG_PATH[i][0], z: FOG_PATH[i][1], walking: p.walking, go: 'Follow the paw prints to the next bend, then Meow: she walks straight to the sound.', here: p.walking ? 'She\'s coming! Wait for her here.' : 'Meow! She\'ll walk straight to you.' };
+  },
   build(era, g, W) {
     const b = new Builder(), R = this, rt = W.rt[era] = { era, t: 0 }, bog = fogBog();
     // Then: the floor is whole (the fog hides where the bog is); Lost: the bog is open water
@@ -17042,7 +17147,7 @@ ROOMS.well_fog = {
     if (!lost) {
       rt.mist = []; const r = RNG(927);
       for (let i = 0; i < 110; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 4.6), new THREE.MeshBasicMaterial({ map: fogTex(), color: new THREE.Color(i % 3 ? '#7a88a8' : '#a0a8c4'), transparent: true, opacity: 0, depthWrite: false, fog: false })); m.rotation.set(-Math.PI / 2, 0, r() * 6); m.renderOrder = 5; const s = 1.6 + r() * 1.6; m.scale.set(s * 0.8, s * 0.62, 1); m.position.set(r() * R.w, 0.3 + r() * 0.7, r() * R.d); g.add(m); rt.mist.push({ m, x: m.position.x, z: m.position.z, ph: r() * 6, a: 0.3 }); }
-      rt.sloe = gNpc(W, era, 'sloe', { x: 2.6, z: 8.8, dir: 1, name: 'Sloe', hidden: !!S.ch.wlLoop, mute: true, onMeow: p => Finale.sloeHear(p) });
+      rt.sloe = gNpc(W, era, 'sloe', { x: 2.6, z: 8.8, dir: 1, name: 'Sloe', hidden: !!S.ch.wlLoop, mute: true, onMeow: p => Finale.sloeHear(p) }); rt.sloe.hearR = 11;
       rt.sloe.safe = [2.6, 8.8];
     }
     gDoors(R, era, W);
@@ -17433,7 +17538,7 @@ const Finale = {
     if (B) B.cam.k = approach(B.cam.k, ['fight', 'stop', 'small', 'pounce', 'caught'].includes(B.phase) ? 0.5 : 0, dt * 0.8);
   },
 
-  /* ---- the goal line and the Easy arrow ---- */
+  /* ---- the goal line and Ask Soot's target ---- */
   goal() {
     const c = S.ch, id = World.room.id, era = Game.era, cat = Game.ctl === 'soot', B = this.bossOn(), SB = 'the ' + NAMES.soot + ' button';
     if (id === 'foyer') {
@@ -17555,7 +17660,7 @@ const Hour13 = {
       case 'stop': {
         const w = HOUR_WANTS[B.stage];
         if (w && w.k === 'flash' && B.down > 0.8) {
-          if (Magic.lightOn(cp.x, cp.z, 1.3)) { B.litT += dt; if (Math.random() < 0.2) Fx.glitter(cp.x, cp.y, cp.z, '#e8e4ff'); if (B.litT >= (Opts.easy ? 0.6 : 0.9)) { this.hit('flash', era); break; } }
+          if (Magic.lightOn(cp.x, cp.z, 1.3)) { B.litT += dt; if (Math.random() < 0.2) Fx.glitter(cp.x, cp.y, cp.z, '#e8e4ff'); if (B.litT >= (Help.lucky() ? 0.6 : 0.9)) { this.hit('flash', era); break; } }
           else B.litT = Math.max(0, B.litT - dt * 0.5);
         }
         if (!Game.busy()) { B.stopT -= dt; if (B.stopT <= 0) { B.phase = 'fight'; B.atkT = 1.0; B.litT = 0; Snd.sfx('whoosh'); Ui.toast('"NEVER STOP!" It\'s off again. (It will stop again soon.)'); } }
@@ -17596,12 +17701,12 @@ const Hour13 = {
   },
   fight(E, B, dt) {
     const H = Game.hero;
-    const gap = Math.max(1.2, 2.1 - B.stage * 0.25) + (Opts.easy ? 1.2 : 0);
+    const gap = Math.max(1.2, 2.1 - B.stage * 0.25) + (Help.lucky() ? 1.2 : 0);
     if (!B.atk) {
       B.out = approach(B.out, 0.1, dt * 1.5);
       B.yaw = approach(B.yaw, clamp(Math.atan2(H.x - 11, H.z - 4.2), -1.0, 1.0), dt * 1.2);
       B.atkT -= dt; if (B.atkT > 0) return;
-      if (B.n >= 2) { B.n = 0; B.phase = 'stop'; B.stopT = Opts.easy ? 11 : 8; B.litT = 0; Snd.sfx('sigh'); Ui.toast('It\'s stopped for breath, holding up a sign: ' + HOUR_WANTS[B.stage].word + '!'); return; }
+      if (B.n >= 2) { B.n = 0; B.phase = 'stop'; B.stopT = Help.lucky() ? 11 : 8; B.litT = 0; Snd.sfx('sigh'); Ui.toast('It\'s stopped for breath, holding up a sign: ' + HOUR_WANTS[B.stage].word + '!'); return; }
       B.atk = { k: B.seq++ % 2 ? 'drops' : 'sweep', t: 0 }; B.n++; return;
     }
     const A = B.atk; A.t += dt;
@@ -17687,6 +17792,236 @@ const Hour13 = {
   Story.goal = function () { if (S && World.room && S.ch.home6) { const g = Finale.goal(); if (g) return g; } return S0.goal.call(this); };
   Story.target = function () { if (S && World.room && S.ch.home6) { const t = Finale.target(); if (t !== undefined) return t; } return S0.target.call(this); };
 })();
+
+/* ---- 40b_help.js ---- */
+/* ===== ASK SOOT: help for when you're stuck =====
+   (Jacob, Dec 27: "we need a way to get help when stuck on a specific section. Soot?")
+   Not a list of canned hints: this works out the real way from where you stand to the story's next step, through
+   both times, with every move there is (walk, dash, pounce, long leap, flip, meow), then shows the first part of it:
+   gold paw prints on the floor to the next thing to do, a marker there, and one plain sentence.
+   It is also the easy mode, so there is no Easy button any more: while the prints glow, Soot's luck is with you
+   (nothing hurts, bosses take it slower, hidden things glint from afar). He also brings it by himself, once a room,
+   when you are down to your last heart. "Always" in the Book's Settings (the old Easy switch, same save option)
+   keeps it on all the time, and he shows the way sooner without being asked.
+   When it can't find a way (a boss, a puzzle that isn't about walking) it says the goal instead. */
+const Help = {
+  on: null, ghost: null, stuck: 0, sig: '', told: {}, next: 0, ms: 0,
+  luckT: 0,
+  reset() { this.on = null; this.ghost = null; this.next = 0; this.luckT = 0; },
+  lucky() { return Opts.easy || this.luckT > 0; },
+  /* something would have hurt, and didn't */
+  saved(H) { Fx.sparks(H.x, 1, H.z); Snd.sfx('chime'); if (!S.flags.luck2) { S.flags.luck2 = 1; Ui.toast(NAMES.soot + '\'s luck! That didn\'t hurt a bit.'); } },
+  /* down to the last heart: he comes to the rescue, once in each room */
+  rescue() { if (Opts.easy || this.luckT > 0 || this.rescued === World.room) return; this.rescued = World.room; this.luckT = 14; Snd.sfx('meow'); const so = Game.soot; if (so.state !== 'gone') so.say('paw', 1.6); Fx.sparks(Game.hero.x, 1, Game.hero.z); Ui.toast(NAMES.soot + '\'s luck! For a little while, nothing can hurt you.'); },
+  /* where Soot trots to when he is showing Juniper the way */
+  lead(H) { const o = this.on; if (!o || !o.trail || o.room !== World.room.id || o.era !== Game.era || Game.ctl !== 'hero' || !o.trail.length) return null; let b = 0, bd = 1e9; o.trail.forEach((q, i) => { const d = Math.hypot(q[0] - H.x, q[1] - H.z); if (d < bd) { bd = d; b = i; } }); const q = o.trail[Math.min(o.trail.length - 1, b + 4)]; return [q[0], q[1]]; },
+  offering() { return this.stuck > 75 || (Game.ctl === 'soot' && (Game.soot.balks || 0) >= 3); },
+
+  /* said now, in place of whatever was being said */
+  tell(msg) { if (Ui.toastCur && Ui.toastCur.msg === msg) { Ui.toastT = Math.min(Ui.toastT, 0.3); return; } Ui.toasts.length = 0; Ui.toastCur = null; Ui.toast(msg); },
+  /* ---- the button ---- */
+  ask() {
+    if (Game.busy() || Ui.page || !World.room) return;
+    S.stats.asks = (S.stats.asks || 0) + 1;
+    this.on = { until: Game.t + 60, said: '' }; this.luckT = 60; Fx.sparks(Game.pc().x, (Game.pc().y || 0) + 0.8, Game.pc().z); Game.soot.balks = 0; this.stuck = Math.min(this.stuck, 20);
+    if (Game.soot.state !== 'gone') Game.soot.say('paw', 1.6); Snd.sfx('meow');
+    this.plan(true);
+  },
+
+  /* ---- finding the way ---- */
+  inEra(e, f) { const k = Game.era, w = World.era; Game.era = World.era = e; try { return f(); } finally { Game.era = k; World.era = w; } },
+  /* the floor first; the search over chair backs and shelves is slow, so only when the floor doesn't get there */
+  route(want) { const t0 = performance.now(), r = this.search(want, false) || (Game.ctl === 'soot' ? this.search(want, true) : null); this.ms = performance.now() - t0; return r; },
+  search(want, climb) {
+    const R = World.room, P = Game.pc(), cat = Game.ctl === 'soot', era0 = Game.era, times = !R.home && S.flags.flip ? World.times : [era0], goals = {};
+    if (!Story.target) return null;
+    climb = climb || (cat && P.y > 0.2);
+    const kx = P.x, kz = P.z, ky = P.y;
+    if (want) goals[want.e || era0] = { x: want.x, z: want.z, cy: want.cy };
+    else for (const e of times) { const t = this.inEra(e, () => Story.target()); if (t) goals[e] = { x: t.x, z: t.z }; }
+    if (!Object.keys(goals).length) return null;
+    // the same spot in both times is one goal; two different spots are not: this time's comes first
+    const g0 = goals[era0]; if (g0) for (const e in goals) if (e !== era0 && Math.hypot(goals[e].x - g0.x, goals[e].z - g0.z) > 0.5) delete goals[e];
+    const spots = {}, spotsOf = e => spots[e] || (spots[e] = climb ? World.solids[e].filter(s => s.perch !== undefined && s.perch > 0.25).flatMap(s => { const L = [], nx = Math.max(1, Math.round(s.w / 1.2)), nz = Math.max(1, Math.round(s.d / 1.2)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) L.push([s.x + (i + 0.5) * s.w / nx, s.z + (j + 0.5) * s.d / nz, s.perch]); return L; }) : []);
+    const memo = new Map(), open = (e, x, z, y) => {      // can he (or she) stand on this tile, near this height?
+      const k = e + x + ',' + z + ',' + (y > 0.3 ? y.toFixed(1) : ''); if (memo.has(k)) return memo.get(k);
+      let v = null; const cx = x + 0.5, cz = z + 0.5;
+      if (cat) { P.x = cx; P.z = cz; P.y = y; if (!World.pitTile(e, x, z)) { const h = P.landAt(e, cx, cz, 0.35); v = h; } }
+      else if (!World.blockedTile(e, x, z) && !World.pitTile(e, x, z) && !boxHits(e, cx, cz, 0.25, 0.15)) v = 0;
+      memo.set(k, v); return v;
+    };
+    const K = n => n.e + '|' + n.x.toFixed(1) + '|' + n.z.toFixed(1) + '|' + n.y.toFixed(1), best = new Map(), Q = [];
+    const guard = (e, x, z) => cat && World.people[e].some(p => p.onMeow && !p.hidden && !p.mute && !p.walking && !(p.lookT > 0) && Math.hypot(p.x - x, p.z - z) < 1.45);
+    const push = n => { const k = K(n), b = best.get(k); if (b !== undefined && b <= n.g + 1e-6) return; best.set(k, n.g); let i = Q.length; Q.push(n); while (i > 0) { const j = (i - 1) >> 1; if (Q[j].g <= n.g) break; Q[i] = Q[j]; i = j; } Q[i] = n; };
+    const pop = () => { const r = Q[0], l = Q.pop(); if (Q.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= Q.length) break; if (c + 1 < Q.length && Q[c + 1].g < Q[c].g) c++; if (Q[c].g >= l.g) break; Q[i] = Q[c]; i = c; } Q[i] = l; } return r; };
+    // the goal's height matters to a cat: a hat on a box is not reached from the floor beside it
+    for (const e in goals) { const G = goals[e], th = World.things[e].find(t => t.cy !== undefined && Math.hypot(t.x - G.x, t.z - G.z) < 0.8); if (G.cy === undefined || G.cy === null) { const pp = cat && World.people[e].find(p => p.cat && !p.hidden && Math.hypot(p.x - G.x, p.z - G.z) < 1.3); G.cy = cat && th ? th.cy : pp ? pp.y || 0 : null; } }
+    let end = null, near = null, nd = 1e9, count = 0;
+    try {
+      push({ e: era0, x: P.x, z: P.z, y: cat ? ky : 0, g: 0, how: null, from: null });
+      while (Q.length && count < 5000) {
+        const n = pop(); if (best.get(K(n)) < n.g - 1e-6) continue; count++;
+        const G = goals[n.e];
+        if (G) { const d = Math.hypot(n.x - G.x, n.z - G.z), hy = G.cy === null ? 0 : Math.abs(G.cy - n.y) > 0.9 ? 9 : 0; if (d + hy < 0.8) { end = n; break; } if (d + hy < nd) { nd = d + hy; near = n; } }
+        World.era = Game.era = n.e;
+        const tx = Math.floor(n.x), tz = Math.floor(n.z), low = n.y < 0.05 || !cat;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const x = tx + dx, z = tz + dz, h = open(n.e, x, z, n.y);
+          if (h !== null) { push({ e: n.e, x: x + 0.5, z: z + 0.5, y: h, g: n.g + (G ? 1 : 1.02) + (guard(n.e, x + 0.5, z + 0.5) ? 5 : 0), how: guard(n.e, x + 0.5, z + 0.5) ? 'meow' : 'walk', from: n }); continue; }
+          if (!low || !World.pitTile(n.e, x, z)) continue;
+          // over a gap, straight across: a dash clears one tile, a tap two, a long leap three
+          for (let k = 1; k <= (cat ? 3 : 1); k++) { const ax = x + dx * k, az = z + dz * k; if (World.pitTile(n.e, ax, az)) continue; if (open(n.e, ax, az, 0) === null) break; push({ e: n.e, x: ax + 0.5, z: az + 0.5, y: 0, g: n.g + (k > 2 ? 5 : 3), how: !cat ? 'dash' : k > 2 ? 'long' : 'tap', from: n }); break; }
+        }
+        if (climb) {
+          P.x = n.x; P.z = n.z; P.y = n.y;
+          for (const [x, z, h] of spotsOf(n.e)) {
+            const d = Math.hypot(x - n.x, z - n.z); if (d < 0.2 || d > (n.y < 0.2 && h < 1.2 ? 1.7 : 3.4) || Math.abs(h - n.y) < 0.2 && d < 0.9) continue;
+            const long = h > n.y + 1.15 || d > 2.9; if (h > n.y + 2.15) continue;
+            P.x = n.x; P.z = n.z; P.y = n.y; if (P.landAt(n.e, x, z, long ? 2.15 : 1.15) === null || !P.clearTo(n.e, x, z, long ? 2.15 : 1.15)) continue;
+            push({ e: n.e, x, z, y: h, g: n.g + (long ? 5 : 2.5) + d * 0.3, how: long ? 'long' : 'tap', from: n });
+          }
+          // and down again
+          if (n.y > 0.3) for (let ax = tx - 2; ax <= tx + 2; ax++) for (let az = tz - 2; az <= tz + 2; az++) { const d = Math.hypot(ax + 0.5 - n.x, az + 0.5 - n.z); if (d > 2.6 || World.pitTile(n.e, ax, az)) continue; P.x = n.x; P.z = n.z; P.y = n.y; const h = P.landAt(n.e, ax + 0.5, az + 0.5, 0.35); if (h !== null && h < n.y - 0.1 && P.clearTo(n.e, ax + 0.5, az + 0.5, 0.35)) push({ e: n.e, x: ax + 0.5, z: az + 0.5, y: h, g: n.g + 1.5 + d * 0.5, how: d > 1.2 ? 'tap' : 'walk', from: n }); }
+        }
+        if (times.length > 1) for (const e of times) {
+          if (e === n.e) continue; P.x = n.x; P.z = n.z; P.y = n.y;
+          if (R.noFlip && R.noFlip(n.e)) continue;
+          World.era = Game.era = e; const h = open(e, tx, tz, n.y); World.era = Game.era = n.e;
+          if (h !== null) push({ e, x: tx + 0.5, z: tz + 0.5, y: h, g: n.g + 6, how: 'flip', from: n });
+        }
+      }
+    } finally { P.x = kx; P.z = kz; P.y = ky; Game.era = World.era = era0; }
+    this.count = count;
+    if (!end && nd < (cat ? 1.3 : 2.3)) end = near;       // things to talk to or open stand in their own way
+    if (!end) return null;
+    const L = []; for (let n = end; n; n = n.from) L.unshift(n);
+    return { L, goal: goals[end.e], end };
+  },
+
+  /* ---- turning the way into a next step ---- */
+  plan(aloud) {
+    const o = this.on; if (!o) return;
+    this.next = Game.t + 0.8; o.room = World.room.id; o.era = Game.era; o.ctl = Game.ctl;
+    const lead = World.room.guide ? World.room.guide() : null, r = this.route(lead || undefined), cat = Game.ctl === 'soot', P = Game.pc();
+    o.trail = []; o.mark = null; o.kind = 'goal'; let msg = '';
+    if (!r) msg = Tasks.goal();
+    else {
+      // the paw prints run to the first thing that isn't walking
+      let i = 1; while (i < r.L.length && r.L[i].how === 'walk') i++;
+      const step = r.L[i], stand = r.L[Math.min(i, r.L.length) - 1], walk = r.L.slice(0, i).map(n => [n.x, n.z, n.y]);
+      if (!step) walk.push([r.goal.x, r.goal.z, stand.y]);
+      o.trail = this.smooth(walk); o.kind = step ? step.how : 'goal';
+      const far = Math.hypot(stand.x - r.L[0].x, stand.z - r.L[0].z) > 1.3, go = far ? 'Follow the gold paw prints, then ' : '', cap = s => go ? s : s[0].toUpperCase() + s.slice(1);
+      o.stand = [stand.x, stand.z, stand.y];
+      if (!step) {
+        o.mark = { x: r.goal.x, z: r.goal.z, y: stand.y, word: '' };
+        if (lead) { o.kind = lead.walking ? 'goal' : 'meow'; o.mark.word = lead.walking ? '' : 'Meow'; o.stand = [r.goal.x, r.goal.z, stand.y]; msg = Math.hypot(P.x - lead.x, P.z - lead.z) > 0.9 ? lead.go : lead.here; }
+        else msg = (far ? 'Follow the gold paw prints. ' : 'You\'re right there! ') + Tasks.goal();
+      } else {
+        const when = e => e === '1893' ? 'Then' : 'the Lost time', land = { x: step.x, z: step.z, y: step.y };
+        o.mark = { x: stand.x, z: stand.z, y: stand.y, word: { flip: 'Flip', tap: 'Pounce', long: 'Hold Pounce', dash: 'Dash', meow: 'Meow' }[step.how] };
+        if (step.how === 'flip') { const after = r.L.slice(i + 1).some(n => n.how !== 'flip'); msg = go + cap('flip to ' + when(step.e) + '. ') + (after ? 'The way on is open there.' : 'What you need is there.'); }
+        else if (step.how === 'tap') { o.land = land; msg = go + cap(step.y > stand.y + 0.2 ? 'tap Pounce to jump up.' : 'tap Pounce to jump across.'); }
+        else if (step.how === 'long') { o.land = land; msg = go + cap('HOLD Pounce: a gold ring slides out. Let go when it\'s where you want to land.'); }
+        else if (step.how === 'dash') { o.land = land; msg = go + cap('Dash over the gap.'); }
+        else if (step.how === 'meow') msg = go + cap('Meow! Someone is in the way, and a meow will send them off.');
+      }
+      if (o.kind !== 'tap' && o.kind !== 'long' && o.kind !== 'dash') o.land = null;
+    }
+    // said once for each new step, not every time he looks again
+    const key = o.kind + '|' + Game.era + '|' + (o.mark ? Math.round(o.mark.x / 2) + ',' + Math.round(o.mark.z / 2) : msg);
+    if (aloud || key !== o.said) { if (aloud || o.kind !== 'goal' || o.saidGoal !== msg) this.tell(msg); o.said = key; if (o.kind === 'goal') o.saidGoal = msg; }
+    o.msg = msg;
+  },
+  /* prints about two thirds of a step apart along the way */
+  smooth(L) {
+    const who = Game.ctl === 'soot' ? 'cat' : undefined, P = []; let i = 0; P.push(L[0]);
+    while (i < L.length - 1) { let j = Math.min(L.length - 1, i + 8); while (j > i + 1 && (Math.abs(L[j][2] - L[i][2]) > 0.05 || !Way.clear(Game.era, L[i][0], L[i][1], L[j][0], L[j][1], who))) j--; P.push(L[j]); i = j; }
+    const out = []; let c = 0.55;
+    for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k], d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; c < d; c += 0.6) { const t = c / d; out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), Math.atan2(b[1] - a[1], b[0] - a[0])]); } c -= d; }
+    return out;
+  },
+
+  /* ---- is there something to walk on that way in the other time? Then show it, like a ghost ---- */
+  wayInOther(era, so, dx, dz) {
+    if (World.room.home || !S.flags.flip) return null;
+    for (const e of World.times) {
+      if (e === era) continue;
+      // straight along the way he's pushing, then along each axis from the middle of his tile (a thumb is never exact)
+      const L = [], has = new Set(), cx = Math.floor(so.x) + 0.5, cz = Math.floor(so.z) + 0.5, X = [Math.sign(dx), 0], Z = [0, Math.sign(dz)];
+      for (const [ox, oz, ux, uz] of [[so.x, so.z, dx, dz], ...(Math.abs(dx) > Math.abs(dz) ? [X, Z] : [Z, X]).filter(u => Math.abs(u[0] * dx + u[1] * dz) > 0.3).map(u => [cx, cz, u[0], u[1]])]) if (!L.length) for (let d = 0.4; d < 2.6; d += 0.3) { const x = Math.floor(ox + ux * d), z = Math.floor(oz + uz * d), k = x + ',' + z; if (has.has(k) || !World.pitTile(era, x, z)) continue; if (World.pitTile(e, x, z) || World.blockedTile(e, x, z)) { if (!L.length) break; continue; } has.add(k); L.push([x, z]); }
+      if (!L.length) continue;
+      for (let i = 0; i < L.length && L.length < 12; i++) for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = L[i][0] + ax, z = L[i][1] + az, k = x + ',' + z; if (has.has(k) || x < 0 || z < 0 || x >= World.room.w || z >= World.room.d || !World.pitTile(era, x, z) || World.pitTile(e, x, z) || World.blockedTile(e, x, z)) continue; has.add(k); L.push([x, z]); }
+      this.ghost = { e, era, L, room: World.room, t: Game.t }; Snd.sfx('chime'); return e;
+    }
+    return null;
+  },
+
+  /* ---- every step ---- */
+  update(dt) {
+    if (this.ghost && (Game.t - this.ghost.t > 9 || this.ghost.era !== Game.era || this.ghost.room !== World.room)) this.ghost = null;
+    if (Game.busy() || Gfx.sweep || Game.roomGo) return;
+    // stuck: a good while with nothing changing that the story cares about
+    const sig = World.room.id + '|' + Game.ctl + '|' + Tasks.goal() + '|' + S.hours.length;
+    if (sig !== this.sig) { this.sig = sig; this.stuck = 0; Game.soot.balks = 0; }
+    this.stuck += dt; if (this.luckT > 0) { this.luckT -= dt; if (!S.flags.luck1 && this.on && this.luckT < 54) { S.flags.luck1 = 1; Ui.toast('While his paw prints glow, ' + NAMES.soot + '\'s luck is with you: nothing can hurt you.'); } }
+    if (Opts.easy && !this.on && this.stuck > 30 && !this.told['a' + sig]) { this.told['a' + sig] = 1; this.ask(); return; }
+    if (this.offering() && !this.on && !this.told[sig] && !Ui.toastCur) { this.told[sig] = 1; Ui.toast(Scr.controlsHidden ? 'Stuck? Press H to ask ' + NAMES.soot + ' the way.' : 'Stuck? Tap the Ask ' + NAMES.soot + ' button and he\'ll show you the way.'); }
+    const o = this.on; if (!o) return;
+    if (Game.t > o.until) { this.on = null; this.luckT = 0; return; }
+    const P = Game.pc(), air = Game.ctl === 'soot' && (P.pT > 0 || P.fallT > 0 || P.chT > 0);
+    if (air) return;
+    if (o.room !== World.room.id || o.era !== Game.era || o.ctl !== Game.ctl) { o.until = Game.t + 60; this.luckT = 60; this.plan(); return; }
+    if (Game.t < this.next || (!World.room.guide && this.lx !== undefined && Math.hypot(P.x - this.lx, P.z - this.lz) < 0.8)) return;
+   
+    this.lx = P.x; this.lz = P.z; this.plan();
+  },
+
+  /* ---- drawn over the world ---- */
+  ring(c, x, y, z, r, col, w, dash) {
+    const a = Ui.project(x, y + 0.03, z), b = Ui.project(x + r, y + 0.03, z), d = Scr.dpr, rx = Math.abs(b.x - a.x) * d; if (!(rx > 0.5)) return;
+    c.strokeStyle = col; c.lineWidth = w * d; if (dash) c.setLineDash([5 * d, 4 * d]); c.beginPath(); c.ellipse(a.x * d, a.y * d, rx, rx * CAM.sin, 0, 0, TAU); c.stroke(); if (dash) c.setLineDash([]);
+  },
+  draw(c) {
+    if (Gfx.sweep || Talk.active()) return;
+    const P = Game.pc(), t = Ui.t, d = Scr.dpr, g = this.ghost;
+    // planks from the other time, shimmering
+    if (g) { const k = 0.32 + 0.18 * Math.sin(t * 5), f = Math.min(1, (9 - (Game.t - g.t)) / 1.5, (Game.t - g.t) * 3); for (const [x, z] of g.L) { const q = [[x + 0.04, z + 0.06], [x + 0.96, z + 0.06], [x + 0.96, z + 0.94], [x + 0.04, z + 0.94]].map(o => Ui.project(o[0], 0, o[1])); c.globalAlpha = Math.max(0, f); c.fillStyle = g.e === '1893' ? 'rgba(255,214,140,' + k + ')' : 'rgba(150,220,255,' + k + ')'; c.strokeStyle = g.e === '1893' ? '#ffe9a6' : '#c8f0ff'; c.lineWidth = 1.5 * d; c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p.x * d, p.y * d) : c.moveTo(p.x * d, p.y * d)); c.closePath(); c.fill(); c.stroke(); } c.globalAlpha = 1; }
+    // Soot's luck: little gold stars going round you
+    if (this.luckT > 0 && !(this.luckT < 3 && Math.sin(t * 14) > 0)) for (let i = 0; i < 4; i++) { const a = t * 2.4 + i * TAU / 4, p = Ui.project(P.x + Math.cos(a) * 0.62, (P.y || 0) + (Game.ctl === 'soot' ? 0.4 : 0.75) + Math.sin(t * 3 + i) * 0.12, P.z + Math.sin(a) * 0.62); Ui.icon('star', p.x, p.y, 8 + 3 * Math.sin(a), i & 1 ? '#fff3c0' : '#ffd24a'); }
+    const o = this.on;
+    if (o && o.era === Game.era && o.room === World.room.id && o.ctl === Game.ctl) {
+      (o.trail || []).forEach((q, i) => {
+        if (Math.hypot(q[0] - P.x, q[1] - P.z) < 0.45) return;
+        const s = (i & 1 ? 1 : -1) * 0.1, p = Ui.project(q[0] - Math.sin(q[3]) * s, q[2] + 0.02, q[1] + Math.cos(q[3]) * s); if (!p.in) return;
+        const w = 0.5 + 0.5 * Math.sin(t * 5 - i * 0.7); c.globalAlpha = 0.55 + 0.45 * w; Ui.icon('paw', p.x, p.y, 16, w > 0.75 ? '#fff6cc' : '#ffd24a'); c.globalAlpha = 1;
+      });
+      const m = o.mark;
+      if (m) {
+        const b = Math.sin(t * 4) * 0.08;
+        this.ring(c, m.x, m.y, m.z, 0.5 + b, '#ffe08a', 2.5);
+        if (o.land && Math.hypot(P.x - m.x, P.z - m.z) < 2.6 && !(P.chT > 0)) this.ring(c, o.land.x, o.land.y, o.land.z, 0.4, '#8fc0ff', 2, true);
+        if (m.word) { const p = Ui.project(m.x, m.y + (Math.hypot(P.x - m.x, P.z - m.z) < 0.9 ? 1.35 : 0.75), m.z); if (p.in) { const v = Scr.view, w = Ui.textW(m.word, 'small') + 12, h = 7 * Ui.F('small') / d + 8, x = clamp(p.x, v.x + w / 2 + 4, v.x + v.w - w / 2 - 4); Ui.fill('#1d1530', x - w / 2, p.y - h, w, h, 0.88); Ui.fill('#ffe08a', x - w / 2, p.y - 2, w, 2); Ui.text(m.word, x, p.y - h + 4, 'small', '#ffe9a6', { align: 'c' }); } }
+      }
+    }
+    // Soot's own mark: where he will land
+    const so = Game.soot, k = Game.ctl === 'soot' ? so.mark : null;
+    if (k) {
+      if (k.tap) this.ring(c, k.x, k.y, k.z, 0.3 + 0.04 * Math.sin(t * 6), 'rgba(255,240,190,0.75)', 1.75, true);
+      else {
+        const n = Math.max(3, Math.round(Math.hypot(k.x - so.x, k.z - so.z) / 0.35)), col = k.ok ? '#ffe08a' : '#ff8a80';
+        for (let i = 1; i < n; i++) { const q = i / n, p = Ui.project(lerp(so.x, k.x, q), lerp(so.y, k.y, q) + 0.2 + Math.sin(q * Math.PI) * 0.75, lerp(so.z, k.z, q)); c.globalAlpha = 0.85; c.fillStyle = col; const s = Math.max(2, Math.round(2.5 * d)); c.fillRect(Math.round(p.x * d - s / 2), Math.round(p.y * d - s / 2), s, s); } c.globalAlpha = 1;
+        this.ring(c, k.x, k.y, k.z, 0.44 + 0.05 * Math.sin(t * 8), col, 3); const p = Ui.project(k.x, k.y + 0.03, k.z); if (k.ok) Ui.icon('paw', p.x, p.y, 15, '#fff6cc'); else Ui.icon('q', p.x, p.y, 15, '#ff8a80');
+      }
+    }
+  },
+  /* a gold ring round a button worth pressing now: called as the buttons are drawn */
+  want() {
+    const o = this.on, P = Game.pc(), at = o && o.stand && Math.hypot(P.x - o.stand[0], P.z - o.stand[1]) < 1.1;
+    if (this.ghost) return 'flip'; if (!at) return null;
+    return { flip: 'flip', tap: 'dash', long: 'dash', dash: 'dash', meow: 'cast' }[o.kind] || null;
+  }
+};
 
 /* ---- 41_dev.js ---- */
 /* ==== 41_dev.js: the playtest jump menu (only with ?dev in the address) ====
@@ -18011,7 +18346,7 @@ const Game = {
   },
   startPlay(fresh) {
     if (!ROOMS[S.room]) { S.room = 'foyer'; S.x = 18.6; S.z = 5.2; }
-    World.build(S.room); this.hero.attach(); this.soot.attach();
+    Help.reset(); World.build(S.room); this.hero.attach(); this.soot.attach();
     this.state = 'play'; Gfx.canvas.style.display = 'block'; Gfx.sweep = null; this.title.plan = null; Storm.rest(); LightRig.flashlight(false);
     if (Gfx.ok) { Gfx.camera.clearViewOffset(); Gfx.resize(); }
     const R = World.room;
@@ -18199,9 +18534,11 @@ const Game = {
   findActTarget() {
     const cat = this.ctl === 'soot', P = this.pc(), era = this.era, fx = DIRV[P.dir][0], fz = DIRV[P.dir][1];
     let best = null, bs = 1e9;
+    // what the story needs next wins over a chat with whoever stands beside it (the kitten by the museum's vent)
+    const want = Story.target ? Story.target() : null;
     const consider = (x, z, r, obj, pen) => {
       const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > r) return;
-      const s = d - (d > 0.01 ? (dx * fx + dz * fz) / d : 0) * 0.45 + (pen || 0);
+      const s = d - (want ? 2 * Math.max(0, 1 - Math.hypot(x - want.x, z - want.z) / 0.8) : 0) - (d > 0.01 ? (dx * fx + dz * fz) / d : 0) * 0.45 + (pen || 0);
       if (s < bs) { bs = s; best = obj; }
     };
     if (cat) {
@@ -18338,7 +18675,8 @@ const Game = {
       if (In.take('act')) this.doAct();
       if (In.take('cat')) this.doCat();
       if (In.take('menu')) Ui.openMenu();
-      if (In.take('hint') || In.take('guide')) Ui.showHelp();
+      if (In.take('hint')) Help.ask();
+      if (In.take('guide')) Ui.showHelp();
       if (In.take('prev')) Magic.next(-1);
       if (In.take('next')) Magic.next(1);
       for (const [k, i] of [['h1', 0], ['h2', 1]]) if (In.take(k)) { const o = Ui.timeSlots()[i]; if (o && o.t) this.timeTap(o.t); }
@@ -18354,6 +18692,7 @@ const Game = {
     World.update(era, dt, this.t);
     Toys.update(dt); this.secT = (this.secT || 0) + dt; if (this.secT > 0.5) { this.secT = 0; Secrets.check(); }
     Story.update(dt);
+    Help.update(dt);
     Fx.update(dt);
     this.actTarget = this.busy() ? null : this.findActTarget();
     // the sweep: waits for the beat, then wipes across in one bar
@@ -18447,7 +18786,7 @@ function boot() {
   });
   window.addEventListener('pagehide', () => { if (Game.state === 'play') saveNow('pagehide'); });
   window.BM3 = {
-    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, THEME, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan, Flats, Storm,
+    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, THEME, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan, Flats, Storm, Help,
     audit: () => Ui.audit, hits: () => Ui.hits.map(h => ({ id: h.id, x: h.x, y: h.y, w: h.w, h: h.h })),
     tap(id) { const h = Ui.hits.find(q => q.id === id); if (!h) return false; if (h.fn) h.fn(); return true; },
     newGame(n) { Game.slot = n || 0; S = newSave(Game.slot); Game.startPlay(true); },

@@ -37,10 +37,16 @@ shake off the light only swells. Saves and the game itself are unchanged.
 Before the launch it was a
 hidden test page, and this is how it was built. **Dec 12 2026:** Milestone 1, "The Toy House": the Grand Foyer in 1893, now and 2193,
 built `blackthorn3/index.html` from the `claude/blackthorn3-thirteenth-hour`
-branch of reimagined-chainsaw (now f69f429, v1.5.1). **Dec 26 later
+branch of reimagined-chainsaw (now 47c3203, v1.6.0). **Dec 26 later
 (v1.5.1):** Soot hops up onto anything he is walked into and pounces where he
 is pointed (the theatre seats had Nora stuck), and the title has a song in
-place of the rain noise. Saves under `bm3.` keys
+place of the rain noise. **Dec 27
+(v1.6.0):** Ask Soot, for when you're stuck: he lays gold paw prints to the next
+step and says it in one sentence, and while they glow his luck keeps you safe
+(this is the easy mode now; the Easy button is gone). Tap Pounce for a quick hop,
+or hold it, put the gold ring where you want to land and let go. He stops at
+edges, drops have a pale lip, and all 20 spots that need a sequence or an exact
+move are played by a bot with a clumsy thumb. Saves under `bm3.` keys
 (three files, two backups each, and an IndexedDB copy). Played start to
 finish by a bot through the real controls; every screen checked at 12 sizes.
 **Dec 13 2026:** a new title: the real Foyer plays behind a pixel logo and
