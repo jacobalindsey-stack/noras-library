@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.5.0'; // 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.5.1'; // 1.5.1: Soot hops up onto anything he walks into and pounces where you mean, and the title has a song (14b_theme.js) instead of rain; 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -2501,7 +2501,7 @@ const World = {
     const cx = tx + 0.5, cz = tz + 0.5, R = this.room;
     if (cx < 0 || cz < 0 || cx > R.w || cz > R.d) return true;
     if (R.off && R.off(cx, cz, era) > -0.3) return true;
-    for (const s of this.solids[era]) if (cx > s.x && cx < s.x + s.w && cz > s.z && cz < s.z + s.d) return true;
+    for (const s of this.solids[era]) if (!s.catOnly && cx > s.x && cx < s.x + s.w && cz > s.z && cz < s.z + s.d) return true;
     return false;
   },
   pitTile(era, tx, tz) { const cx = tx + 0.5, cz = tz + 0.5; return this.pits[era].some(p => cx > p.x && cx < p.x + p.w && cz > p.z && cz < p.z + p.d); },
@@ -2657,6 +2657,7 @@ function boxHits(era, x, z, hw, hd, who, reach) {
   const cat = who === 'cat';
   for (const s of World.solids[era]) {
     if (!(x + hw > s.x && x - hw < s.x + s.w && z + hd > s.z && z - hd < s.z + s.d)) continue;
+    if (s.catOnly && !cat) continue;                                  // the cracks between seat rows: a cat steps over them
     if (s.under && (cat || who === 'soot')) continue;                 // scenery hangs an inch off the floor: a cat goes under it
     if (cat && (s.cat || (s.perch !== undefined && s.perch <= (reach || 0) + 1e-3))) continue;
     return s;
@@ -2667,12 +2668,14 @@ function moveBox(ent, era, dx, dz, hw, hd, who, reach) {
   const slip = PHYS.slip * PX;
   let bx = false, bz = false;
   const hit = (x, z) => boxHits(era, x, z, hw, hd, who, reach);
+  // Soot in the player's hands doesn't get nudged round something he could jump onto (it slid him into the gaps between seat rows)
+  const jumpable = (x, z) => { if (who !== 'cat' || ent.state !== 'ctl' || ent.pT > 0) return false; const s = hit(x, z); return !!s && s.perch !== undefined && s.perch <= ent.y + PHYS.pounce.up + 1e-3; };
   if (dx) {
     if (!hit(ent.x + dx, ent.z)) ent.x += dx;
     else {
       bx = true;
       // corner slip: if a sideways nudge of up to 5 px frees the way, ease toward it
-      outer: for (let k = PX; k <= slip + 1e-6; k += PX) for (const s of [1, -1]) {
+      if (!jumpable(ent.x + dx, ent.z)) outer: for (let k = PX; k <= slip + 1e-6; k += PX) for (const s of [1, -1]) {
         if (!hit(ent.x + dx, ent.z + s * k)) {
           const step = s * Math.min(k, Math.abs(dx) * 1.5 + PX * 0.25);
           if (!hit(ent.x, ent.z + step)) { ent.z += step; bx = 'slip'; }
@@ -2685,7 +2688,7 @@ function moveBox(ent, era, dx, dz, hw, hd, who, reach) {
     if (!hit(ent.x, ent.z + dz)) ent.z += dz;
     else {
       bz = true;
-      outer2: for (let k = PX; k <= slip + 1e-6; k += PX) for (const s of [1, -1]) {
+      if (!jumpable(ent.x, ent.z + dz)) outer2: for (let k = PX; k <= slip + 1e-6; k += PX) for (const s of [1, -1]) {
         if (!hit(ent.x + s * k, ent.z + dz)) {
           const step = s * Math.min(k, Math.abs(dz) * 1.5 + PX * 0.25);
           if (!hit(ent.x + step, ent.z)) { ent.x += step; bz = 'slip'; }
@@ -2876,6 +2879,31 @@ class Soot {
     for (const s of World.solids[era]) if (s.perch !== undefined && s.perch <= reach + 1e-3 && this.x > s.x && this.x < s.x + s.w && this.z > s.z && this.z < s.z + s.d) h = Math.max(h, s.perch);
     return h;
   }
+  /* the perch he is standing on, if it is one */
+  perchUnder(era) { if (this.y < 0.2) return null; for (const s of World.solids[era]) if (s.perch !== undefined && Math.abs(s.perch - this.y) < 0.06 && this.x >= s.x && this.x <= s.x + s.w && this.z >= s.z && this.z <= s.z + s.d) return s; return null; }
+  /* where a leap in this direction (a unit vector) should end. A thumb is never exact, so if the plain leap
+     would miss everything, he goes for the nearest thing up there that is roughly that way (Nora, Dec 26:
+     the seat backs in the Gaiety). Null when there is nothing that way to land on */
+  leapAim(era, dx, dz) {
+    const P = PHYS.pounce, R = P.speed * PX * P.time, top = this.y + P.up, me = this.perchUnder(era), at = (x, z) => { let h = 0; for (const s of World.solids[era]) if (s.perch !== undefined && s.perch <= top + 1e-3 && x > s.x + 0.12 && x < s.x + s.w - 0.12 && z > s.z + 0.12 && z < s.z + s.d - 0.12) h = Math.max(h, s.perch); return h; };
+    const h0 = at(this.x + dx * R, this.z + dz * R); if (h0 > 0.2 && h0 > this.y - 0.05) return [dx * R, dz * R];
+    let best = null, bs = 1e9;
+    for (const s of World.solids[era]) {
+      if (s.perch === undefined || s.perch < 0.25 || s.perch < this.y - 0.05 || s.perch > top + 1e-3) continue;
+      const ix = Math.min(0.26, s.w / 2), iz = Math.min(0.2, s.d / 2);
+      for (const k of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
+        const x = clamp(this.x + dx * R * k, s.x + ix, s.x + s.w - ix), z = clamp(this.z + dz * R * k, s.z + iz, s.z + s.d - iz), vx = x - this.x, vz = z - this.z, d = Math.hypot(vx, vz); if (d < (s === me ? 1.2 : 0.2) || d > R * 1.12) continue;
+        const c = (vx * dx + vz * dz) / d; if (c < 0.78) continue;
+        const q = (1 - c) * 4 + Math.abs(R - d) * 0.12; if (q < bs) { bs = q; best = [vx, vz]; }
+      }
+    }
+    return best;
+  }
+  leap(era, dx, dz) {
+    const P = PHYS.pounce, a = this.leapAim(era, dx, dz);
+    this.pT = P.time; this.pCool = P.time + P.cool; this.y0 = this.y; this.vx = a ? a[0] / P.time : dx * P.speed * PX; this.vz = a ? a[1] / P.time : dz * P.speed * PX;
+    this.dir = dirOf(dx, dz, this.dir); this.pushT = 0; this.leapT = 0; this.edgeT = 0; Snd.sfx('pounce'); In.walkTo = null;
+  }
   overPit(era) { return World.pits[era].some(p => this.x > p.x && this.x < p.x + p.w && this.z > p.z && this.z < p.z + p.d); }
   /* a fright (a Lost Minute, a stagehand's broom): a hiss and a hop back to the last safe spot */
   startle(msg) {
@@ -2912,7 +2940,7 @@ class Soot {
       this.gy = sup;
       this.y = Math.max(sup, lerp(this.y0, sup, smooth(k)) + Math.sin(k * Math.PI) * 0.5);
       if (this.pT <= 0) {
-        this.pT = 0; this.y = sup; this.vx *= 0.3; this.vz *= 0.3; Snd.sfx('patter');
+        this.pT = 0; this.y = sup; this.vx *= 0.3; this.vz *= 0.3; this.gripT = 0.45; Snd.sfx('patter');
         if (this.y < 0.05 && this.overPit(era)) { this.fallT = 0.001; Snd.sfx('fall'); return; }
       }
       this.anim += dt * 6;
@@ -2922,21 +2950,43 @@ class Soot {
       const dvx = tx - this.vx, dvz = tz - this.vz, dv = Math.hypot(dvx, dvz);
       if (dv <= acc) { this.vx = tx; this.vz = tz; } else { this.vx += dvx / dv * acc; this.vz += dvz / dv * acc; }
       if (Math.hypot(mx, mz) > 0.1) this.dir = dirOf(mx, mz, this.dir);
-      if (!busy && In.take('dash') && this.pCool <= 0 && this.vy === 0) {
+      // a press a moment too early still counts
+      if (!busy && In.take('dash')) this.leapT = 0.3; else if (this.leapT > 0) this.leapT -= dt;
+      if (!busy && this.leapT > 0 && this.pCool <= 0 && (this.vy === 0 || (this.coyT < 0.16 && this.coyY > 0.2))) {
+        if (this.vy !== 0) { this.y = this.coyY; this.vy = 0; }        // just off the edge still counts as on it
         let dx = mx, dz = mz; const n = Math.hypot(dx, dz);
         if (n < 0.2) { dx = DIRV[this.dir][0]; dz = DIRV[this.dir][1]; } else { dx /= n; dz /= n; }
-        this.pT = P.time; this.pCool = P.time + P.cool; this.y0 = this.y; this.vx = dx * P.speed * PX; this.vz = dz * P.speed * PX;
-        this.dir = dirOf(dx, dz, this.dir); Snd.sfx('pounce'); In.walkTo = null;
-        return;
+        this.leap(era, dx, dz); return;
       }
-      const reach = this.y + 0.35;
-      moveBox(this, era, this.vx * dt, 0, 0.2, 0.12, 'cat', reach); moveBox(this, era, 0, this.vz * dt, 0.2, 0.12, 'cat', reach);
+      const reach = this.y + 0.35, on = this.vy === 0 ? this.perchUnder(era) : null, mag = Math.hypot(mx, mz);
+      const px = this.x, pz = this.z;
+      const bx = moveBox(this, era, this.vx * dt, 0, 0.2, 0.12, 'cat', reach).bx, bz = moveBox(this, era, 0, this.vz * dt, 0.2, 0.12, 'cat', reach).bz;
+      // balance: along a narrow top a slightly crooked push doesn't tip him off, and for a moment after landing nothing does
+      if (this.gripT > 0) this.gripT -= dt;
+      if (on) {
+        const grip = this.gripT > 0, e = 0.04, off = this.support(era, reach) < on.perch - 0.05;
+        if (off && (grip || (on.d < 1 && Math.abs(mz) < mag * 0.6))) { const z = clamp(this.z, on.z + e, on.z + on.d - e); if (z !== this.z) { this.z = z; this.vz = 0; } }
+        if (off && (grip || (on.w < 1 && Math.abs(mx) < mag * 0.6))) { const x = clamp(this.x, on.x + e, on.x + on.w - e); if (x !== this.x) { this.x = x; this.vx = 0; } }
+        // at the end of something high he stops and looks before he steps off: time to press Pounce. Keep pushing and he
+        // jumps across by himself if there is anything over there to land on, or hops down if there isn't
+        if (on.perch > 0.5 && this.support(era, reach) < on.perch - 0.4) {
+          this.edgeT = (this.edgeT || 0) + dt;
+          if (this.edgeT < 0.35) { this.x = px; this.z = pz; this.vx = this.vz = 0; }
+          else if (this.pCool <= 0 && mag > 0.45 && this.leapAim(era, mx / mag, mz / mag)) { this.x = px; this.z = pz; this.leap(era, mx / mag, mz / mag); return; }
+        } else if (Math.hypot(this.x - px, this.z - pz) > 0.02 || mag < 0.1) this.edgeT = 0;
+      }
+      // pushing into something he could jump onto: up he goes, no button needed
+      const face = mag > 0.45 && this.vy === 0 && !Game.actTarget ? (bx && Math.abs(mx) > mag * 0.6 ? [Math.sign(mx) * 0.3, 0] : bz && Math.abs(mz) > mag * 0.6 ? [0, Math.sign(mz) * 0.25] : null) : null;
+      const wall = face && boxHits(era, this.x + face[0], this.z + face[1], 0.2, 0.12, 'cat', reach);
+      this.pushT = wall && wall.perch !== undefined && wall.perch <= this.y + P.up + 1e-3 ? (this.pushT || 0) + dt : 0;
+      if (this.pushT > 0.2 && this.pCool <= 0) { this.leap(era, mx / mag, mz / mag); return; }
       const sup = this.support(era, reach); this.gy = sup;
       if (sup < this.y - 0.01) {
         // off the edge of something: drop (cats don't mind)
         this.vy -= 26 * dt; this.y = Math.max(sup, this.y + this.vy * dt);
         if (this.y <= sup) { this.y = sup; if (this.vy < -3) Snd.sfx('patter'); this.vy = 0; }
-      } else { this.y = sup; this.vy = 0; }
+        this.coyT += dt;
+      } else { this.y = sup; this.vy = 0; this.coyT = 0; this.coyY = sup; }
       if (this.y < 0.05 && this.vy === 0 && this.overPit(era)) { this.fallT = 0.001; Snd.sfx('fall'); return; }
       const sp = Math.hypot(this.vx, this.vz) * TILE;
       if (sp > 6) this.anim += dt * sp / 10; else this.anim = 0;
@@ -4113,7 +4163,8 @@ const Snd = {
       if (beat === 1 && bar % 4 === 1) s.osc('sine', mtof(tri[2] + 24) * 0.98, t + 0.1, 0.04, B, { v: 0.08, d: 0.9, s: 0.0001, r: 0.6 });
     }
   },
-  startMusic(era) { if (!this.ok) return; this.era = era; this.pend = null; if (!this.playing) { this.playing = true; this.next = this.ctx.currentTime + 0.1; this.beat = 0; } },
+  /* song: the title's own (14b_theme.js) instead of the waltz */
+  startMusic(era, song) { if (!this.ok) return; this.era = era; this.pend = null; if (!this.playing || !!song !== !!this.song) { this.song = !!song; this.playing = true; this.next = this.ctx.currentTime + 0.1; this.beat = 0; } },
   stopMusic() { this.playing = false; },
   /* change the arrangement on the next beat; returns seconds until that beat (for the picture) */
   setEra(era) {
@@ -4124,21 +4175,14 @@ const Snd = {
   untilBeat() { return this.ok && this.playing ? Math.max(0, this.next - this.ctx.currentTime) : 0; },
   tick() {
     if (!this.ok || !this.playing || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime, spb = 60 / WALTZ.bpm;
+    const now = this.ctx.currentTime, spb = 60 / (this.song ? THEME.bpm : WALTZ.bpm);
     if (this.next < now - 0.3) this.next = now + 0.05;     // after a hitch, skip ahead; never pile up missed notes
     while (this.next < now + 0.15) {
       if (this.pend && this.next >= this.pend.at - 1e-4) { this.era = this.pend.era; this.pend = null; }
       const bar = Math.floor(this.beat / 3) % WALTZ.bars, b = this.beat % 3;
-      try { this.ARR[this.era](this, bar, b, this.next, this.musicBus); } catch (e) { }
+      try { if (this.song) THEME.play(this, this.beat, this.next, spb, this.era, this.musicBus); else this.ARR[this.era](this, bar, b, this.next, this.musicBus); } catch (e) { }
       this.next += spb; this.beat++;
     }
-  },
-
-  /* the rain on the title: one quiet loop, there only while the storm is on screen */
-  rain(on) {
-    if (!this.ok || !!this.rainN === !!on) return; const c = this.ctx, t = c.currentTime;
-    if (on) { const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = this.noiseBuf; src.loop = true; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.35; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.075, t + 1.2); src.connect(f); f.connect(g); g.connect(this.sfxBus); src.start(); this.rainN = { src, g }; }
-    else { const q = this.rainN; this.rainN = null; q.g.gain.cancelScheduledValues(t); q.g.gain.setTargetAtTime(0.0001, t, 0.25); try { q.src.stop(t + 1.5); } catch (e) { } }
   },
 
   /* ---- effects ---- */
@@ -4213,6 +4257,66 @@ const Snd = {
     squawk: (s, t, B) => { s.osc('sawtooth', 900, t, 0.22, B, { v: 0.1, glide: 1500, glideT: 0.05, lp: 2600, q: 6 }); s.osc('square', 1400, t + 0.18, 0.28, B, { v: 0.06, glide: 700, lp: 2200, q: 5 }); },
     neigh: (s, t, B) => { s.osc('sawtooth', 700, t, 0.5, B, { v: 0.08, glide: 420, lp: 1800, vib: 14, a: 0.03 }); s.osc('square', 520, t + 0.08, 0.35, B, { v: 0.04, glide: 300, lp: 1400, vib: 18 }); s.noise(t, 0.25, B, { f: 900, q: 1, v: 0.06, a: 0.02 }); },
     laugh: (s, t, B) => { for (let i = 0; i < 4; i++) s.osc('sawtooth', 340 - i * 20, t + i * 0.12, 0.08, B, { v: 0.06, lp: 1200, glide: 300 - i * 20 }); }
+  }
+};
+
+/* ---- 14b_theme.js ---- */
+/* ===== THE TITLE SONG: "The Thirteenth Hour" (Jacob, Dec 26: no rain noise on the title, a song) =====
+   A gothic waltz with a tune of its own, about a minute and three quarters round: a clock and a harp, the
+   tune, the tune again with the whole band, a hopeful middle for the girl at the gate, then the
+   house's own waltz in full, and a bell that brings it back to the start. The lightning changes
+   who carries the tune: cornet in 1893, music box now, celesta in 2193. Everything is made of the
+   same small voices as the rest of the game's music (14_audio.js). */
+const THEME = {
+  bpm: 138,
+  ch: { Dm: [38, [62, 65, 69]], C: [36, [60, 64, 67]], Bb: [34, [62, 65, 70]], F: [41, [60, 65, 69]], Gm: [43, [62, 67, 70]], A: [33, [61, 64, 69]], A7: [33, [61, 64, 67]], Am: [33, [60, 64, 69]] },
+  // [beat, note, beats long]
+  a: [
+    ['Dm', [0, 74, 1.5], [1.5, 76, 0.5], [2, 77, 1]], ['Bb', [0, 74, 2], [2, 70, 1]], ['Gm', [0, 79, 1.5], [1.5, 77, 0.5], [2, 74, 1]], ['A', [0, 76, 2], [2, 73, 1]],
+    ['Dm', [0, 81, 1.5], [1.5, 79, 0.5], [2, 77, 1]], ['F', [0, 81, 1], [1, 77, 1], [2, 72, 1]], ['Gm', [0, 70, 1], [1, 74, 1], [2, 79, 1]], ['A', [0, 74, 1], [1, 73, 2]],
+    ['Dm', [0, 74, 1.5], [1.5, 76, 0.5], [2, 77, 1]], ['C', [0, 79, 2], [2, 76, 1]], ['Bb', [0, 82, 1.5], [1.5, 81, 0.5], [2, 77, 1]], ['F', [0, 81, 2], [2, 77, 1]],
+    ['Gm', [0, 79, 1], [1, 77, 1], [2, 74, 1]], ['Dm', [0, 77, 1.5], [1.5, 76, 0.5], [2, 74, 1]], ['A7', [0, 76, 1], [1, 73, 1], [2, 69, 1]], ['Dm', [0, 74, 3]]
+  ],
+  b: [
+    ['F', [0, 81, 2], [2, 84, 1]], ['C', [0, 79, 2], [2, 76, 1]], ['Dm', [0, 77, 1], [1, 81, 1], [2, 86, 1]], ['Bb', [0, 82, 2], [2, 81, 1]],
+    ['F', [0, 81, 1.5], [1.5, 79, 0.5], [2, 77, 1]], ['C', [0, 79, 2], [2, 72, 1]], ['Bb', [0, 74, 1], [1, 77, 1], [2, 82, 1]], ['C', [0, 79, 3]],
+    ['Dm', [0, 86, 2], [2, 84, 1]], ['Am', [0, 84, 1], [1, 81, 1], [2, 76, 1]], ['Bb', [0, 82, 2], [2, 81, 1]], ['F', [0, 81, 1], [1, 77, 1], [2, 72, 1]],
+    ['Gm', [0, 74, 1], [1, 79, 1], [2, 82, 1]], ['Bb', [0, 86, 1.5], [1.5, 82, 0.5], [2, 77, 1]], ['A', [0, 85, 2], [2, 81, 1]], ['A7', [0, 79, 1], [1, 76, 1], [2, 73, 1]]
+  ],
+  turn: ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'Gm', 'A7'].map(c => [c]),
+  /* every bar of the song in order, each with how much of the band is playing (1 to 4) */
+  bars: null,
+  layout() {
+    const w = WALTZ.mel.map((m, i) => [WALTZ.chords[i], ...m]), put = (L, part, n) => L.map((x, i) => ({ c: x[0], mel: x.slice(1), part, n, i, last: i === L.length - 1 }));
+    this.bars = [...put(this.turn, 'intro', 1), ...put(this.a, 'a', 2), ...put(this.a, 'a2', 3), ...put(this.b, 'b', 3), ...put(w, 'waltz', 4), ...put(this.turn, 'turn', 1)];
+    this.loop = this.turn.length;            // after the last bar, straight back to the tune: the turn does the introduction's job
+  },
+  lead(s, era, m, t, d, B, n) {
+    const L = Math.max(0.12, d - 0.05);
+    if (era === '1893') { s.cornet(m, t, L, 0.5, B); if (n > 2) s.strings(m - 12, t, L, 0.2, B); }
+    else if (era === 'future') { s.celesta(m, t, L, 0.6, B); s.osc('triangle', mtof(m), t, L, B, { v: 0.15, a: 0.05, d: 0.3, s: 0.7, r: 0.15, vib: 5 }); if (n > 2) s.celesta(m + 12, t, L, 0.22, B); }
+    else { s.box(m + 12, t, L, 0.5, B); s.osc('triangle', mtof(m), t, L, B, { v: 0.17, a: 0.04, d: 0.3, s: 0.65, r: 0.15, vib: 5.4 }); if (n > 2) s.strings(m, t, L, 0.2, B); }
+  },
+  /* one beat of the song: called just ahead of time, like the waltz */
+  play(s, k, t, spb, era, B) {
+    if (!this.bars) this.layout();
+    const N = this.bars.length, bar0 = Math.floor(k / 3), at = bar0 < N ? bar0 : this.loop + (bar0 - N) % (N - this.loop), b = k % 3, Q = this.bars[at], [root, tri] = this.ch[Q.c], n = Q.n, quiet = n === 1;
+    // the clock, always there underneath
+    if (quiet || Q.part === 'a') s.noise(t, 0.012, B, { f: b === 0 ? 2600 : 3400, q: 5, v: quiet ? 0.3 : 0.16, r: 0.02 });
+    // the harp: up the chord and down again in quavers
+    const H = [tri[0], tri[1], tri[2], tri[0] + 12, tri[2], tri[1]], h = m => (tt, v) => { s.osc('triangle', mtof(m), tt, 0.05, B, { v, a: 0.003, d: 0.28, s: 0.0001, r: 0.3 }); };
+    if (Q.part !== 'waltz') { h(H[b * 2])(t, quiet ? 0.2 : 0.12); h(H[b * 2 + 1])(t + spb / 2, quiet ? 0.15 : 0.09); if (quiet && b === 2) s.celesta(tri[2] + 12, t, 0.1, 0.24, B); }
+    // oom, pah, pah
+    if (b === 0) s.bass(root < 40 ? root + 12 : root, t, spb * (n > 2 ? 1.2 : 2.4), n > 2 ? 0.55 : 0.4, B, n < 3); else if (n > 2) for (const m of tri) s.piano(m, t, 0.16, n > 3 ? 0.15 : 0.11, B);
+    // strings hold the chord; in the middle and the last waltz a far-off choir joins them
+    if (b === 0 && n > 1) for (const m of tri) s.strings(m - (n > 2 ? 0 : 12), t, spb * 2.9, n > 3 ? 0.13 : 0.15, B);
+    if (b === 0 && (Q.part === 'b' || Q.part === 'waltz')) for (const m of [tri[0], tri[2]]) s.osc('triangle', mtof(m + 12), t, spb * 2.8, B, { v: 0.055, a: 0.35, d: 0.5, s: 0.9, r: 0.4, vib: 4.6 });
+    // drums: a soft kettle drum on the first beat, and a roll into each new part
+    if (b === 0 && n > 2) { s.osc('sine', mtof(root < 40 ? root + 12 : root) * 1.02, t, 0.08, B, { v: n > 3 ? 0.4 : 0.26, a: 0.003, d: 0.2, s: 0.0001, r: 0.2, glide: mtof(root < 40 ? root + 12 : root) * 0.96 }); }
+    if (Q.last && Q.part !== 'waltz') for (let i = 0; i < 2; i++) s.osc('sine', mtof(45), t + i * spb / 2, 0.05, B, { v: 0.08 + (b * 2 + i) * 0.04, a: 0.003, d: 0.12, s: 0.0001, r: 0.12 });
+    // the bell in the clock tower
+    if (b === 0 && Q.i === 0) { s.osc('sine', mtof(50), t, 0.1, B, { v: 0.34, d: 1.9, s: 0.0001, r: 1.3 }); s.osc('sine', mtof(50) * 2.4, t, 0.1, B, { v: 0.1, d: 1, s: 0.0001, r: 0.8 }); s.osc('sine', mtof(50) * 3.9, t, 0.08, B, { v: 0.04, d: 0.5, s: 0.0001, r: 0.5 }); }
+    for (const [b0, m, d] of Q.mel) if (Math.floor(b0) === b) this.lead(s, era, m, t + (b0 - b) * spb, d * spb, B, n);
   }
 };
 
@@ -5233,7 +5337,7 @@ Object.assign(Ui, {
       const art = Plan.art(r); if (art) { c.imageSmoothingEnabled = false; c.drawImage(art, this.D(bx + e), this.D(by + e), this.D(w1 - 2 * e), this.D(h1 - 2 * e)); }
       const inside = (sx, sz, sw, sd) => this.fill(shade(col[0], 0.22), X(b.x + sx / r.w * b.w), Y(b.y + sz / r.d * b.h), sw / r.w * w1, sd / r.d * h1);
       if (cur && big && r.mapCover) for (const q of r.mapCover()) inside(...q);
-      if (cur && big && !art) for (const s of World.solids[Game.era]) if (s.w > 0.3 && s.d > 0.3) { const sx = Math.max(0, s.x), sz = Math.max(0, s.z), sw = Math.min(r.w, s.x + s.w) - sx, sd = Math.min(r.d, s.z + s.d) - sz; if (sw > 0 && sd > 0) this.fill(shade(col[0], 0.22), X(b.x + sx / r.w * b.w), Y(b.y + sz / r.d * b.h), sw / r.w * w1, sd / r.d * h1); }
+      if (cur && big && !art) for (const s of World.solids[Game.era]) if (!s.catOnly && s.w > 0.3 && s.d > 0.3) { const sx = Math.max(0, s.x), sz = Math.max(0, s.z), sw = Math.min(r.w, s.x + s.w) - sx, sd = Math.min(r.d, s.z + s.d) - sz; if (sw > 0 && sd > 0) this.fill(shade(col[0], 0.22), X(b.x + sx / r.w * b.w), Y(b.y + sz / r.d * b.h), sw / r.w * w1, sd / r.d * h1); }
     }
     // doorways: a bright gap in the wall at both ends of every way through
     for (const l of links) for (const [q, dr] of [[l.a, l.d], [l.b, l.e]]) { if (!Plan.been(q.r.id)) continue; const [px, py] = Plan.spot(q, dr), v = dr.side === 'w' || dr.side === 'e', len = Math.max(4, M.s * (l.cat ? 0.6 : 1.15)), t = Math.max(3, M.s * 0.34); this.fill(home.has(l) ? '#fff3c0' : l.cat ? '#ffe14d' : '#e8dcc0', X(px) - (v ? t : len) / 2, Y(py) - (v ? len : t) / 2, v ? t : len, v ? len : t); }
@@ -8679,6 +8783,8 @@ ROOMS.gaiety_hall = {
       if (!(lost && i < 2)) rt.rows.push(GProp.seatRow(b, W, era, G, 3, 12.5, rz, { sheet: lost && (i === 4 || i === 7) }));
       rt.rows.push(GProp.seatRow(b, W, era, G, 15.5, 25, rz, { sheet: lost && (i === 2 || i === 8) }));
     }
+    // a cat walks from row to row over the cracks between them
+    for (const [x0, x1, i0] of [[3, 12.5, lost ? 3 : 1], [15.5, 25, 1]]) for (let i = i0; i < 10; i++) { const s = W.addSolid(era, x0 - 0.04, 11.5 + i - 0.67, x1 - x0 + 0.08, 0.36, 'seatgap'); s.perch = 0.92; s.catOnly = true; }
     if (lost) { GProp.debris(b, W, era, G, 4.5, 11.0, 2.6, 1.2, 0.5); }
     // row letters on the aisle ends
     for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), stdMat('grow' + i + era, { map: signTex(['ABCDEFGHIJ'[i]], 9, 9, lost ? '#5a4e50' : '#2a1a10', lost ? G.goldH : '#ffe08a', lost ? G.goldD : '#e0ac3c'), rough: 0.7 })); m.position.set(12.56, 0.55, 11.82 + i); m.rotation.y = Math.PI / 2; g.add(m); }
@@ -9120,7 +9226,7 @@ const Story = {
     }
     if (id === 'gaiety_flies' && !c.fliesIntro) {
       c.fliesIntro = 1;
-      say(['The flies: a web of beams high over the stage, and a long, long drop below.', 'Pounce (DASH) over the small gaps. Where a beam is missing, or tangled, flip: ' + NAMES.soot + ' can flip the times on his own.']);
+      say(['The flies: a web of beams high over the stage, and a long, long drop below.', 'Pounce over the small gaps. Where a beam is missing, or tangled, flip: ' + NAMES.soot + ' can flip the times on his own.']);
     }
   },
   /* the Foyer's Old Tock answers to the story */
@@ -9594,7 +9700,7 @@ const Story = {
     if (!c.hatdown) {
       if (id !== 'gaiety_hall') return 'Ossery\'s top hat is lost. Look in the auditorium, in the Lost time.';
       if (era === '1893') return 'Ossery\'s hat is lost. Lost things end up in the Lost time: flip, and look around the auditorium.';
-      if (cat) return 'Run along the seat backs, pounce (DASH) up onto the west box, and swat the hat (ACT).';
+      if (cat) return Game.soot.y > 1.5 ? 'He\'s up! Walk to the hat and press Swat.' : Game.soot.y > 0.6 ? 'Up on the seats! At the end by the west box, press Pounce to jump across.' : 'Walk into the seats and ' + NAMES.soot + ' hops up on them. From there, Pounce to the west box.';
       return c.sawhat ? 'The hat is on the edge of the west box. Only a cat could reach it: stand on the gold paw prints at the back of the west aisle and press ' + SB + '.' : 'Look around the Lost auditorium for a lost top hat.';
     }
     if (!c.hat) return cat ? NAMES.soot + ' did it. Press the ' + J() + ' button, then pick the hat up.' : 'Pick up the hat from the aisle by the west box.';
@@ -9603,11 +9709,11 @@ const Story = {
     if (id === 'gaiety_back' && !c.hour1 && !cat && Flats.lane(Game.pc()) !== 'back') { const n = Flats.next(Game.pc(), 'back'); return n && n.push ? 'The scenery is in the way, but it is on wheels. Stand by ' + FLAT_NAME[FLAT_ROWS[n.ri].art[n.i]] + ' and push (ACT): it rolls into the empty place beside it.' : 'There is a way through the scenery here. Keep going north.'; }
     if (!c.lately && !c.footlights) return id === 'gaiety_hall' ? 'The stagehand will let you through now: the pass door, east of the stage.' : 'Go backstage, through the door east of the stage.';
     if (!c.hour1) {
-      if (id === 'gaiety_flies') return era === '1893' && !c.shooed ? 'Hour I is at the far end. The stagehand won\'t let a cat past: a meow (CAST) might send him off.' : 'Hour I is at the north-east end. Pounce (DASH) over gaps; where a beam is missing or blocked, flip.';
+      if (id === 'gaiety_flies') return era === '1893' && !c.shooed ? 'Hour I is at the far end. The stagehand won\'t let a cat past: a Meow might send him off.' : 'Hour I is at the north-east end. Pounce over gaps; where a beam is missing or blocked, flip.';
       if (id !== 'gaiety_back') return 'Backstage, in the Lost time, somebody might know where Old Tock\'s hours went.';
       if (era === '1893') return c.footlights ? 'The ladder is busy in 1893. Flip to the Lost time.' : 'Mr. Lately vanished. Flip to the Lost time: somebody backstage might know more.';
-      if (!c.footlights) return cat ? 'Talk to the big ginger cat on the trunk (ACT).' : 'A big ginger cat on the trunk. Cats only talk to cats: stand on the gold paw prints and press ' + SB + '.';
-      return cat ? 'Up onto the trunk, then the costume rack, then the ladder landing (DASH), and Climb (ACT).' : 'Only a cat could climb to the flies: stand on the paw prints and press ' + SB + '.';
+      if (!c.footlights) return cat ? 'Talk to the big ginger cat on the trunk.' : 'A big ginger cat on the trunk. Cats only talk to cats: stand on the gold paw prints and press ' + SB + '.';
+      return cat ? 'Up onto the trunk, then the costume rack, then the ladder landing (Pounce), and Climb.' : 'Only a cat could climb to the flies: stand on the paw prints and press ' + SB + '.';
     }
     if (B && !c.encoreWon) {
       if (B.phase === 'dazed') return 'It\'s dazzled! Quick: press ' + SB + '!';
@@ -11323,10 +11429,10 @@ const Pier = {
       if (!S.found['p-penny']) return era === 'lost' ? 'Somewhere in a gap between the planks, a penny. Look near the middle of the boardwalk, and Fetch it.' : 'You need a penny. People drop them through the planks: look in the Lost time.';
       return era === '1893' ? 'You have a penny! Madame Marina, by the chip shop.' : 'Flip to 1924 and give Madame Marina her penny.';
     }
-    if (!c.pBarn) return id === 'pier_walk' ? (era === 'lost' ? (cat ? 'Talk to the big grey cat by the lifebelt stand (ACT).' : 'A big grey cat sits by the lifebelt stand. Cats talk to cats: the gold paw prints, then ' + SB + '.') : 'Under the pier, only whiskers fit. Flip to the Lost time.') : 'Back to the boardwalk.';
+    if (!c.pBarn) return id === 'pier_walk' ? (era === 'lost' ? (cat ? 'Talk to the big grey cat by the lifebelt stand.' : 'A big grey cat sits by the lifebelt stand. Cats talk to cats: the gold paw prints, then ' + SB + '.') : 'Under the pier, only whiskers fit. Flip to the Lost time.') : 'Back to the boardwalk.';
     if (!c.hour3) {
       if (id === 'pier_under') return 'Hour III is in the far corner, north-east. Pounce over small gaps; flip where the water or a net blocks the way.';
-      return id === 'pier_walk' && era === 'lost' ? (cat ? 'The loose plank by the lifebelt stand: Squeeze (ACT).' : 'Be ' + NAMES.soot + ' (the gold paw prints) and squeeze under the loose plank by the lifebelt stand.') : 'The loose plank on the boardwalk, in the Lost time.';
+      return id === 'pier_walk' && era === 'lost' ? (cat ? 'The loose plank by the lifebelt stand: press Squeeze.' : 'Be ' + NAMES.soot + ' (the gold paw prints) and squeeze under the loose plank by the lifebelt stand.') : 'The loose plank on the boardwalk, in the Lost time.';
     }
     if (!c.gullGrab) return id === 'pier_under' ? NAMES.soot + ' has Hour III! Press Back to take it up to ' + J() + '.' : 'Back to ' + J() + '.';
     return id === 'pier_head' ? 'The Great Gull...' : 'After that gull! North, to the end of the pier.';
@@ -12506,7 +12612,7 @@ const Clock = {
     if (!c.kMain) {
       if (id !== 'clock_shop') return 'Mainspring, the shop cat, is by the stove in the shop.';
       if (era !== 'lost') return 'Mainspring is asleep in 1892. In the Lost time he\'s awake: flip!';
-      return cat ? 'Talk to Mainspring by the cold stove (ACT).' : 'Mainspring is by the cold stove. Cats talk to cats: the gold paw prints there, then ' + SB + '.';
+      return cat ? 'Talk to Mainspring by the cold stove.' : 'Mainspring is by the cold stove. Cats talk to cats: the gold paw prints there, then ' + SB + '.';
     }
     if (!c.kLatch) {
       if (id === 'clock_walls') return 'The brass latch is at the far end, north-east. Pounce over small gaps; flip where the boards are gone or a pendulum blocks the way.';
@@ -13737,7 +13843,7 @@ const Fair = {
       if (id === 'fair_gate') return era === '1893' ? 'Into the fair (north).' : 'Flip to 1951 and go in (north).';
       if (id !== 'fair_midway') return 'The fair cat by the coconut shy, in the Midway, might know something.';
       if (era !== 'lost') return 'The fair cat by the coconut shy is busy with sausages in 1951. In the Lost time she\'ll talk: flip!';
-      return cat ? 'Talk to Candyfloss by the coconut shy (ACT).' : 'Candyfloss is by the coconut shy. Cats talk to cats: the gold paw prints near her, then ' + SB + '.';
+      return cat ? 'Talk to Candyfloss by the coconut shy.' : 'Candyfloss is by the coconut shy. Cats talk to cats: the gold paw prints near her, then ' + SB + '.';
     }
     if (!c.fBrake) {
       if (id === 'fair_ghost') return 'The brake lever is at the far end, north-east. Pounce over small gaps; flip where the sleepers are gone or a car blocks the way.';
@@ -15301,7 +15407,7 @@ const Sloe = {
       if (id === 'sloe_cottage') return 'Out onto the moor (east door).';
       if (id !== 'sloe_moor') return 'Back to the moor.';
       if (era !== 'lost') return World.room.id === 'sloe_moor' && Game.pc().z > 13 ? 'Follow the lane to the standing stones, over the ridge.' : 'The grey cat on the King Stone won\'t talk in 1693. In the Lost time she might: flip!';
-      return cat ? 'Pounce up the standing stones to the grey cat on the King Stone, and talk to her (ACT).' : Game.pc().z > 13 ? 'Follow the lane to the standing stones, over the ridge.' : 'A grey cat sits on the tallest standing stone. Cats talk to cats: the gold paw prints by the stones, then ' + SB + '.';
+      return cat ? 'Pounce up the standing stones to the grey cat on the King Stone, and talk to her.' : Game.pc().z > 13 ? 'Follow the lane to the standing stones, over the ridge.' : 'A grey cat sits on the tallest standing stone. Cats talk to cats: the gold paw prints by the stones, then ' + SB + '.';
     }
     if (!c.slBridge) {
       if (id === 'sloe_cottage') return 'Out onto the moor (east door).';
@@ -16435,7 +16541,7 @@ const Museum = {
       if (id !== 'museum_gallery') return 'Back to the gallery.';
       if (era === 'lost') return 'The gallery isn\'t finished in this time. Flip to 2193.';
       if (!c.msPaws) return 'It\'s dark. Pick the Flashlight, switch it on, and look around the tall case (north-east). Keep the busts in the beam!';
-      if (!c.msCurio) return cat ? 'Pounce up onto the tall case and talk to the cat (ACT).' : 'The glowing paw prints! Stand on them and press ' + SB + '.';
+      if (!c.msCurio) return cat ? 'Pounce up onto the tall case and talk to the cat.' : 'The glowing paw prints! Stand on them and press ' + SB + '.';
       return cat ? 'Into the vent behind the tall case (ACT on it).' : 'Curio says the door release is in the vents. The paw prints, then ' + SB + ', then the vent.';
     }
     if (id === 'museum_atrium') return era === 'lost' ? 'North, through the gallery, to the Clock Room.' : 'The shutter\'s stuck. Flip to the Lost time and go north.';
@@ -17356,7 +17462,7 @@ const Finale = {
     if (id === 'well_fog') {
       if (c.wlLoop) return 'Press Back to go back to ' + J() + '.';
       if (era === 'lost') return 'In the Hour you can see the firm way, lit up, zig-zagging round the bog. Remember it, and flip back to 1692.';
-      return 'Lead the girl to the spring (east)! She walks straight to your meow (CAST). Go round the bog: flip to the Hour to see it.';
+      return 'Lead the girl to the spring (east)! She walks straight to your Meow. Go round the bog: flip to the Hour to see it.';
     }
     if (id === 'well_bottom') {
       if (c.wlWon) return 'Home.';
@@ -17846,9 +17952,9 @@ const Game = {
     Magic.reset(); Fx.clear();
     const T = this.title; T.era = 'now'; T.t = 0; T.nextT = 8; T.plan = null; T.arrive = -9; T.landed = -9;
     if (Gfx.ok) { LightRig.flashlight(false); Storm.build(); Storm.reset(); Gfx.canvas.style.display = 'block'; this.titleResize(); }
-    Snd.stopMusic(); if (Snd.ok && Snd.ctx.state === 'running') Snd.startMusic(T.era);
+    Snd.stopMusic();      // the title's song starts by itself in updateTitle
   },
-  toFiles() { this.state = 'files'; Snd.unlock(); if (!Gfx.sweep) Storm.strike('far'); if (Snd.ok && !Snd.playing) Snd.startMusic(this.title.era); },
+  toFiles() { this.state = 'files'; Snd.unlock(); if (!Gfx.sweep) Storm.strike('far'); if (Snd.ok && !Snd.song) Snd.startMusic(this.title.era, true); },
   /* the storm fills the screen behind the title, at about the game's own pixel size */
   titleResize() {
     if (!Gfx.ok) return;
@@ -17859,7 +17965,8 @@ const Game = {
     this.title.band = [L.bandTop, L.bandBot]; this.title.mid = L.mid; this.title.wide = L.wide;
   },
   updateTitle(dt) {
-    const T = this.title; T.t += dt; Snd.rain(true);
+    const T = this.title; T.t += dt;
+    if (Snd.ok && Snd.ctx.state === 'running' && !(Snd.playing && Snd.song)) Snd.startMusic(T.era, true);   // a page may only make sound once it has been touched
     if (!Gfx.ok) return;
     Storm.update(dt, T);
     // the first strike lands the logo; each one after it finds the clock tower on the music's beat and knocks the house into its next time
@@ -17922,7 +18029,7 @@ const Game = {
     this.hero.inv = 0; this.hero.state = 'walk';
     S.flags['been:' + R.id] = 1;
     this.cam.init = false; this.t = 0; this.paused = false;
-    Snd.rain(false); Snd.unlock(); Snd.startMusic(this.era); Snd.applyVol();
+    Snd.unlock(); Snd.startMusic(this.era); Snd.applyVol();
     LightRig.forceShadows();
     this.fade = 1; this.reveal = fresh ? 3.0 : 0.8;
     if (R.enter) R.enter(this.era, World);
@@ -18068,7 +18175,7 @@ const Game = {
     H.vx = H.vz = 0; H.anim = 0; H.dir = dirOf(so.x - H.x, so.z - H.z, H.dir);
     if (!S.flags.sootMode) {
       S.flags.sootMode = 1;
-      say(['You are ' + NAMES.soot + '!', 'Meow (CAST) freezes Lost Minutes and makes people look round. Pounce (DASH) jumps up onto things and over gaps. Swat (ACT) knocks things down.', 'Press the ' + heroineName('juniper') + ' button to go back to her.'], null);
+      say(['You are ' + NAMES.soot + '!', 'Walk into chairs and boxes and he hops up on them. Pounce jumps further: up, across, and over gaps.', 'Meow freezes Lost Minutes and makes people look round. Swat knocks things down.', 'Press the ' + heroineName('juniper') + ' button to go back to her.'], null);
     }
     if (paw.onEnter) paw.onEnter();
     Story.onCtl('soot');
@@ -18340,7 +18447,7 @@ function boot() {
   });
   window.addEventListener('pagehide', () => { if (Game.state === 'play') saveNow('pagehide'); });
   window.BM3 = {
-    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan, Flats, Storm,
+    speed: 1, noRender: false, version: GAME_VERSION, Game, Scr, Ui, In, World, Gfx, Snd, Save, Opts: () => Opts, S: () => S, Talk, Tasks, Magic, LightRig, THEME, Toys, Wardrobe, Secrets, Look, WEAR, Way, Plan, Flats, Storm,
     audit: () => Ui.audit, hits: () => Ui.hits.map(h => ({ id: h.id, x: h.x, y: h.y, w: h.w, h: h.h })),
     tap(id) { const h = Ui.hits.find(q => q.id === id); if (!h) return false; if (h.fn) h.fn(); return true; },
     newGame(n) { Game.slot = n || 0; S = newSave(Game.slot); Game.startPlay(true); },
