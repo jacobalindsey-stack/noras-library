@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.7.0'; // 1.7: a songbook (14c_songs.js), a song for every place; 1.6: Ask Soot (40b_help.js) shows the way and is the easy mode; tap Pounce to hop, hold it to leap to a ring; lit edges in the cat crawls; 1.5.1: Soot hops up onto anything he walks into and pounces where you mean, and the title has a song (14b_theme.js) instead of rain; 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.7.1'; // 1.7.1: pushing slantwise into a corner no longer judders on the spot; 1.7: a songbook (14c_songs.js), a song for every place; 1.6: Ask Soot (40b_help.js) shows the way and is the easy mode; tap Pounce to hop, hold it to leap to a ring; lit edges in the cat crawls; 1.5.1: Soot hops up onto anything he walks into and pounces where you mean, and the title has a song (14b_theme.js) instead of rain; 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -2695,12 +2695,14 @@ function moveBox(ent, era, dx, dz, hw, hd, who, reach) {
   const hit = (x, z) => boxHits(era, x, z, hw, hd, who, reach);
   // Soot in the player's hands doesn't get nudged round something he could jump onto (it slid him into the gaps between seat rows)
   const jumpable = (x, z) => { if (who !== 'cat' || ent.state !== 'ctl' || ent.pT > 0) return false; const s = hit(x, z); return !!s && s.perch !== undefined && s.perch <= ent.y + PHYS.pounce.up + 1e-3; };
+  const wx = ent.wantX || 0, wz = ent.wantZ || 0;   // where the stick is pushing: a corner slip never eases back against it (the two juddered on the spot)
   if (dx) {
     if (!hit(ent.x + dx, ent.z)) ent.x += dx;
     else {
       bx = true;
       // corner slip: if a sideways nudge of up to 5 px frees the way, ease toward it
       if (!jumpable(ent.x + dx, ent.z)) outer: for (let k = PX; k <= slip + 1e-6; k += PX) for (const s of [1, -1]) {
+        if (wz * s < 0) continue;
         if (!hit(ent.x + dx, ent.z + s * k)) {
           const step = s * Math.min(k, Math.abs(dx) * 1.5 + PX * 0.25);
           if (!hit(ent.x, ent.z + step)) { ent.z += step; bx = 'slip'; }
@@ -2714,6 +2716,7 @@ function moveBox(ent, era, dx, dz, hw, hd, who, reach) {
     else {
       bz = true;
       if (!jumpable(ent.x, ent.z + dz)) outer2: for (let k = PX; k <= slip + 1e-6; k += PX) for (const s of [1, -1]) {
+        if (wx * s < 0) continue;
         if (!hit(ent.x + s * k, ent.z + dz)) {
           const step = s * Math.min(k, Math.abs(dz) * 1.5 + PX * 0.25);
           if (!hit(ent.x + step, ent.z)) { ent.x += step; bz = 'slip'; }
@@ -2804,6 +2807,7 @@ class Hero {
     if (this.hopT > 0) { this.hopT -= dt; const D2 = PHYS.dash[this.who]; const k = 1 - this.hopT / D2.hopT; this.hop = Math.sin(clamp(k, 0, 1) * Math.PI) * D2.hop * PX; } else this.hop = 0;
     // move, sliding along walls
     const sp = Math.hypot(this.vx, this.vz);
+    this.wantX = this.vx; this.wantZ = this.vz;
     const r = moveBox(this, era, this.vx * dt, 0, this.hw, this.hd), r2 = moveBox(this, era, 0, this.vz * dt, this.hw, this.hd);
     if (r.bx && !r2.bz && Math.abs(this.vz) > 1e-3) { this.vz = Math.sign(this.vz) * Math.max(Math.abs(this.vz), PHYS.glance * sp); this.vx = 0; }
     else if (r2.bz && !r.bx && Math.abs(this.vx) > 1e-3) { this.vx = Math.sign(this.vx) * Math.max(Math.abs(this.vx), PHYS.glance * sp); this.vz = 0; }
@@ -3039,7 +3043,9 @@ class Soot {
       }
       const reach = this.y + 0.35, on = this.vy === 0 ? this.perchUnder(era) : null, mag = Math.hypot(mx, mz);
       const px = this.x, pz = this.z;
+      this.wantX = this.vx; this.wantZ = this.vz;
       const bx = moveBox(this, era, this.vx * dt, 0, 0.2, 0.12, 'cat', reach).bx, bz = moveBox(this, era, 0, this.vz * dt, 0.2, 0.12, 'cat', reach).bz;
+      this.wantX = this.wantZ = 0;                    // (following on his own he may slip either way)
       // balance: along a narrow top a slightly crooked push doesn't tip him off, and for a moment after landing nothing does
       if (this.gripT > 0) this.gripT -= dt;
       if (on) {

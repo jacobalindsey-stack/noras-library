@@ -37,7 +37,8 @@ shake off the light only swells. Saves and the game itself are unchanged.
 Before the launch it was a
 hidden test page, and this is how it was built. **Dec 12 2026:** Milestone 1, "The Toy House": the Grand Foyer in 1893, now and 2193,
 built `blackthorn3/index.html` from the `claude/blackthorn3-thirteenth-hour`
-branch of reimagined-chainsaw (now b2ffd0d, v1.7.0). **Dec 26 later
+branch of reimagined-chainsaw (now c6c1778, v1.7.1). **Dec 29 (v1.7.1):** pushing slantwise into an outside
+corner no longer judders on the spot. **Dec 26 later
 (v1.5.1):** Soot hops up onto anything he is walked into and pounces where he
 is pointed (the theatre seats had Nora stuck), and the title has a song in
 place of the rain noise. **Dec 27
