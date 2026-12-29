@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family ride finder</title>
+<meta name="claude:search" content="A family mountain bike adventure planner with day trips from Charleston. The first trip is the Knot Splice loop at Poinsett State Park, shown on a green relief map with the route drawn as a rope. Tap numbered posts for quest clues and knots, shift the day's times, choose after-picnic loops and save GPX tracks.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&family=Rokkitt:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1f1c);--ink:light-dark(#12302b,#e9f2e6);--soft:light-dark(#4a635d,#a9c1b8);--band:#12443d;--band2:light-dark(#fbe3ea,#33202b);--line:light-dark(#c9d8d0,#2b4a43);--pink:light-dark(#c22a62,#ff8fb3);--rope:#f6d98c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rokkitt,"Rockwell","Georgia",serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5.2vw,54px);font-weight:800}h2{font-size:clamp(29px,3.6vw,40px);font-weight:800}h3{font-size:23px;font-weight:700}
+p{margin:0;max-width:66ch}a{color:inherit}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+button,.btn{font:700 16px/1.2 "Nunito Sans",system-ui,sans-serif;min-height:44px;border-radius:9px;border:2px solid currentColor;background:none;color:inherit;padding:9px 15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+:focus-visible{outline:3px solid #ff8fb3;outline-offset:2px}
+.top{background:var(--band);color:#f3f8ee;padding-top:20px}
+.brand{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;margin-bottom:20px;font-weight:700}.brand b{font:800 23px Rokkitt,serif;margin-right:auto}.brand a{padding:10px 0}
+.hero{display:grid;gap:26px 40px}.hero>div:first-child{align-self:center}
+.hero p{margin-top:14px;font-size:18px}
+.facts{display:flex;flex-wrap:wrap;gap:12px 30px;margin:22px 0}.facts div{line-height:1.25}.facts b{display:block;font:800 34px/1 Rokkitt,serif;color:var(--rope)}
+.go{background:var(--rope);border-color:var(--rope);color:#12302b}.acts{display:flex;flex-wrap:wrap;gap:10px}
+.say{min-height:1.5em;font-size:15px!important;margin-top:8px!important}
+.mapbox{border-radius:12px;overflow:hidden;background:#17493f}
+#map{display:block;width:100%;height:clamp(380px,62vw,600px);touch-action:pan-y}
+#prof{display:block;width:100%;height:112px;background:#0d352f;touch-action:pan-y}
+.pick{display:flex;gap:8px;overflow-x:auto;padding:10px;background:#0d352f}.pick button{flex:none;font-size:15px;padding:8px 13px;border-color:#5d8f83}.pick button[aria-pressed=true]{background:var(--rope);border-color:var(--rope);color:#12302b}
+@media(min-width:960px){.hero{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}#map{height:500px}}
+#map text{font-family:"Nunito Sans",sans-serif;font-weight:700}.post{cursor:pointer}
+.quest{display:grid;gap:26px 48px}.tale{align-self:start}.tale p{margin-top:14px}
+.score{margin-top:20px;font:800 27px/1.1 Rokkitt,serif}.score+p{color:var(--soft);font-size:15px;margin-top:4px}
+.ropebar{height:16px;border-radius:8px;margin-top:10px;background:var(--line);overflow:hidden}.ropebar i{display:block;height:100%;width:0;background:repeating-linear-gradient(115deg,#d9a94a 0 7px,#f6d98c 7px 14px);transition:width .4s}
+ol{list-style:none;margin:0;padding:0}
+#stops li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 14px;padding:18px 0;border-top:1px solid var(--line)}#stops li:first-child{border:0;padding-top:0}
+.num{width:48px;height:48px;border-radius:9px;background:var(--band);color:var(--rope);font:800 25px/48px Rokkitt,serif;text-align:center}
+#stops em{font-style:normal;font-weight:700;font-size:18px;line-height:1.35}#stops h3{margin:6px 0 2px}#stops p{margin-top:5px}
+.ride{color:var(--soft)}.warn{color:var(--pink);font-weight:700}
+.tick{width:48px;height:48px;padding:0;font-size:0;color:var(--soft)}.tick svg{width:26px;opacity:0}.tick[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:light-dark(#fff,#12302b)}.tick[aria-pressed=true] svg{opacity:1}
+li.on .num{outline:4px solid var(--pink)}
+@media(min-width:960px){.quest{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}.tale{position:sticky;top:24px}}
+.pinky{background:var(--band2)}
+.leave{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 22px}.leave span{font-weight:700;margin-right:6px}.leave button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#day li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:0 18px;padding-bottom:18px;position:relative}#day time{font:800 22px/1.2 Rokkitt,serif;text-align:right}
+#day li div{border-left:4px solid var(--pink);padding:0 0 4px 18px}#day h3{line-height:1.15}#day p{margin-top:3px}
+@media(min-width:960px){#day{columns:2;column-gap:56px}#day li{break-inside:avoid}}
+.three{display:grid;gap:28px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));margin-top:22px}
+.loop svg{width:100%;height:150px;display:block;background:var(--band);border-radius:10px;margin-bottom:14px}.loop b{color:var(--pink)}.loop p{margin:5px 0 12px}
+.lakeside{margin-top:26px}
+.cols{display:grid;gap:34px 56px}@media(min-width:900px){.cols{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}}
+.pack{padding:0;margin:16px 0 0;list-style:none}.pack li{padding:9px 0;border-top:1px solid var(--line)}.pack li:first-child{border:0}
+dl{margin:16px 0 0;display:grid;gap:18px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}dt{font:700 21px/1.15 Rokkitt,serif}dd{margin:4px 0 0}
+.next{background:var(--band);color:#f3f8ee}.next .three{margin-top:18px}.next h3{color:var(--rope)}.next .three p{margin-top:4px}
+footer{font-size:14px;margin-top:34px;color:#c4d8ce}footer p{max-width:none;margin-top:6px}
+@media(max-width:480px){#day li{grid-template-columns:70px minmax(0,1fr);gap:0 12px}#day time{font-size:18px}#stops li{grid-template-columns:46px minmax(0,1fr) 46px;gap:4px 11px}.num,.tick{width:46px;min-height:46px;height:46px;line-height:46px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="in">
+  <nav class="brand"><b>Family ride finder</b><a href="#quest">Quest</a><a href="#day-plan">Day plan</a><a href="#loops">After the picnic</a><a href="#next">Next rides</a></nav>
+  <div class="hero">
+    <div>
+      <h1 id="title"></h1><p id="lede"></p>
+      <div class="facts" id="facts"></div>
+      <div class="acts"><a class="btn go" id="gpx-main">Save the GPX track</a><a class="btn" id="gpx-short">Short way home GPX</a><a class="btn" id="card" href="print/poinsett-quest-card.pdf">Print the quest card</a></div>
+      <p class="say" id="say" role="status"></p>
+    </div>
+    <div class="mapbox">
+      <svg id="map" role="img" aria-label="Relief map of the park with the chosen loop drawn as a rope and numbered posts along it"></svg>
+      <svg id="prof" role="img" aria-label="Height along the chosen loop"></svg>
+      <div class="pick" id="pick"></div>
+    </div>
+  </div>
+</div></header>
+
+<main>
+<section class="band" id="quest"><div class="in quest">
+  <div class="tale"><h2>The quest: mend the mill rope</h2><p id="story"></p>
+    <div class="score" id="score" role="status"></div><p>Ticks are kept on this device.</p><div class="ropebar"><i id="bar"></i></div></div>
+  <div><ol id="stops"></ol><p id="finish" style="padding-top:18px;border-top:1px solid var(--line);font-weight:700"></p></div>
+</div></section>
+
+<section class="band pinky" id="day-plan"><div class="in">
+  <h2>The day</h2>
+  <div class="leave" id="leave"><span>Leave home at</span></div>
+  <ol id="day"></ol>
+  <p>Times are estimates for a family pace with a stop at every post.</p>
+</div></section>
+
+<section class="band" id="loops"><div class="in">
+  <h2>After the picnic, if there are legs left</h2>
+  <div class="three" id="after"></div>
+  <p class="lakeside" id="lakeside"></p>
+</div></section>
+
+<section class="band pinky"><div class="in cols">
+  <div><h2>Pack</h2><ul class="pack" id="pack"></ul></div>
+  <div><h2>Good to know</h2><dl id="know"></dl></div>
+</div></section>
+</main>
+
+<section class="band next" id="next"><div class="in">
+  <h2>Next rides to scout</h2>
+  <div class="three" id="nextlist"></div>
+  <footer><p id="sources"></p><p id="credit"></p></footer>
+</div></section>
+
+<script>window.RIDES = { trips: [], map: {}, next: [] };</script>
+<script src="trips/poinsett.js"></script>
+<script src="trips/poinsett.map.js"></script>
+<script src="trips/next.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), T = RIDES.trips[0], M = RIDES.map[T.key];
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const LOOPS = { main: 'Quest loop', short: 'Short way home', ...Object.fromEntries(T.after.map(a => [a.k, a.t])) };
+const quest = new Map(T.stops.map(s => [s.post, s]));
+const KEY = 'ridefinder.' + T.key + '.v1';
+let done = new Set(), leave = 540, cur = 'main', sel = null, spot = null;
+try { const s = JSON.parse(localStorage.getItem(KEY)) || {}; done = new Set(s.done || []); leave = s.leave || 540; } catch (e) {}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ done: [...done], leave })); } catch (e) {} };
+const line = p => 'M' + p.map(q => q[0] + ' ' + q[1]).join('L');
+const mi = m => m.toFixed(1);
+
+$('title').textContent = T.title; $('lede').textContent = T.lede; $('story').textContent = T.story; $('finish').textContent = T.finish;
+$('facts').innerHTML = [[mi(M.loops.main.miles) + ' mi', 'quest loop'], [M.loops.main.climb + ' ft', 'of climbing'], [mi(M.loops.short.miles) + ' mi', 'if you cut it short']].map(f => `<div><b>${f[0]}</b>${f[1]}</div>`).join('') + `<div style="flex-basis:100%">${esc(T.drive)} from Charleston</div>`;
+
+/* map */
+function view(k, W, H) {
+  const p = M.loops[k].pts, xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+  let x0 = Math.min(...xs) - 110, x1 = Math.max(...xs) + 110, y0 = Math.min(...ys) - 150, y1 = Math.max(...ys) + 110;
+  const r = W / H; let w = x1 - x0, h = y1 - y0;
+  if (w / h < r) w = h * r; else h = w / r;
+  const f = Math.min(1, M.w / w, M.h / h); w *= f; h *= f;
+  const x = Math.min(Math.max((x0 + x1 - w) / 2, 0), M.w - w), y = Math.min(Math.max((y0 + y1 - h) / 2, 0), M.h - h);
+  return { x, y, w, h, u: w / W };
+}
+function drawMap() {
+  const el = $('map'), W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  const v = view(cur, W, H), u = v.u, L = M.loops[cur], d = line(L.pts);
+  el.setAttribute('viewBox', [v.x, v.y, v.w, v.h].join(' '));
+  const paths = (a, s) => a.map(c => `<path d="${line(c)}" ${s}/>`).join('');
+  const posts = Object.keys(L.posts).map(Number).sort((a, b) => quest.has(a) - quest.has(b)).map(n => {
+    const [x, y] = M.posts[n], q = (cur === 'main' || cur === 'short') && quest.has(n), r = (q ? 14 : 8) * u;
+    return q ? `<g class="post" data-post="${n}" tabindex="0" role="button" aria-label="Post ${n}, ${esc(quest.get(n).knot)}"><circle cx="${x}" cy="${y}" r="${22 * u}" fill="transparent"/><rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="${4 * u}" fill="${done.has(n) ? '#ff8fb3' : '#fff'}" stroke="${sel === n ? '#c22a62' : '#12302b'}" stroke-width="${(sel === n ? 4 : 2) * u}"/><text x="${x}" y="${y + 5.6 * u}" font-size="${16 * u}" text-anchor="middle" fill="#12302b">${n}</text></g>`
+      : `<circle cx="${x}" cy="${y}" r="${9 * u}" fill="#12302b"/><text x="${x}" y="${y + 4 * u}" font-size="${11 * u}" text-anchor="middle" fill="#fff">${n}</text>`;
+  }).join('');
+  const [sx, sy] = L.pts[0];
+  el.innerHTML = `<image href="${T.relief}" width="${M.w}" height="${M.h}" preserveAspectRatio="none"/>`
+    + `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${paths(M.streams, `stroke="#8fd0dc" stroke-width="${2 * u}"`)}${M.water.map(c => `<path d="${line(c)}Z" fill="#0b2f3f" stroke="#8fd0dc" stroke-width="${1.5 * u}"/>`).join('')}`
+    + paths(M.roads, `stroke="#12302b" stroke-width="${6 * u}" opacity=".55"`) + paths(M.roads, `stroke="#e9e4d4" stroke-width="${3.4 * u}"`)
+    + M.trails.map(t => `<path d="${line(t.c)}" stroke="#fff" stroke-opacity=".75" stroke-width="${1.7 * u}" stroke-dasharray="${5 * u} ${4 * u}"/>`).join('')
+    + `<path d="${d}" stroke="#4a2f12" stroke-width="${9 * u}"/><path d="${d}" stroke="#f6d98c" stroke-width="${6 * u}"/><path d="${d}" stroke="#a86f22" stroke-width="${6 * u}" stroke-linecap="butt" stroke-dasharray="${1.6 * u} ${6 * u}"/></g>`
+    + T.labels.map(l => `<text x="${l.x}" y="${l.y}" font-size="${13.5 * u}" text-anchor="middle" fill="${l.c ? '#d5f1f6' : '#fff'}" stroke="${l.c ? '#0b2f3f' : '#12302b'}" stroke-width="${3.5 * u}" paint-order="stroke" stroke-linejoin="round">${esc(l.t)}</text>`).join('')
+    + `<circle cx="${sx}" cy="${sy}" r="${8 * u}" fill="#c22a62" stroke="#fff" stroke-width="${3 * u}"/>` + posts
+    + `<circle id="dot" r="${8 * u}" fill="#fff" stroke="#c22a62" stroke-width="${4 * u}" visibility="hidden" pointer-events="none"/>`;
+}
+/* height profile */
+let px = null;
+function drawProf() {
+  const el = $('prof'), W = el.clientWidth, H = 112, L = M.loops[cur], a = 12, b = W - 14; if (!W) return;
+  el.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const X = m => a + (b - a) * m / L.miles, Y = h => 84 - (h - 90) / 140 * 52;
+  px = { X, a, b };
+  const d = L.pts.map(p => X(p[3]).toFixed(1) + ' ' + Y(p[2]).toFixed(1)).join('L');
+  let out = `<path d="M${X(0)} 88L${d}L${b} 88Z" fill="#5d9c78"/><path d="M${d}" fill="none" stroke="#f6d98c" stroke-width="3"/>`;
+  for (let m = 0; m <= L.miles; m++) out += `<text x="${X(m)}" y="106" font-size="13" fill="#d7e6dc" text-anchor="${m ? 'middle' : 'start'}">${m ? m : 'mile 0'}</text>`;
+  const hi = L.pts.reduce((p, q) => q[2] > p[2] ? q : p);
+  if (cur !== 'main' && cur !== 'short') out += `<text x="${X(hi[3])}" y="${Y(hi[2]) - 8}" font-size="13" fill="#fff" text-anchor="middle">${hi[2]} ft</text>`;
+  else { let last = -99; for (const [n, m] of Object.entries(L.posts).sort((p, q) => p[1] - q[1])) if (quest.has(+n)) { const x = Math.max(X(m), last + 22); last = x; out += `<text x="${x}" y="17" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">${n}</text><path d="M${x} 22L${X(m)} 30V88" fill="none" stroke="#fff" stroke-opacity=".45"/>`; } }
+  el.innerHTML = out + '<g id="cur" visibility="hidden"><path d="M0 24V88" stroke="#ff8fb3" stroke-width="3"/></g>';
+}
+function hover(ev) {
+  if (!px) return; const L = M.loops[cur], x = ev.clientX - $('prof').getBoundingClientRect().left, m = Math.min(1, Math.max(0, (x - px.a) / (px.b - px.a))) * L.miles;
+  const p = L.pts.reduce((a, b) => Math.abs(b[3] - m) < Math.abs(a[3] - m) ? b : a);
+  $('dot').setAttribute('cx', p[0]); $('dot').setAttribute('cy', p[1]); $('dot').setAttribute('visibility', 'visible');
+  $('cur').setAttribute('transform', `translate(${px.X(p[3])})`); $('cur').setAttribute('visibility', 'visible');
+}
+$('prof').addEventListener('pointermove', hover); $('prof').addEventListener('pointerdown', hover);
+$('prof').addEventListener('pointerleave', () => { $('dot')?.setAttribute('visibility', 'hidden'); $('cur')?.setAttribute('visibility', 'hidden'); });
+
+function show(k) { cur = k; sel = null; mark(); drawMap(); drawProf(); picks(); }
+function picks() { $('pick').innerHTML = Object.entries(LOOPS).map(([k, t]) => `<button data-loop="${k}" aria-pressed="${k === cur}">${esc(t)}, ${mi(M.loops[k].miles)} mi</button>`).join(''); }
+$('pick').addEventListener('click', e => { const b = e.target.closest('[data-loop]'); if (b) { const s = $('pick').scrollLeft; show(b.dataset.loop); $('pick').scrollLeft = s; } });
+
+/* quest */
+$('stops').innerHTML = T.stops.map(s => `<li id="post-${s.post}"><div class="num">${s.post}</div><div><em>${esc(s.clue)}</em><h3>${esc(s.knot)}</h3><p>${esc(s.tie)}</p><p><b>Side quest.</b> ${esc(s.side)}</p><p class="${s.warn ? 'warn' : 'ride'}">${esc(s.ride)} <span class="ride">Mile ${mi(M.loops.main.posts[s.post])}.</span></p></div><button class="tick" data-tick="${s.post}" aria-label="Knot tied at post ${s.post}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg></button></li>`).join('');
+function mark() {
+  document.querySelectorAll('[data-tick]').forEach(b => b.setAttribute('aria-pressed', done.has(+b.dataset.tick)));
+  document.querySelectorAll('#stops li').forEach(l => l.classList.toggle('on', l.id === 'post-' + sel));
+  const n = T.stops.filter(s => done.has(s.post)).length, all = T.stops.length;
+  $('score').textContent = n === all ? 'The rope is whole. You are Keepers of the Mill Rope!' : `${n} of ${all} knots tied`;
+  $('bar').style.width = n / all * 100 + '%';
+}
+$('stops').addEventListener('click', e => { const b = e.target.closest('[data-tick]'); if (!b) return; const n = +b.dataset.tick; done.has(n) ? done.delete(n) : done.add(n); keep(); mark(); drawMap(); });
+const openPost = e => { const g = e.target.closest('[data-post]'); if (!g) return; sel = +g.dataset.post; mark(); drawMap(); $('post-' + sel).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }); };
+$('map').addEventListener('click', openPost);
+$('map').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPost(e); } });
+
+/* the day */
+const clock = m => { const h = Math.floor(m / 60) % 24; return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+function day() {
+  $('leave').innerHTML = '<span>Leave home at</span>' + [480, 510, 540, 570, 600].map(m => `<button data-leave="${m}" aria-pressed="${m === leave}">${clock(m)}</button>`).join('');
+  $('day').innerHTML = T.day.map(s => {
+    const at = leave + s.at; let x = '';
+    if (s.office) x = at < 660 ? ' The office opens at 11: pay, get a paper map and ask about trails and boats before you ride.' : ' The office closes at noon, so go there first: pay, get a paper map, ask about trails and boats.';
+    if (s.office && at < 630) x = ' You will be early. The office opens at 11, so start riding and stop in afterward if it is still open.';
+    return `<li><time>${clock(at)}</time><div><h3>${esc(s.t)}</h3><p>${esc(s.d + x)}</p></div></li>`;
+  }).join('');
+}
+$('leave').addEventListener('click', e => { const b = e.target.closest('[data-leave]'); if (b) { leave = +b.dataset.leave; keep(); day(); } });
+
+/* after the picnic */
+$('after').innerHTML = T.after.map(a => {
+  const L = M.loops[a.k], xs = L.pts.map(p => p[0]), ys = L.pts.map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  return `<div class="loop"><svg viewBox="${x - 60} ${y - 60} ${w + 120} ${h + 120}" aria-hidden="true"><path d="${line(L.pts)}" fill="none" stroke="#f6d98c" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><h3>${esc(a.t)}</h3><b>${mi(L.miles)} miles, ${L.climb} ft of climbing</b><p>${esc(a.d)}</p><div class="acts"><button data-show="${a.k}">Show on map</button><a class="btn" data-gpx="${a.k}">Save GPX</a></div></div>`;
+}).join('');
+$('after').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) { show(b.dataset.show); $('map').scrollIntoView({ block: 'center' }); } });
+$('lakeside').textContent = T.lake;
+$('pack').innerHTML = T.pack.map(p => `<li>${esc(p)}</li>`).join('');
+$('know').innerHTML = T.know.map(k => `<div><dt>${esc(k.t)}</dt><dd>${esc(k.d)}</dd></div>`).join('');
+$('nextlist').innerHTML = RIDES.next.map(n => `<div><h3>${esc(n.name)}</h3><b>${esc(n.town)}</b><p>${esc(n.d)}</p></div>`).join('');
+$('sources').innerHTML = 'Checked through web search in December 2026: ' + T.sources.map(s => `<a href="${esc(s[1])}">${esc(s[0])}</a>`).join(', ') + '.';
+$('credit').textContent = M.credit;
+
+if (window.claude) $('card').remove(); // the card is a PDF, which only the website can serve
+
+/* GPX: a plain link on a website, the save box inside Claude */
+$('gpx-main').dataset.gpx = 'main'; $('gpx-short').dataset.gpx = 'short';
+document.querySelectorAll('[data-gpx]').forEach(a => { a.href = 'gpx/' + T.gpx[a.dataset.gpx] + '.gpx'; a.download = T.gpx[a.dataset.gpx] + '.gpx'; });
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-gpx]'); if (!a || !window.claude?.use) return;
+  e.preventDefault(); const say = t => { $('say').textContent = t; };
+  try {
+    say('Getting the track ready.');
+    const [d, r] = await Promise.all([window.claude.use('downloads'), fetch(a.getAttribute('href'))]);
+    if (!d || !r.ok) throw 0;
+    await d.save({ filename: a.download, data: await r.text() }); say('Track saved. Open it in your ride app or bike computer.');
+  } catch (x) { say('The track was not saved here. Use the GPX files sent in the chat.'); }
+});
+
+mark(); picks(); day(); drawMap(); drawProf();
+const ro = new ResizeObserver(() => { drawMap(); drawProf(); }); ro.observe($('map'));
+}
+</script>
+</body>
+</html>

@@ -91,6 +91,7 @@ charades/         Charades                (ES modules in js/, one deck per file 
 slaphappy/        Slap Happy              (ES modules in js/, fonts self-hosted in fonts/, topics in topics/*.json)
 christmasdash/    Christmas Dash          (ES modules in js/, three.js r160 + cannon-es vendored in lib/)
 algol.html        Mirror of Algol         (single file)
+adventures/       Family ride finder: MTB day trips from Charleston (not a game; see adventures/README.md)
 shared/           steady-sound.js: iPhone/iPad sound fixes every Web Audio game loads first (see README)
 catbakery/        Cat Bakery              (React + Babel from unpkg, .jsx compiled in the browser)
 apprenticeship/   The Long Apprenticeship (React + Babel from unpkg; code in src/)

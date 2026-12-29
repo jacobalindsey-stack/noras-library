@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Poinsett quest card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700&family=Rokkitt:wght@800&display=swap">
+<style>
+@page{size:letter;margin:0}*{box-sizing:border-box}body{margin:0 auto;width:8.5in;height:11in;padding:.42in .5in;font:10.6pt/1.33 "Nunito Sans",sans-serif;color:#12302b;overflow:hidden}
+h1{font:800 27pt/1 Rokkitt,serif;margin:0 0 5pt}p{margin:0}svg{display:block;width:100%;height:3.95in;margin:8pt 0 4pt;border:1.5pt solid #12302b;border-radius:6pt}
+ol{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:32pt 1fr 24pt;gap:0 9pt;padding:4.6pt 0;border-top:.75pt solid #9db5ac;align-items:start}
+li>b{font:800 17pt/28pt Rokkitt,serif;background:#12443d;color:#f6d98c;text-align:center;border-radius:5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}i{width:22pt;height:22pt;border:1.5pt solid #12302b;border-radius:5pt;margin-top:3pt}
+.w{color:#a81f50;font-weight:700}.f{border-top:.75pt solid #9db5ac;padding-top:6pt}
+</style></head><body>
+<h1>Mend the mill rope</h1><p id="s"></p><svg id="m"></svg><ol id="l"></ol><p class="f" id="f"></p>
+<script>window.RIDES={trips:[],map:{},next:[]};</script><script src="trips/poinsett.js"></script><script src="trips/poinsett.map.js"></script>
+<script>
+{
+const T=RIDES.trips[0],M=RIDES.map[T.key],L=M.loops.main,W=720,H=379,line=p=>'M'+p.map(q=>q[0]+' '+q[1]).join('L');
+const esc=s=>s.replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';');
+document.getElementById('s').textContent='Seven posts, seven knots, one ring of rope. Go counterclockwise: over the dam first. '+L.miles.toFixed(1)+' miles.';
+const ys=L.pts.map(p=>p[1]),xs=L.pts.map(p=>p[0]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2,vh=Math.max(...ys)-Math.min(...ys)+150,k=vh/H,vw=k*W;
+const s=document.getElementById('m');s.setAttribute('viewBox',[cx-vw/2,cy-vh/2-15,vw,vh].join(' '));s.setAttribute('preserveAspectRatio','xMidYMid slice');
+const q=new Map(T.stops.map(a=>[a.post,a])),d=line(L.pts),[sx,sy]=L.pts[0];
+s.innerHTML=`<rect x="-999" y="0" width="4999" height="4000" fill="#e3efdc"/><g fill="none" stroke-linejoin="round">`+M.streams.map(c=>`<path d="${line(c)}" stroke="#5aa9ba" stroke-width="${1.5*k}"/>`).join('')+M.water.map(c=>`<path d="${line(c)}Z" fill="#8fd0dc" stroke="#2b7f93"/>`).join('')
++M.roads.map(c=>`<path d="${line(c)}" stroke="#7b8a84" stroke-width="${4*k}"/>`).join('')+M.trails.map(t=>`<path d="${line(t.c)}" stroke="#5b7a6e" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/>`).join('')
++`<path d="${line(M.loops.short.pts)}" stroke="#a81f50" stroke-width="${3*k}" stroke-dasharray="${7*k} ${5*k}"/><path d="${d}" stroke="#12302b" stroke-width="${6*k}"/><path d="${d}" stroke="#f6d98c" stroke-width="${3.4*k}"/></g>`
++[...q.keys()].map(n=>{const[x,y]=M.posts[n];return`<rect x="${x-11*k}" y="${y-11*k}" width="${22*k}" height="${22*k}" rx="${3*k}" fill="#fff" stroke="#12302b" stroke-width="${2*k}"/><text x="${x}" y="${y+5*k}" font-size="${14*k}" font-weight="700" text-anchor="middle" fill="#12302b">${n}</text>`}).join('')
++`<circle cx="${sx}" cy="${sy}" r="${6*k}" fill="#a81f50" stroke="#fff" stroke-width="${2*k}"/><text x="${sx+4*k}" y="${sy-13*k}" font-size="${13*k}" font-weight="700" fill="#a81f50" text-anchor="middle">Start and finish</text>`;
+document.getElementById('l').innerHTML=T.stops.map(a=>`<li><b>${a.post}</b><div><strong>${esc(a.clue)}</strong> ${esc(a.knot)}: ${esc(a.tie[0].toLowerCase()+a.tie.slice(1))}${a.warn?` <span class="w">${esc(a.ride)}</span>`:''}</div><i></i></li>`).join('');
+document.getElementById('f').innerHTML='<b>Too tired?</b> At post 10 turn onto the Bowline Trail (dashed pink) and follow Laurel, then Coquina, back to the dam: about a mile. Walk the steep drop at the start. <b>Need help?</b> Emergency 911. Park office 803-494-8177.';
+}
+</script></body></html>
