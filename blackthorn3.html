@@ -164,7 +164,7 @@ try {
 
 /* ---- 01_config.js ---- */
 /* ===== CONFIG: versions, the save prefix, every movement number ===== */
-const GAME_VERSION = '1.7.1'; // 1.7.1: pushing slantwise into a corner no longer judders on the spot; 1.7: a songbook (14c_songs.js), a song for every place; 1.6: Ask Soot (40b_help.js) shows the way and is the easy mode; tap Pounce to hop, hold it to leap to a ring; lit edges in the cat crawls; 1.5.1: Soot hops up onto anything he walks into and pounces where you mean, and the title has a song (14b_theme.js) instead of rain; 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
+const GAME_VERSION = '1.7.2'; // 1.7.2: people who have left the room are no longer in the way, and everybody has got their hats on; 1.7.1: pushing slantwise into a corner no longer judders on the spot; 1.7: a songbook (14c_songs.js), a song for every place; 1.6: Ask Soot (40b_help.js) shows the way and is the easy mode; tap Pounce to hop, hold it to leap to a ring; lit edges in the cat crawls; 1.5.1: Soot hops up onto anything he walks into and pounces where you mean, and the title has a song (14b_theme.js) instead of rain; 1.5: a new title: the manor in a thunderstorm, struck into its next time (17b_storm.js); 1.4.2: on the library's shelf, so the title no longer says test build; 1.4.1: every word fits its box, the map slides under a finger; 1.4: the pier has a shape (a finger of planks, and underneath among the legs); 1.3.1: the dev jump menu scrolls under a finger; 1.3: the theatre has a shape (a passage, a balcony, scenery that moves, a room on nobody's plan); 1.2: the Moor has a shape, and the map is one joined-up plan; 1.1: a closer camera, a sky and light for every world, toys, mice, secrets, Soot's wardrobe
 const SCHEMA_VERSION = 2;
 const SAVE_PREFIX = 'bm3.';         // set once, never renamed (the site's sync check reads this line)
 const TILE = 16;                    // art px per tile; one world unit is one tile
@@ -2064,7 +2064,42 @@ const FIG_EXTRA = {
   },
   maid(F, D) {},
   gent(F, D, H) { fp(H, 'sph', D.hair, [5.0, 2.0, 4.8], [0, 8.8, -0.2]); },
-  elias(F, D, H) { fp(H, 'hemi', '#d9d4cc', [4.8, 3.0, 4.6], [0, 7.6, -1.0]); }
+  elias(F, D, H) { fp(H, 'hemi', '#d9d4cc', [4.8, 3.0, 4.6], [0, 7.6, -1.0]); },
+  hester43(F, D, H, body, topY) {
+    // Hester grown up: hair pinned up under a red beret, a paintbrush tucked behind one ear
+    fp(H, 'sph', '#e0662a', [5.2, 3.4, 5.0], [0, 8.6, -0.8]); fp(H, 'sph', '#ff9a52', [2.0, 1.6, 2.0], [0, 9.0, -3.4]);
+    const B = fj(H, [0.6, 10.6, -0.4]); B.rotation.z = -0.25; fp(B, 'cyl', '#c2455a', [6.2, 1.2, 6.0], [0, 0, 0]); fp(B, 'sph', '#c2455a', [1.0, 1.0, 1.0], [0, 0.9, 0]);
+    fp(H, 'cyl', '#b98252', [0.4, 5.0, 0.4], [3.2, 7.4, 0.4], { rot: [0, 0, 0.5] }); fp(H, 'sph', '#56ccf2', [0.6, 0.9, 0.6], [4.4, 9.6, 0.4]);
+  },
+  attendant(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#1a2448', [5.6, 2.2, 5.4], [0, 0.6, 0]); fp(T, 'box', '#0d1020', [4.4, 0.4, 2.4], [0, -0.2, 3.0]); fp(T, 'box', '#e0ac3c', [1.6, 0.6, 0.4], [0, 0.8, 2.8], { glow: 0.3 }); },
+  chippy(F, D, H) { fp(H, 'cyl', '#f4ecd8', [5.2, 3.6, 5.0], [0, 10.2, -0.4]); },
+  bather(F, D, H, body, topY) { for (let i = 0; i < 3; i++) fp(body, 'box', '#f4ecd8', [6.6, 0.8, 5.6], [0, topY - 2 - i * 3, 0.4], { shadow: false }); },
+  bandsman(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#1d2233', [5.4, 3.0, 5.2], [0, 1.0, 0]); fp(T, 'cyl', '#e0ac3c', [5.5, 0.6, 5.3], [0, 0, 0], { glow: 0.3 }); fp(T, 'box', '#0d1020', [4.0, 0.4, 2.2], [0, -0.3, 2.9]); },
+  flapper(F, D, H) { fp(H, 'sph', '#f4ecd8', [5.4, 3.4, 5.2], [0, 9.0, -0.4]); fp(H, 'cyl', '#c2455a', [5.5, 0.7, 5.3], [0, 8.4, -0.2]); },
+  lamplighter(F, D, H, body) { const T = fj(H, [0, 9.6, -0.2]); fp(T, 'cyl', '#1d1a22', [5.2, 3.4, 5.0], [0, 1.2, 0]); fp(T, 'cyl', '#1d1a22', [7.0, 0.5, 6.8], [0, -0.3, 0]); fp(body, 'cyl', '#e0ac3c', [0.5, 22, 0.5], [5.4, 9, 1.0], { glow: 0.2 }); fp(body, 'sph', '#ffe08a', [1.2, 1.2, 1.2], [5.4, 20.5, 1.0], { glow: 1.2 }); },
+  caroler(F, D, H, body, topY) { fp(H, 'hemi', '#efe6d2', [6.4, 4.0, 6.2], [0, 7.8, -0.6]); fp(body, 'box', '#f4ecd8', [3.2, 2.6, 0.6], [0, topY - 6, 3.2], { shadow: false }); },
+  caroler2(F, D, H, body, topY) { fp(body, 'cyl', '#c2455a', [5.4, 1.4, 5.2], [0, topY - 0.6, 0]); },
+  chestnut(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#4a3a2e', [5.6, 1.6, 5.4], [0, 0.4, 0]); fp(T, 'box', '#4a3a2e', [4.6, 0.4, 2.0], [0, -0.2, 2.8]); },
+  bea(F, D, H) { fp(H, 'sph', '#2e8a5a', [6.0, 3.6, 5.6], [0, 8.6, -0.6]); fp(H, 'sph', '#2e8a5a', [1.4, 1.4, 1.4], [0, 6.0, -3.4]); },
+  barker(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#e8d090', [7.2, 0.4, 7.0], [0, 0, 0]); fp(T, 'cyl', '#e8d090', [5.0, 1.6, 4.8], [0, 0.9, 0]); fp(T, 'cyl', '#2a2033', [5.1, 0.5, 4.9], [0, 0.4, 0]); },
+  kid51(F, D, H) { const T = fj(H, [0, 9.0, -0.2]); T.rotation.x = 0.15; fp(T, 'sph', '#c2455a', [5.4, 2.4, 5.2], [0, 0, -0.3]); fp(T, 'cyl', '#c2455a', [3.4, 0.4, 2.2], [0, -0.5, 3.4]); },
+  stallman(F, D, H) { const T = fj(H, [0, 9.0, 0]); T.rotation.x = 0.15; fp(T, 'sph', '#5c4632', [5.2, 2.0, 5.0], [0, 0, -0.4]); fp(T, 'cyl', '#5c4632', [3.6, 0.4, 2.4], [0, -0.6, 3.6]); },
+  hester68(F, D, H, body, topY) {
+    // Hester at sixty-eight: white hair in a bun with one streak of orange left, a shawl of little brass coins
+    fp(H, 'sph', '#e8e0d8', [5.4, 3.6, 5.2], [0, 8.4, -0.8]); fp(H, 'sph', '#e8e0d8', [2.4, 2.2, 2.2], [0, 9.6, -3.4]); fp(H, 'sph', '#e0662a', [1.0, 1.4, 1.0], [1.6, 9.8, 1.6]);
+    fp(body, 'cyl0.6', '#3a1a48', [7.0, 3.0, 6.4], [0, topY - 1.6, 0]);
+    for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; fp(body, 'cyl', '#e0ac3c', [0.8, 0.2, 0.8], [Math.sin(a) * 3.4, topY - 3.2, Math.cos(a) * 3.1], { rot: [Math.PI / 2, 0, 0], glow: 0.3 }); }
+  },
+  merri(F, D, H) { topHat3(H, '#c2455a'); },
+  guard(F, D, H) { const T = fj(H, [0, 9.0, 0.4]); fp(T, 'cyl', '#2a3450', [6.6, 2.2, 6.4], [0, 0.6, 0]); fp(T, 'box', '#1a2034', [6.0, 0.5, 3.0], [0, -0.3, 3.4]); fp(T, 'sph', '#e0ac3c', [1.0, 1.0, 0.4], [0, 0.8, 3.3], { glow: 0.3 }); },
+  sloe(F, D, H, body, topY) {
+    // Sloe Blackthorn at nineteen: long black hair, a sprig of heather and a green shawl
+    fp(H, 'sph', '#1d1418', [5.6, 3.8, 5.4], [0, 8.4, -0.8]); fp(H, 'box', '#1d1418', [5.0, 7.0, 1.6], [0, 4.0, -2.8]);
+    fp(H, 'sph', '#9a5ac8', [1.0, 1.0, 1.0], [2.4, 9.0, 1.4], { glow: 0.2 }); fp(H, 'sph', '#6fcf97', [1.2, 0.5, 0.8], [2.9, 8.6, 1.6]);
+    fp(body, 'cyl0.6', '#3e5a3a', [7.2, 3.2, 6.6], [0, topY - 1.6, 0]);
+  },
+  shepherd(F, D, H, body) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#5c4632', [7.6, 0.4, 7.4], [0, 0, 0]); fp(T, 'cyl', '#5c4632', [5.0, 1.8, 4.8], [0, 1.0, 0]); fp(body, 'cyl', '#8a6a3a', [0.6, 26, 0.6], [5.6, 10, 1.2]); fp(body, 'ring', '#8a6a3a', [1.6, 1.6, 1.6], [6.6, 23, 1.2]); },
+  goosegirl(F, D, H) { fp(H, 'hemi', '#e8dcc0', [6.2, 3.6, 6.0], [0, 7.8, -0.6]); }
 };
 
 /* ---------- poses: what each frame asks for ---------- */
@@ -2169,41 +2204,6 @@ const APPLY = {
     J.body.rotation.z = Math.sin(F.phase) * 0.18 * w;
     J.armL.rotation.z = -0.6 - Math.sin(now * 10) * 0.4; J.armR.rotation.z = 0.6 + Math.sin(now * 10 + 1) * 0.4;
   },
-  hester43(F, D, H, body, topY) {
-    // Hester grown up: hair pinned up under a red beret, a paintbrush tucked behind one ear
-    fp(H, 'sph', '#e0662a', [5.2, 3.4, 5.0], [0, 8.6, -0.8]); fp(H, 'sph', '#ff9a52', [2.0, 1.6, 2.0], [0, 9.0, -3.4]);
-    const B = fj(H, [0.6, 10.6, -0.4]); B.rotation.z = -0.25; fp(B, 'cyl', '#c2455a', [6.2, 1.2, 6.0], [0, 0, 0]); fp(B, 'sph', '#c2455a', [1.0, 1.0, 1.0], [0, 0.9, 0]);
-    fp(H, 'cyl', '#b98252', [0.4, 5.0, 0.4], [3.2, 7.4, 0.4], { rot: [0, 0, 0.5] }); fp(H, 'sph', '#56ccf2', [0.6, 0.9, 0.6], [4.4, 9.6, 0.4]);
-  },
-  attendant(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#1a2448', [5.6, 2.2, 5.4], [0, 0.6, 0]); fp(T, 'box', '#0d1020', [4.4, 0.4, 2.4], [0, -0.2, 3.0]); fp(T, 'box', '#e0ac3c', [1.6, 0.6, 0.4], [0, 0.8, 2.8], { glow: 0.3 }); },
-  chippy(F, D, H) { fp(H, 'cyl', '#f4ecd8', [5.2, 3.6, 5.0], [0, 10.2, -0.4]); },
-  bather(F, D, H, body, topY) { for (let i = 0; i < 3; i++) fp(body, 'box', '#f4ecd8', [6.6, 0.8, 5.6], [0, topY - 2 - i * 3, 0.4], { shadow: false }); },
-  bandsman(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#1d2233', [5.4, 3.0, 5.2], [0, 1.0, 0]); fp(T, 'cyl', '#e0ac3c', [5.5, 0.6, 5.3], [0, 0, 0], { glow: 0.3 }); fp(T, 'box', '#0d1020', [4.0, 0.4, 2.2], [0, -0.3, 2.9]); },
-  flapper(F, D, H) { fp(H, 'sph', '#f4ecd8', [5.4, 3.4, 5.2], [0, 9.0, -0.4]); fp(H, 'cyl', '#c2455a', [5.5, 0.7, 5.3], [0, 8.4, -0.2]); },
-  lamplighter(F, D, H, body) { const T = fj(H, [0, 9.6, -0.2]); fp(T, 'cyl', '#1d1a22', [5.2, 3.4, 5.0], [0, 1.2, 0]); fp(T, 'cyl', '#1d1a22', [7.0, 0.5, 6.8], [0, -0.3, 0]); fp(body, 'cyl', '#e0ac3c', [0.5, 22, 0.5], [5.4, 9, 1.0], { glow: 0.2 }); fp(body, 'sph', '#ffe08a', [1.2, 1.2, 1.2], [5.4, 20.5, 1.0], { glow: 1.2 }); },
-  caroler(F, D, H, body, topY) { fp(H, 'hemi', '#efe6d2', [6.4, 4.0, 6.2], [0, 7.8, -0.6]); fp(body, 'box', '#f4ecd8', [3.2, 2.6, 0.6], [0, topY - 6, 3.2], { shadow: false }); },
-  caroler2(F, D, H, body, topY) { fp(body, 'cyl', '#c2455a', [5.4, 1.4, 5.2], [0, topY - 0.6, 0]); },
-  chestnut(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#4a3a2e', [5.6, 1.6, 5.4], [0, 0.4, 0]); fp(T, 'box', '#4a3a2e', [4.6, 0.4, 2.0], [0, -0.2, 2.8]); },
-  bea(F, D, H) { fp(H, 'sph', '#2e8a5a', [6.0, 3.6, 5.6], [0, 8.6, -0.6]); fp(H, 'sph', '#2e8a5a', [1.4, 1.4, 1.4], [0, 6.0, -3.4]); },
-  barker(F, D, H) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#e8d090', [7.2, 0.4, 7.0], [0, 0, 0]); fp(T, 'cyl', '#e8d090', [5.0, 1.6, 4.8], [0, 0.9, 0]); fp(T, 'cyl', '#2a2033', [5.1, 0.5, 4.9], [0, 0.4, 0]); },
-  kid51(F, D, H) { const T = fj(H, [0, 9.0, -0.2]); T.rotation.x = 0.15; fp(T, 'sph', '#c2455a', [5.4, 2.4, 5.2], [0, 0, -0.3]); fp(T, 'cyl', '#c2455a', [3.4, 0.4, 2.2], [0, -0.5, 3.4]); },
-  stallman(F, D, H) { const T = fj(H, [0, 9.0, 0]); T.rotation.x = 0.15; fp(T, 'sph', '#5c4632', [5.2, 2.0, 5.0], [0, 0, -0.4]); fp(T, 'cyl', '#5c4632', [3.6, 0.4, 2.4], [0, -0.6, 3.6]); },
-  hester68(F, D, H, body, topY) {
-    // Hester at sixty-eight: white hair in a bun with one streak of orange left, a shawl of little brass coins
-    fp(H, 'sph', '#e8e0d8', [5.4, 3.6, 5.2], [0, 8.4, -0.8]); fp(H, 'sph', '#e8e0d8', [2.4, 2.2, 2.2], [0, 9.6, -3.4]); fp(H, 'sph', '#e0662a', [1.0, 1.4, 1.0], [1.6, 9.8, 1.6]);
-    fp(body, 'cyl0.6', '#3a1a48', [7.0, 3.0, 6.4], [0, topY - 1.6, 0]);
-    for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; fp(body, 'cyl', '#e0ac3c', [0.8, 0.2, 0.8], [Math.sin(a) * 3.4, topY - 3.2, Math.cos(a) * 3.1], { rot: [Math.PI / 2, 0, 0], glow: 0.3 }); }
-  },
-  merri(F, D, H) { topHat3(H, '#c2455a'); },
-  guard(F, D, H) { const T = fj(H, [0, 9.0, 0.4]); fp(T, 'cyl', '#2a3450', [6.6, 2.2, 6.4], [0, 0.6, 0]); fp(T, 'box', '#1a2034', [6.0, 0.5, 3.0], [0, -0.3, 3.4]); fp(T, 'sph', '#e0ac3c', [1.0, 1.0, 0.4], [0, 0.8, 3.3], { glow: 0.3 }); },
-  sloe(F, D, H, body, topY) {
-    // Sloe Blackthorn at nineteen: long black hair, a sprig of heather and a green shawl
-    fp(H, 'sph', '#1d1418', [5.6, 3.8, 5.4], [0, 8.4, -0.8]); fp(H, 'box', '#1d1418', [5.0, 7.0, 1.6], [0, 4.0, -2.8]);
-    fp(H, 'sph', '#9a5ac8', [1.0, 1.0, 1.0], [2.4, 9.0, 1.4], { glow: 0.2 }); fp(H, 'sph', '#6fcf97', [1.2, 0.5, 0.8], [2.9, 8.6, 1.6]);
-    fp(body, 'cyl0.6', '#3e5a3a', [7.2, 3.2, 6.6], [0, topY - 1.6, 0]);
-  },
-  shepherd(F, D, H, body) { const T = fj(H, [0, 9.4, -0.2]); fp(T, 'cyl', '#5c4632', [7.6, 0.4, 7.4], [0, 0, 0]); fp(T, 'cyl', '#5c4632', [5.0, 1.8, 4.8], [0, 1.0, 0]); fp(body, 'cyl', '#8a6a3a', [0.6, 26, 0.6], [5.6, 10, 1.2]); fp(body, 'ring', '#8a6a3a', [1.6, 1.6, 1.6], [6.6, 23, 1.2]); },
-  goosegirl(F, D, H) { fp(H, 'hemi', '#e8dcc0', [6.2, 3.6, 6.0], [0, 7.8, -0.6]); },
   bust(F, C) { for (const e of F.J.eyes) e.visible = (C.wake || 0) > 0.5; F.J.head.rotation.y = (C.wake || 0) * 0.25; }
 };
 
@@ -2730,6 +2730,7 @@ function moveBox(ent, era, dx, dz, hw, hd, who, reach) {
 /* push out of people (soft circles) */
 function pushFromPeople(ent, era, r) {
   for (const p of World.people[era]) {
+    if (p.hidden) continue;                                          // somebody who has gone takes up no room
     const dx = ent.x - p.x, dz = ent.z - p.z, d = Math.hypot(dx, dz), m = r + (p.r || 0.32);
     if (d < m && d > 1e-4) { const k = (m - d); const nx = ent.x + dx / d * k, nz = ent.z + dz / d * k; if (!boxHits(era, nx, nz, PHYS.body.w * PX / 2, PHYS.body.d * PX / 2)) { ent.x = nx; ent.z = nz; } }
   }

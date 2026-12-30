@@ -281,7 +281,7 @@ don't reinstall them.
   between two devices on noralindsey.com, and any renames in `js/names.js`.
 - **New games:** Jacob is asking Nora for new game ideas. That is the next
   big piece of work.
-- **Blackthorn Manor III (launched Dec 26 2026):** 1.7.1 (steadier controls, a song for every place, help only when asked) is on the Adventures shelf and is
+- **Blackthorn Manor III (launched Dec 26 2026):** 1.7.2 (steadier controls, a song for every place, help only when asked) is on the Adventures shelf and is
   the big middle book of Nora's picks. **Version 2 (about double the game) is being built on
   `claude/blackthorn3-v2` in reimagined-chainsaw and stays off the site until Jacob says launch;**
   its design is under "VERSION 2" in `blackthorn3/DESIGN.md` there. Until then the live game only
