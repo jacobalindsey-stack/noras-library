@@ -11,7 +11,8 @@
 // works of the great clock and out through its face, then down Firework Mountain with
 // the New Year's ball rolling after her. Off the ramp at the bottom her patchwork
 // quilt opens as a parachute, the ball lands on top of the village clock, it strikes
-// twelve, and the new year is written across the sky.
+// twelve, and the new year is written across the sky. Then the quilt is yours to fly
+// (glide.js) until you land.
 //
 // The ride itself (sliding round the trough, jumps, bumps, picking things up, the
 // chase, the camera) is SledRun's, in sled.js. This file is the mountain, the things
@@ -26,6 +27,7 @@ import {
   SledRun, SLED, V, UP, TAU, wrapA, OFF, G_, GA, PTS, addKinds, newFrame, orient, bar, look, fmtT, W_fog,
   addForest, addPortal, addStart, addVillage, makeSledModel, makeSnowman, makeRock, makeBell,
 } from './sled.js';
+import { Glide, glowPoints } from './glide.js';
 
 // ------------------------------------------------------------------ the course
 addKinds({
@@ -371,6 +373,7 @@ function addRacks(W, TK) {
 function addPeaks(W, TK) {
   // mountains all the way down, on both sides, so there's always something beyond the fog
   const g = new Geo(1500, 0.1), r = rng(5), F = newFrame(), way = []; for (let s = 0; s < TK.L; s += 25) way.push(TK.at(s, F).C.clone());
+  const peak = (x, y, z, w, h, ry) => { g.cone(w, h, 7, '#4c4684', T(x, y + h / 2, z, 0, ry, 0)); g.cone(w * 0.416, h * 0.41, 7, '#d8d2f8', T(x, y + h * 0.798, z, 0, ry, 0)); };
   way.push(W.village);
   for (let s = 0; s < TK.L + 900; s += 300) for (const sg of [-1, 1]) {
     TK.at(Math.min(s, TK.L), F); const over = Math.max(0, s - TK.L), d = sg * (620 + r() * 260), h0 = 380 + r() * 320, w0 = 220 + r() * 130;
@@ -379,8 +382,16 @@ function addPeaks(W, TK) {
     for (const [k, dx, dz] of [[1, 0, 0], [0.7, 0.62 + r() * 0.2, 0.3 - r() * 0.6], [0.52, -0.7 - r() * 0.2, 0.4 - r() * 0.8]]) {
       const h = h0 * k, w = w0 * (k + 0.12), x = x0 + dx * w0, z = z0 + dz * w0;
       const ry = r() * 3; if (way.some(c => Math.hypot(c.x - x, c.z - z) < w * clamp(1 - (c.y - y) / h, 0, 1) + 190)) continue; // never leaning over the run
-      g.cone(w, h, 7, '#4c4684', T(x, y + h / 2, z, 0, ry, 0)); g.cone(w * 0.416, h * 0.41, 7, '#d8d2f8', T(x, y + h * 0.798, z, 0, ry, 0));
+      if (s > TK.L - 700) continue; // (round the village they stand on the valley floor instead)
+      peak(x, y, z, w, h, ry);
     }
+  }
+  // the ring round the village, open where the run comes down: seen from every side once she's flying the quilt
+  const C = W.village, q = rng(77);
+  for (let i = 0; i < 26; i++) {
+    const a = (i + q() * 0.6) / 26 * TAU, d = 640 + q() * 330, h = 170 + q() * 240, w = h * (0.62 + q() * 0.2), x = C.x + Math.sin(a) * d, z = C.z + Math.cos(a) * d, ry = q() * 3, y = C.y + (d - 220) * 0.12 - 24;
+    if (way.some(c => Math.hypot(c.x - x, c.z - z) < w * clamp(1 - (c.y - y) / h, 0, 1) + 170)) continue;
+    peak(x, y, z, w, h, ry); peak(x + Math.cos(a) * w * 0.8, y, z - Math.sin(a) * w * 0.8, w * 0.66, h * 0.6, ry + 1);
   }
   const m = g.mesh(MAT.vc, false); m.receiveShadow = false; W.scene.add(m);
 }
@@ -403,6 +414,15 @@ function tower(W, C, g, glow) {
   g.cyl(4.4, 7, 4, 12, PLUM, T(x, y + 59.6, z)); g.torus(5, 0.7, 6, 20, GOLD, T(x, y + 62, z, Math.PI / 2));
   for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; glow.ball(0.5, 0, LIGHTS[i % 5], T(x + Math.cos(a) * 9.4, y + 58.2, z + Math.sin(a) * 9.4)); }
   W.tower = V(x, y + 62, z);
+  // a gold star in the square to land on, and a chimney, a door and a fir or two for every house
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + Math.PI / 2, q = i % 2 ? 2.9 : 6.6; if (i) sh.lineTo(Math.cos(a) * q, Math.sin(a) * q); else sh.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
+  const st = new THREE.ShapeGeometry(sh), px = C.x + 10, pz = C.z + 30; g.add(st, GOLD, T(px, y - 0.3, pz, -Math.PI / 2)); st.dispose(); g.torus(9, 0.2, 4, 40, PLUM, T(px, y - 0.4, pz, Math.PI / 2)); for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; glow.ball(0.24, 0, LIGHTS[i % 5], T(px + Math.cos(a) * 9, y - 0.2, pz + Math.sin(a) * 9)); }
+  W.roofs.forEach((h, i) => {
+    const cs = Math.cos(h.ry), sn = Math.sin(h.ry), at = (lx, ly, lz) => T(h.x + lx * cs + lz * sn, y + ly, h.z - lx * sn + lz * cs, 0, h.ry, 0), s = i % 2 ? 1 : -1;
+    g.box(1.3, 3.6, 1.3, '#a86a5a', at(s * h.w * 0.28, h.h + 2.4, h.w * 0.16)); g.box(1.6, 0.45, 1.6, '#f4f8ff', at(s * h.w * 0.28, h.h + 4.3, h.w * 0.16)); h.chim = V(h.x + s * h.w * 0.28 * cs + h.w * 0.16 * sn, y + h.h + 4.8, h.z - s * h.w * 0.28 * sn + h.w * 0.16 * cs);
+    for (const q of [-1, 1]) g.box(1.5, 2.7, 0.24, i % 3 ? GOLD : CREAM, at(q * s * h.w * 0.02, 0.9, q * (h.w * 0.4 + 0.06)));
+    for (let k = 0; k < 2; k++) { const lx = (k ? 1 : -1) * (h.w * 0.5 + 2.6 + (i * 7 + k * 3) % 3), lz = ((i * 5 + k * 11) % 9 - 4) * 0.8, q = 1 + ((i + k * 2) % 4) * 0.22; for (let j = 0; j < 3; j++) g.cone((2.1 - j * 0.5) * q, 2.4 * q, 7, j % 2 ? '#5c78b0' : '#4a6498', at(lx, (1.4 + j * 1.35) * q, lz)); g.cone(0.75 * q, 1.0 * q, 7, '#f4f8ff', at(lx, 5.35 * q, lz)); }
+  });
   for (let i = 0; i < 4; i++) { const f = clockFace(6, 11, 59, 1.3); f.position.set(x + Math.sin(i * Math.PI / 2) * 7.3, y + 47, z + Math.cos(i * Math.PI / 2) * 7.3); f.rotation.y = i * Math.PI / 2; W.scene.add(f); }
 }
 
@@ -487,15 +507,16 @@ export class MidnightRun extends SledRun {
     this.key2 = this.paint === 'plum' || !!this.driver; // player 2 rides the teal sled
   }
   course() { return MIDNIGHT; }
-  where() { return 'the top of the world'; }
+  where() { return this.glide ? 'high over the village' : 'the top of the world'; }
   again() { return new MidnightRun(this.G, { player: this.player }); }
   overTitle() { return 'Happy New Year!'; }
   tally() {
     const p = this.parts, L = [], n = (k, a, b) => `${k} ${k === 1 ? a : b}`, D = this.C.letters;
     L.push(['⭐', n(p.canes, 'star', 'stars')]);
-    if (p.gifts || p.bells) L.push(['🎁', `${n(p.gifts, 'present', 'presents')}${p.bells ? ` · ${n(p.bells, 'golden bell', 'golden bells')}` : ''}`]);
+    if (p.gifts || p.bells) L.push(['🎁', [p.gifts && n(p.gifts, 'present', 'presents'), p.bells && n(p.bells, 'golden bell', 'golden bells')].filter(Boolean).join(' · ')]);
     L.push(['🎆', p.letters.every(Boolean) ? `${D.join(' ')}! The whole new year` : `Numbers: ${p.letters.map((g, i) => g ? D[i] : '·').join(' ')}`]);
     L.push(['➰', n(p.loops, 'loop-the-loop', 'loop-the-loops') + (p.rolls ? ` · ${n(p.rolls, 'barrel roll', 'barrel rolls')}` : '')]);
+    if (p.lanterns || p.roofs) L.push(['🏮', [p.lanterns && n(p.lanterns, 'lucky lantern', 'lucky lanterns'), p.roofs && n(p.roofs, 'roof bounced', 'roofs bounced')].filter(Boolean).join(' · ')]);
     if (p.smashed) L.push(['💥', `${n(p.smashed, 'thing', 'things')} smashed`]);
     L.push(p.tumbles ? ['💫', n(p.tumbles, 'tumble', 'tumbles')] : ['🏅', 'No tumbles! +1,000']);
     if (p.gobbled) L.push(['✨', `Rolled over by the glitter ball ${p.gobbled === 1 ? 'once' : p.gobbled + ' times'}`]);
@@ -505,7 +526,7 @@ export class MidnightRun extends SledRun {
   begin() {
     super.begin();
     this.cull.forEach(e => { e.max = e.o.userData.arms ? 150 : 340; });
-    this.tock = 0; this.fired = 0; this.rockets = []; this.struck = 0; this.quilt = null;
+    this.tock = 0; this.fired = 0; this.rockets = []; this.struck = 0; this.quilt = null; this.glide = null; Object.assign(this.parts, { lanterns: 0, roofs: 0 }); this.W.roofs.forEach(h => { h.hit = null; }); this.W.cull.forEach(e => { e.off = false; });
     // every rocket back in its rack
     this.W.racks.forEach(r => { r.gone = false; r.at.forEach(o => this.W.rackMeshes[o.kind].setMatrixAt(o.ii, o.M)); }); this.W.rackMeshes.forEach(m => { m.instanceMatrix.needsUpdate = true; });
     // Santa, fast asleep in the house behind the garage
@@ -519,6 +540,7 @@ export class MidnightRun extends SledRun {
   gobbleText() { return 'Rolled over! ...and out in a puff of glitter!'; }
   spellText() { const D = this.C.letters; return [`Catch ${D.join(' · ')} to bring in the new year!`, `${D.join(' ')} !  +2,500`, 'The whole new year!']; }
   close() {
+    delete this.G.ui.hold.sledLand;
     if (this.snore) { this.snore.stop(); this.snore = null; }
     super.close();
   }
@@ -651,10 +673,10 @@ export class MidnightRun extends SledRun {
     }
     this.flyRockets(dt);
     // flames from the sled's own rockets
-    const go = this.state === 'ride' && !this.ended, thrust = go ? (this.boostT > 0 ? 1.6 : 0.35 + clamp((this.v - 40) / 60, 0, 1) * 0.5) : this.state === 'fly' && this.flyT < 0.5 ? 0.5 : 0;
+    const go = this.state === 'ride' && !this.ended, thrust = go ? (this.boostT > 0 ? 1.6 : 0.35 + clamp((this.v - 40) / 60, 0, 1) * 0.5) : this.state === 'fly' && this.flyT < 0.5 ? 0.5 : this.glide && this.glide.puffT > 0.3 ? 1.5 : 0;
     this.thr = damp(this.thr || 0, thrust, 8, dt);
     this.flames.forEach((f, i) => { f.visible = this.thr > 0.03; const k = this.thr * (0.8 + Math.random() * 0.4); f.scale.set(1 + k * 0.4, k * (i % 2 ? 0.8 : 1.5), 1 + k * 0.4); });
-    if (go && this.boostT > 0) for (const s of [-1, 1]) { this.body.localToWorld(_p.set(s * 0.62, 0.34, -1.2)); W.sparks.emit(_p.x, _p.y, _p.z, (Math.random() - 0.5) * 4, (Math.random() - 0.3) * 4, (Math.random() - 0.5) * 4, 0.35, 0.5, Math.random() < 0.5 ? '#ffb040' : '#fff0b0', -0.4, 2); }
+    if ((go && this.boostT > 0) || (this.glide && this.glide.puffT > 0.4)) for (const s of [-1, 1]) { this.body.localToWorld(_p.set(s * 0.62, 0.34, -1.2)); W.sparks.emit(_p.x, _p.y, _p.z, (Math.random() - 0.5) * 4, (Math.random() - 0.3) * 4, (Math.random() - 0.5) * 4, 0.35, 0.5, Math.random() < 0.5 ? '#ffb040' : '#fff0b0', -0.4, 2); }
     // the scarf streams out behind
     const fast = clamp(this.v / 50, 0.15, 1); this.scarf.forEach((m, i) => { m.rotation.x = (i ? 0 : -0.25 + (1 - fast) * -0.9) + Math.sin(t * 13 - i * 1.1) * 0.13 * fast; m.rotation.y = Math.sin(t * 9 - i * 0.9) * 0.16 * fast; });
     // sparklers fizz
@@ -665,7 +687,7 @@ export class MidnightRun extends SledRun {
     const L = this.rockets, W = this.W; if (!L) return;
     for (let i = L.length - 1; i >= 0; i--) {
       const k = L[i]; k.t += dt; k.v.y -= 20 * dt; k.p.addScaledVector(k.v, dt);
-      W.sparks.emit(k.p.x, k.p.y, k.p.z, (Math.random() - 0.5) * 2, -4, (Math.random() - 0.5) * 2, k.near ? 1.6 : 5, 0.5, '#ffd890', k.near ? -2 : -6, 0);
+      W.sparks.emit(k.p.x, k.p.y, k.p.z, (Math.random() - 0.5) * 2, -4, (Math.random() - 0.5) * 2, k.sz || (k.near ? 1.6 : 5), 0.5, '#ffd890', k.near ? -2 : -6, 0);
       if (k.t >= k.life) { if (k.near) this.burstAt(k.p, 34, 5.5, 34, this.F.t, this.v * 0.6); else this.firework(k.p); L.splice(i, 1); }
     }
   }
@@ -722,7 +744,14 @@ export class MidnightRun extends SledRun {
     B.s = Math.min(B.s, this.TK.L - 42); B.fly = { stage: 'roll', v: Math.max(this.v, 60) };
   }
   finale(dt) {
-    const t = this.flyT += dt, W = this.W, fw = this.fwH, OPEN = 1.05;
+    this.flyT += dt; if (this.glide) this.glide.step(dt); else this.drift(dt);
+    this.newBall(dt);
+    if (this.midT != null) this.afterMidnight(dt);
+    const g = this.glide; if (g) this.wind.set(g.sp + Math.max(0, -g.vy) + 2, 0); else this.wind.set(14, 0);
+  }
+  // off the ramp and under the quilt, till the year is up
+  drift(dt) {
+    const t = this.flyT, W = this.W, fw = this.fwH, OPEN = 1.05;
     if (t < OPEN) { const k = 0.42; this.flyV.y -= G_ * dt * k; this.flyP.addScaledVector(this.flyV, dt * k); }
     else {
       if (!this.open) { this.open = true; this.quilt.visible = true; S.poof(null, 1.3); S.whoosh(); S.magic(null, true); this.say('Good thing I brought my quilt!', 2.6); playSong('auld', { restart: true, fade: 0.4 }); setKey(0); setTempo(1); }
@@ -733,8 +762,10 @@ export class MidnightRun extends SledRun {
     const hv = Math.hypot(this.flyV.x, this.flyV.z), pit = clamp(Math.atan2(this.flyV.y, hv), -0.22, 0.45), sway = this.open ? Math.sin(t * 1.5) * 0.12 : 0;
     const fwd = _w.copy(fw).multiplyScalar(Math.cos(pit)).addScaledVector(UP, Math.sin(pit)), up = _u.copy(UP).multiplyScalar(Math.cos(pit)).addScaledVector(fw, -Math.sin(pit)).applyAxisAngle(fwd, sway);
     this.rig.position.copy(this.flyP); orient(this.flyP, up, fwd, 1, _M); this.rig.quaternion.setFromRotationMatrix(_M); this.body.rotation.set(0, 0, 0); this.body.position.y = 0;
-    // the ball rolls to the end of the ramp, sails over her head and lands on top of the clock
-    const B = this.ball, TK = this.TK, bm = this.ballMesh;
+  }
+  // the ball rolls to the end of the ramp, sails over her head and lands on top of the clock
+  newBall(dt) {
+    const B = this.ball, TK = this.TK, bm = this.ballMesh, W = this.W;
     if (B.fly.stage === 'roll') {
       B.s += B.fly.v * dt; B.spin += B.fly.v * dt / B.r; const BF = TK.at(Math.min(B.s, TK.L - 1), this.CF); bm.position.copy(BF.C).addScaledVector(BF.u, B.r); bm.quaternion.setFromAxisAngle(BF.r, B.spin); bm.scale.setScalar(B.r);
       if (B.s >= TK.L - 1) { const p = bm.position, tf = 3, q = W.tower; B.fly = { stage: 'air', p: p.clone(), t: 0, tf, q: q.clone().add(_w.set(0, 5, 0)) }; S.whoosh(); S.jingle(null, 1.8, 10); }
@@ -742,9 +773,14 @@ export class MidnightRun extends SledRun {
       const f = B.fly; f.t += dt; const u = Math.min(1, f.t / f.tf); bm.position.lerpVectors(f.p, f.q, u).addScaledVector(UP, 44 * 4 * u * (1 - u)).addScaledVector(this.sideH, 17 * smooth(clamp(u / 0.06, 0, 1)) * (1 - smooth(clamp((u - 0.25) / 0.75, 0, 1)))); B.spin += dt * 2.5; bm.quaternion.setFromAxisAngle(this.sideH, B.spin); this.ballTrail(1, B);
       if (f.t >= f.tf) { f.stage = 'done'; bm.position.copy(W.tower).add(_w.set(0, 5, 0)); this.midnight(); }
     } else { B.spin += dt * 0.7; bm.quaternion.setFromAxisAngle(UP, B.spin); }
-    if (this.midT != null) this.afterMidnight(dt);
-    this.wind.set(14, 0);
   }
+  // tap, Space or A: a puff of the rockets once she's flying the quilt
+  jump() { if (this.glide) this.glide.puff(); else super.jump(); }
+  key(c) { if (c === 'KeyL' && this.glide) this.glide.land(); else super.key(c); }
+  pad(b) { if (b === 1 && this.glide) this.glide.land(); else super.pad(b); }
+  autopilot() { return this.glide ? this.glide.pilot() : super.autopilot(); }
+  stopBtn() { return this.glide ? { label: 'Finish', cls: 'gold', fn: () => { this.G.paused = false; this.finish(); } } : super.stopBtn(); }
+  finish() { if (this.ended) return; this.ended = true; this.G.ui.stick(0, 0, 0, 0, 0); if (!this.parts.tumbles) this.setScore(PTS.clean); this.G.runOver(this); }
   midnight() {
     this.midT = 0; this.struck = 0; this.fwT = 0; this.showTime(true);
     const p = this.ballMesh.position, sp = this.W.sparks; this.ballMesh.material.uniforms.lit.value = 0.75;
@@ -767,20 +803,17 @@ export class MidnightRun extends SledRun {
         to.set([e.x, e.y, e.z], j); pos.set([mid.x, mid.y, mid.z], j); C.set(r() < 0.25 ? '#ffffff' : ['#ffc830', '#ff58b8', '#50c4ff', '#b070ff'][k % 4]).multiplyScalar(1.5); col.set([C.r, C.g, C.b], j);
       }
     });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const m = new THREE.Points(g, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, uniforms: { time: TIME, px: { value: innerHeight * this.G.gfx.pr * 0.5 * H * 0.085 }, map: { value: haloTexture() } },
-      vertexShader: 'uniform float time, px; varying vec3 vC; void main(){ vC = color * (0.75 + 0.45 * sin(time * 7.0 + position.x * 1.7 + position.y * 2.3)); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = px * projectionMatrix[1][1] / max(-mv.z, 1.0); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform sampler2D map; varying vec3 vC; void main(){ gl_FragColor = vec4(vC, texture2D(map, gl_PointCoord).a); }',
-    }));
-    m.frustumCulled = false; m.renderOrder = 8; this.dyn.add(m); this.digits = { m, pos, to, from, per, t: 0, lit: 0 };
+    const m = glowPoints(pos, col, H * 0.085, this.G.gfx, TIME);
+    this.dyn.add(m); this.digits = { m, pos, to, from, per, H, gap, hit: {}, t: 0, lit: 0 };
   }
   twinkleYear(dt) {
     const Y = this.digits; Y.t += dt; const n = Y.from.length; let vis = 0;
     for (let k = 0; k < n; k++) {
       const u = (Y.t - 0.5 - k * 0.55) / 0.8; if (u <= 0) break; vis = k + 1;
       if (Y.lit <= k) { Y.lit = k + 1; S.sparkle(null, 1.4); this.burstAt(Y.from[k], 22, 6, 40, UP, 0); }
-      if (u > 1.3) continue; const e = 1 - Math.pow(1 - clamp(u, 0, 1), 3), a = Y.from[k];
+      const hit = Y.hit[k], ago = hit ? Y.t - hit.t : 9; if (u > 1.3 && ago > 2.6) continue;
+      // (flown through, it bursts apart and springs back)
+      const e = 1 - Math.pow(1 - clamp(u, 0, 1), 3) + (ago < 2.5 ? hit.k * 0.7 * Math.exp(-2.1 * ago) * Math.sin(Math.min(ago, 2.5) * TAU / 1.25) : 0), a = Y.from[k];
       for (let i = k * Y.per * 3; i < (k + 1) * Y.per * 3; i += 3) { Y.pos[i] = lerp(a.x, Y.to[i], e); Y.pos[i + 1] = lerp(a.y, Y.to[i + 1], e); Y.pos[i + 2] = lerp(a.z, Y.to[i + 2], e); }
     }
     Y.m.geometry.setDrawRange(0, vis * Y.per); Y.m.visible = vis > 0; Y.m.geometry.attributes.position.needsUpdate = true;
@@ -790,10 +823,19 @@ export class MidnightRun extends SledRun {
     while (this.struck < 12 && t > 0.05 + this.struck * 0.62) { S.strike(this.struck ? 0.62 : 1); this.struck++; }
     if (T0 < 1.4 && t >= 1.4) this.say('Happy New Year!', 3.4);
     this.glowBall.scale.setScalar(64 + Math.sin(t * 5) * 8);
-    this.fwT -= dt; if (this.fwT <= 0) { this.fwT = 0.24 + Math.random() * 0.3; const sg = Math.random() < 0.5 ? -1 : 1; this.rockets.push({ p: V().copy(v0).addScaledVector(this.sideH, sg * (75 + Math.random() * 110)).addScaledVector(this.fwH, 70 + Math.random() * 130).add(_w.set(0, 20, 0)), v: V((Math.random() - 0.5) * 8, 58 + Math.random() * 20, (Math.random() - 0.5) * 8), t: 0, life: 1.1 + Math.random() * 0.5 }); }
-    if (t > 6.4 && !this.ended) { this.ended = true; if (!this.parts.tumbles) this.setScore(PTS.clean); this.G.runOver(this); }
+    this.fwT -= dt; if (this.fwT <= 0) {
+      const g = this.glide; this.fwT = (g ? 0.8 : 0.24) + Math.random() * (g ? 1.1 : 0.3); const p = V();
+      // from both sides at first, then all round the valley, but never right beside her
+      for (let i = 0; i < 6; i++) {
+        if (!g) p.copy(v0).addScaledVector(this.sideH, (Math.random() < 0.5 ? -1 : 1) * (75 + Math.random() * 110)).addScaledVector(this.fwH, 70 + Math.random() * 130);
+        else { const a = Math.random() * TAU, d = 110 + Math.random() * 110; p.set(v0.x + Math.sin(a) * d, v0.y, v0.z + Math.cos(a) * d); if (Math.hypot(p.x - this.flyP.x, p.z - this.flyP.z) < 80) continue; }
+        this.rockets.push({ p: p.add(_w.set(0, 20, 0)), v: V((Math.random() - 0.5) * 8, 58 + Math.random() * 20, (Math.random() - 0.5) * 8), t: 0, life: 1.1 + Math.random() * 0.5 }); break;
+      }
+    }
+    if (t > 4.6 && !this.glide) this.glide = new Glide(this); // and now it's your turn
   }
   flyCamera(dt, aspect) {
+    if (this.glide) { this.glide.camera(dt, aspect); return; }
     const t = this.flyT, fw = this.fwH, sd = this.sideH, tall = aspect < 1, off = _p, lk = _w, rp = this.rig.position, W = this.W;
     if (t < 1.05) { off.copy(fw).multiplyScalar(-8).addScaledVector(UP, 2.6); lk.copy(fw).multiplyScalar(6).addScaledVector(UP, 0.6); }
     else if (t < 3.3) { off.copy(fw).multiplyScalar(tall ? -17 : -13).addScaledVector(sd, tall ? 5 : 8).addScaledVector(UP, 4.4); lk.copy(fw).multiplyScalar(4).addScaledVector(UP, 3); }

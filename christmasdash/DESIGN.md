@@ -220,7 +220,7 @@ the sleigh and the dashboard · `js/run.js` quick games · `js/drop.js`
 chimneys · `js/race.js` races · `js/rivals.js` rival racers and friends'
 sleighs · `js/world.js` visitors and Krampus · `js/scores.js` Hall of Fame ·
 `js/wrap.js` Toy Wrap · `js/sled.js` the Sled Run (and the ride itself) ·
-`js/midnight.js` Mrs. Claus's Midnight Run · `js/online.js` / `js/net.js` playing together.
+`js/midnight.js` Mrs. Claus's Midnight Run · `js/glide.js` flying her quilt at the end · `js/online.js` / `js/net.js` playing together.
 
 Keys: `christmasdash.save.v1`, `.slot2.v1`, `.slot3.v1` (sleighs),
 `christmasdash.meta.v1` (settings, last sleigh, `quick` town, `book`,
@@ -434,4 +434,22 @@ doesn't tumble at all.
 **One engine, two mountains.** `sled.js` holds the ride; a mountain is a course object (`SANTA`, `MIDNIGHT`) and a run is
 a `SledRun` with some methods of its own. Only one mountain is kept in memory. Santa's track and everything on it came through
 unchanged (checked piece by piece), except the valley floor: it used to be a shallow bowl that buried the cottages.
+
+### Flying the quilt (Dec 31 2026, later)
+
+Jacob: "Ability to fly the glider around at the end?" The year goes up in lights, "Happy New Year!", and then the quilt
+is yours for as long as you like (`js/glide.js`).
+
+- **Flying.** The same relative thumb stick as everywhere else: left and right turn, up climbs, down dives. A tap is a
+  puff of the rockets (about 8 m up). Let go and she sinks 1.5 m a second, so the run always ends by itself. At the edge
+  of the valley the wind turns her round.
+- **Things to do.** Twelve lucky lanterns, one for each month: they count up January, February..., and each goes up as a
+  firework. The numbers burst apart when she flies through and spring back; through the middle of the nought is the clever
+  one. Roofs bounce, the clock goes BONG, the tree sheds its snow. All of it can only be scored once (about 2,700 at the
+  very most), so the Hall of Fame still goes to whoever rode best.
+- **Coming down.** Touch the snow anywhere, or press LAND and she flies herself to the gold star in the square, where the
+  crew are waiting with sparklers. The camera swings round to the front: the only time in the run you see their faces.
+  A tap takes off again; DONE (or a few seconds) brings up the score. Finish in the Paused menu keeps the score too.
+- **Nobody had ever looked back.** The mountains round the village used to be sunk in the valley floor to their snow
+  line; they stand on it now, in a ring, open where the run comes down. The houses got doors, chimneys that smoke and fir trees.
 

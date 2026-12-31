@@ -308,7 +308,7 @@ function buildSanta(W, TK, F, R) {
 function fogCull(list, cam, fog) {
   const far = 2.15 / fog.density, p = cam.position;
   for (const e of list) {
-    const near = p.distanceTo(e.c) - e.r < (e.max < far ? e.max : far); // (max: small things needn't show from so far)
+    const near = !e.off && p.distanceTo(e.c) - e.r < (e.max < far ? e.max : far); // (max: small things needn't show from so far)
     e.o.visible = near && (!e.keep || e.keep());
   }
 }
@@ -539,9 +539,9 @@ export function addVillage(W, TK, R, o = {}) {
   // a ring of lights round the square, and lamp posts along the lanes
   for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; glow.ball(0.6, 0, BULBS[i % 5], T(C.x + 10 + Math.cos(a) * 30, C.y + 2.5 + (i % 2) * 0.5, C.z + 30 + Math.sin(a) * 30)); }
   for (let i = 0; i < 40; i++) { const a = i / 40 * TAU * 2.0, d = 34 + i * 2.4, x = C.x + Math.cos(a) * d, z = C.z + Math.sin(a) * d; g.cyl(0.25, 0.3, 5, 5, '#2a2020', T(x, C.y + 2.5, z)); glow.ball(0.9, 1, '#ffd890', T(x, C.y + 5.4, z)); }
-  const cols = ['#d42636', '#2f9a4e', '#3a6ad8', '#e8a020', '#8a3ad8', '#f4f1ea'];
+  const cols = ['#d42636', '#2f9a4e', '#3a6ad8', '#e8a020', '#8a3ad8', '#f4f1ea']; W.roofs = []; // (where the houses are, for anyone flying low)
   for (let i = 0; i < 26; i++) {
-    const a = i / 26 * TAU + R() * 0.2, d = 40 + R() * 95, x = C.x + Math.cos(a) * d, z = C.z + Math.sin(a) * d, w = 7 + R() * 4, h = 5 + R() * 3, ry = -a + Math.PI / 2;
+    const a = i / 26 * TAU + R() * 0.2, d = 40 + R() * 95, x = C.x + Math.cos(a) * d, z = C.z + Math.sin(a) * d, w = 7 + R() * 4, h = 5 + R() * 3, ry = -a + Math.PI / 2; W.roofs.push({ x, z, w, h, ry });
     g.add(new THREE.BoxGeometry(1, 1, 1), cols[i % cols.length], T(x, C.y + h / 2, z, 0, ry, 0, w, h, w * 0.8));
     g.prism(w + 1, 4, w * 0.8 + 1, '#f4f8ff', T(x, C.y + h, z, 0, ry, 0), 0);
     for (let k = 0; k < 3; k++) glow.box(1.2, 1.2, 0.3, '#ffd890', T(x + Math.cos(ry) * (k - 1) * 2.2 - Math.sin(ry) * (w * 0.4 + 0.2), C.y + h * 0.55, z - Math.sin(ry) * (k - 1) * 2.2 - Math.cos(ry) * (w * 0.4 + 0.2), 0, ry, 0));
@@ -939,10 +939,11 @@ export class SledRun {
     const G = this.G; if (G.paused) return;
     G.paused = true; G.input.onRelease();
     const resume = () => { G.paused = false; G.last = performance.now(); };
-    const btns = [{ label: 'Keep going', cls: 'green', fn: resume }, { label: 'Stop', cls: 'ghost', fn: () => { G.paused = false; G.quitRun(); } }];
+    const btns = [{ label: 'Keep going', cls: 'green', fn: resume }, this.stopBtn()];
     if (G.ui.fsWanted()) btns.push(G.ui.fsBtn());
     G.ui.card({ title: 'Paused', html: `<p class="small">${this.title} · ${this.where()}</p>`, buttons: btns });
   }
+  stopBtn() { const G = this.G; return { label: 'Stop', cls: 'ghost', fn: () => { G.paused = false; G.quitRun(); } }; }
   steer(dt) {
     const G = this.G, inp = G.input, st = G.save.settings || {};
     let sx = 0, sy = 0;
