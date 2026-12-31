@@ -28,6 +28,7 @@ import { Chimneys } from './drop.js';
 import { World } from './world.js';
 import { WrapRun } from './wrap.js';
 import { SledRun } from './sled.js';
+import { MidnightRun, rocketSeason } from './midnight.js';
 import { Together } from './online.js';
 import { $, clamp } from './util.js';
 
@@ -129,6 +130,7 @@ class Game {
       book: () => this.book(),
       sleighs: () => this.slotPicker(),
       sled: () => this.findSled(),
+      rocket: rocketSeason() && (() => this.findMidnight()),
       settings: () => { this.titleEl.style.display = 'none'; this.ui.settings(() => { this.titleEl.style.display = ''; }); },
     }, sv.started ? this.slotLine(sv, this.slot) : null);
   }
@@ -437,13 +439,14 @@ class Game {
   runOver(run) {
     if (this.run !== run) return;
     this.paused = true; this.input.onRelease(); S.fanfare();
-    if (run.turn) { run.turn.done(run); return; }
-    const prize = this.racePrize(run);
+    const prize = this.jollyPrize(run).concat(this.racePrize(run));
+    if (run.turn) { run.prize = prize; run.turn.done(run); return; }
     const place = HOF.rank(run.board, run.score);
     const again = () => { save(); this.fadeTo(true, '', () => { this.endRun(); this.startRun(run.again ? run.again() : new QuickRun(this, { kind: run.kind, town: run.town })); }); };
     let picked = HOF.names()[0] || '';
-    const save = () => { if (place >= 0 && !run.saved) { run.saved = true; HOF.add(run.board, picked || 'Santa', run.score); } };
+    const save = () => { if (place >= 0 && !run.saved) { run.saved = true; HOF.add(run.board, picked || run.hero || 'Santa', run.score); } };
     const btns = [{ label: run.kind === 'race' ? 'Race again!' : 'Again!', cls: 'green', fn: again }];
+    if (run.openedMidnight) btns.push({ label: '🎆 Ride it now!', cls: 'gold', fn: () => { save(); this.fadeTo(true, '', () => { this.endRun(); this.startRun(new MidnightRun(this)); }); } });
     if (run.fromStory) btns.push({ label: 'Back to flying', cls: 'gold', fn: () => { save(); this.backToStory(run, prize); } });
     if (run.kind === 'quick') btns.push({ label: `Next town ›`, cls: 'gold', fn: () => { save(); const t = (run.town + 1) % 3; this.fadeTo(true, '', () => { this.endRun(); this.startRun(new QuickRun(this, { kind: 'quick', town: t })); }); } });
     if (!run.fromStory) btns.push({ label: 'Title', cls: 'ghost', fn: () => { save(); this.fadeTo(true, '', () => { this.endRun(); this.toTitle(run.town); }); } });
@@ -559,6 +562,7 @@ class Game {
       L.push({ k: 'race-' + k, name: R.name, what: R.intro.split('. ').slice(-1)[0].replace(/!$/, '!'), icon: icons[k], locked, how: 'Somebody shaggy is watching from the rooftops. Spot him three times...', turns: true, ...fm('race-' + k) });
     });
     L.push({ k: 'sled', name: 'Sled Run', what: 'Down the North Pole on Santa\'s old sled. Watch out for the snowball!', icon: '🛷', locked: !this.meta.sled, how: 'Something old and wooden is buried in the snow on the title screen...', turns: true, ...fm('sled') });
+    L.push({ k: 'midnight', name: NAMES.midnight, what: 'Mrs. Claus, two rockets, and five minutes till the new year. Twice as long and much, much faster!', icon: '🎆', locked: !this.meta.midnight, how: 'Around New Year\'s Eve, a rocket lands in the snow on the title screen. Or spell JOLLY on the Sled Run...', turns: true, ...fm('midnight') });
     return L.concat(this.extraGames ? this.extraGames() : []);
   }
   // the little sled in the snow on the title: three taps and it's found
@@ -568,9 +572,23 @@ class Game {
     S.newThing(); S.ho(null, 0.8);
     this.startRun(new SledRun(this, { found: first }));
   }
+  // the firework rocket in the snow on the title, from New Year's Eve to January 6: Mrs. Claus's own secret run
+  findMidnight() {
+    const first = !this.meta.midnight;
+    if (first) { this.meta.midnight = true; SV.storeMeta(this.meta); }
+    S.newThing(); S.giggle(null, 1);
+    this.startRun(new MidnightRun(this, { found: first }));
+  }
+  // the way in at any time of year: spell JOLLY on Santa's run
+  jollyPrize(run) {
+    if (run.board !== 'sled' || this.meta.midnight || !run.parts.letters.every(Boolean)) return [];
+    this.meta.midnight = true; SV.storeMeta(this.meta); run.openedMidnight = true;
+    return [`🎆 You spelled JOLLY! Mrs. Claus's secret <b>${NAMES.midnight}</b> is in Games now.`];
+  }
   makeRun(k, o = {}) {
     if (k === 'wrap') return new WrapRun(this, o);
     if (k === 'sled') return new SledRun(this, o);
+    if (k === 'midnight') return new MidnightRun(this, o);
     if (k === 'drop' || k === 'quick') return new QuickRun(this, { ...o, kind: k, town: o.town ?? this.quickTown });
     if (k.startsWith('race-')) return new RaceRun(this, { ...o, key: k.slice(5) });
     return null;
@@ -581,22 +599,24 @@ class Game {
   }
   // ---------------------------------------------------------------- two players on one iPad: Santa's turn, then Mrs. Claus's
   takeTurns(k, o = {}) {
-    const names = HOF.names(), lp = this.lastPair || []; let a = lp[0] || names[0] || 'Santa', b = lp[1] || names.find(n => n !== a) || 'Mrs. Claus';
+    const mid = k === 'midnight', who = mid ? ['Mrs. Claus', 'Elfy'] : ['Santa', 'Mrs. Claus'], rides = mid ? ['🤶 Player 1 · the plum sled', '🤶 Player 2 · the teal sled'] : ['🎅 Player 1 · Santa\'s sleigh', '🤶 Player 2 · Mrs. Claus\'s sleigh'];
+    const names = HOF.names(), lp = this.lastPair || []; let a = lp[0] || names[0] || who[0], b = lp[1] || names.find(n => n !== a) || who[1];
     const g = this.gamesList().find(x => x.k === k), town = o.town != null && k === 'drop' ? ` · ${NAMES.towns[o.town]}` : '';
     this.ui.card({
       title: 'Two players',
       html: `<p class="small">${g ? g.name : ''}${town} · take turns on this screen, best score wins</p>
-        <div class="pl"><h3>🎅 Player 1 · Santa's sleigh</h3>${this.ui.namePicker(a, 'Name', ['Santa'])}</div>
-        <div class="pl"><h3>🤶 Player 2 · Mrs. Claus's sleigh</h3>${this.ui.namePicker(b, 'Name', ['Mrs. Claus'])}</div>`,
+        <div class="pl"><h3>${rides[0]}</h3>${this.ui.namePicker(a, 'Name', [who[0]])}</div>
+        <div class="pl"><h3>${rides[1]}</h3>${this.ui.namePicker(b, 'Name', [who[1]])}</div>`,
       buttons: [
-        { label: 'Go!', cls: 'green', fn: () => this.startTurns(k, o, [a || 'Santa', b || 'Mrs. Claus']) },
+        { label: 'Go!', cls: 'green', fn: () => this.startTurns(k, o, [a || who[0], b || who[1]]) },
         { label: 'Back', cls: 'ghost', fn: () => this.gamesMenu() },
       ],
       onShow: c => { const [p1, p2] = c.querySelectorAll('.pl'); this.ui.wireNamePicker(p1, n => { a = n; }); this.ui.wireNamePicker(p2, n => { b = n; }); },
     });
   }
   startTurns(k, o, names) {
-    const T = { k, o, names, runs: [], i: 0 }; this.lastPair = names;
+    const T = { k, o, names, runs: [], i: 0 }, mid = k === 'midnight'; this.lastPair = names;
+    const prizes = run => (run.prize || []).map(p => `<p class="prize">${p}</p>`).join('');
     const low = (HOF.BOARDS[k.startsWith('race-') ? k : k === 'drop' ? 'drop' : k] || {}).unit === 'time';
     const show = run => run.big ? run.big() : Math.round(run.score).toLocaleString('en-US');
     T.next = () => this.startRun(this.makeRun(k, { ...o, turns: false, player: names[T.i], turn: T, paint: T.i === 1 ? 'plum' : undefined, driver: T.i === 1 ? '#7a3aa8' : undefined }));
@@ -605,7 +625,7 @@ class Game {
       if (T.i === 0) {
         this.ui.card({
           title: `${names[0]}: ${show(run)}`,
-          html: `<div class="tally">${run.tally().map(([ic, t]) => `<span>${ic}</span><b>${t}</b>`).join('')}</div><p class="turnnext">Now pass it to <b>${names[1]}</b>.<br>Mrs. Claus's plum ${run.vehicle || 'sleigh'} is ready! 🤶</p>`,
+          html: `<div class="tally">${run.tally().map(([ic, t]) => `<span>${ic}</span><b>${t}</b>`).join('')}</div>${prizes(run)}<p class="turnnext">Now pass it to <b>${names[1]}</b>.<br>${mid ? 'The teal rocket sled' : `Mrs. Claus's plum ${run.vehicle || 'sleigh'}`} is ready! 🤶</p>`,
           buttons: [{ label: `${names[1]}, go!`, cls: 'green', fn: () => { T.i = 1; this.fadeTo(true, '', () => { this.endRun(); T.next(); }); } }],
         });
         return;
@@ -614,10 +634,10 @@ class Game {
       const win = s0 === s1 ? -1 : (low ? (s0 < s1 ? 0 : 1) : (s0 > s1 ? 0 : 1));
       // both go in the Hall of Fame, if they make it
       T.runs.forEach((r, i) => { if (HOF.rank(r.board, r.score) >= 0) HOF.add(r.board, names[i], r.score); });
-      S.fanfare(); setTimeout(() => S.ho(null, 0.8), 400);
+      S.fanfare(); setTimeout(() => mid ? S.woohoo(null, 0.9) : S.ho(null, 0.8), 400);
       this.ui.card({
         title: win < 0 ? 'A tie!' : `${names[win]} wins!`,
-        html: `<div class="versus">${T.runs.map((r, i) => `<div class="vs ${i === win ? 'win' : ''}"><span>${i === 0 ? '🎅' : '🤶'}</span><b>${names[i]}</b><em>${show(r)}</em>${i === win ? '<i>🏆</i>' : ''}</div>`).join('')}</div>`,
+        html: `<div class="versus">${T.runs.map((r, i) => `<div class="vs ${i === win ? 'win' : ''}"><span>${i === 0 && !mid ? '🎅' : '🤶'}</span><b>${names[i]}</b><em>${show(r)}</em>${i === win ? '<i>🏆</i>' : ''}</div>`).join('')}</div>${prizes(run)}`,
         buttons: [
           { label: 'Rematch!', cls: 'green', fn: () => this.fadeTo(true, '', () => { this.endRun(); this.startTurns(k, o, names); }) },
           { label: 'Games', cls: 'gold', fn: () => this.fadeTo(true, '', () => { const t = run.town; this.endRun(); this.toTitle(t); this.gamesMenu(); }) },

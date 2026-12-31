@@ -36,6 +36,8 @@ export const ICON = {
 };
 // the little sled in the snow on the title screen (the way into the Sled Run)
 const SLED_SVG = '<svg viewBox="0 0 64 40" width="64" height="40"><g transform="rotate(-14 32 20)"><path d="M6 27h40q8 0 8-8" fill="none" stroke="#d42636" stroke-width="3.4" stroke-linecap="round"/><path d="M8 21h38" stroke="#7a4a24" stroke-width="2" /><rect x="8" y="14" width="40" height="5" rx="1.5" fill="#c88a4c" stroke="#7a4a24" stroke-width="1.2"/><path d="M14 19v8M28 19v8M42 19v7" stroke="#d42636" stroke-width="2.4"/><circle cx="54" cy="18" r="2.4" fill="#f2b838"/><rect x="12" y="5" width="11" height="9" rx="1" fill="#2f9a4e" stroke="#1a5a2c" stroke-width=".8"/><path d="M17.5 5v9M12 9.5h11" stroke="#f2b838" stroke-width="1.6"/><path d="M17.5 5q-4-4-5 0M17.5 5q4-4 5 0" fill="none" stroke="#f2b838" stroke-width="1.4"/><rect x="26" y="8" width="8" height="6" rx="1" fill="#e8203a" stroke="#8a1020" stroke-width=".8"/><path d="M30 8v6" stroke="#fff" stroke-width="1.4"/></g></svg>';
+// the firework rocket stuck in the snow around New Year (the way into Mrs. Claus's Midnight Run)
+const ROCKET_SVG = '<svg viewBox="0 0 48 84" width="48" height="84"><g transform="rotate(9 24 80)"><path d="M30 40v44" stroke="#9a6a3a" stroke-width="2.6" stroke-linecap="round"/><path d="M15 50q-5 4-2 9" fill="none" stroke="#e8d8b0" stroke-width="1.8" stroke-linecap="round"/><path d="M13 19h16v31H13z" fill="#7a3aa8"/><path d="M13 25l16-6v7l-16 6zM13 38l16-6v7l-16 6zM13 50v-1l16-5v6z" fill="#f2b838"/><path d="M13 19h16v31H13z" fill="none" stroke="#3a1460" stroke-width="1.3"/><path d="M10 20 21 3l11 17z" fill="#d42636" stroke="#7a1020" stroke-width="1.3" stroke-linejoin="round"/><path d="m21 8 1.4 3 3.2.3-2.4 2.1.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.4-2.1 3.2-.3z" fill="#ffe070"/><path d="M17 50h8l1.5 3.4h-11z" fill="#3a2a2a"/></g></svg>';
 const STAR_URL = "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#ffd34a" stroke="#8a4a00" stroke-width="1.2" d="m12 2 3 7 7 .6-5.4 4.7 1.7 7.2L12 17.8 5.7 21.5l1.7-7.2L2 9.6 9 9z"/></svg>') + "')";
 const ELF_ICONS = ['squeak', 'hush', 'fix', 'snooze'];
 
@@ -262,13 +264,30 @@ export class UI {
       <div class="row main"><button class="btn green tb" data-a="story"><b>📖 Story</b><small>${o.storyLine}</small></button><button class="btn ghost tb" data-a="games"><b>🎮 Games</b><small>Races &amp; more</small></button><button class="btn ghost tb" data-a="together"><b>🤝 Together</b><small>With Mrs. Claus</small></button></div>
       <div class="row"><button class="btn small ghost" data-a="fame">🏆 Hall of Fame</button><button class="btn small ghost" data-a="book">📖 Book</button>${o.any ? '<button class="btn small ghost" data-a="sleighs">💾 Saved games</button>' : ''}<button class="btn small ghost" data-a="settings">Settings</button></div>
       <div class="kbd">Click or press Enter · works with a game controller too</div></div>
-      <button class="secretsled" aria-label="Something in the snow"><span class="drift"></span>${SLED_SVG}<i class="tw">✦</i><i class="tw t2">✦</i><span class="bub"></span></button>`, 'title');
+      <button class="secretsled" aria-label="Something in the snow"><span class="drift"></span>${SLED_SVG}<i class="tw">✦</i><i class="tw t2">✦</i><span class="bub"></span></button>${o.rocket ? `<button class="secretrocket" aria-label="Something in the snow"><span class="drift"></span>${ROCKET_SVG}<i class="fz"></i><i class="tw">✦</i><i class="tw t2">✦</i><span class="bub"></span></button>` : ''}`, 'title');
     $('.play', s).addEventListener('click', e => { e.stopPropagation(); S.click(); o.quick(); });
     const fc = $('.fscorner', s); if (fc) fc.addEventListener('click', e => { e.stopPropagation(); S.click(); this.toggleFull(); });
     s.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.click(); o[b.dataset.a](); }));
     // a sled poking out of a snowdrift: tap it, tap it again, and once more...
     const sl = $('.secretsled', s), bub = $('.bub', sl); let taps = 0, tt = 0;
-    const say = t => { bub.textContent = t; bub.classList.remove('on'); void bub.offsetWidth; bub.classList.add('on'); };
+    const speak = (bub, t) => { bub.textContent = t; bub.classList.remove('on'); void bub.offsetWidth; bub.classList.add('on'); }, say = t => speak(bub, t);
+    // and around New Year a firework rocket: light the fuse, fan it, and off it goes
+    const rk = $('.secretrocket', s);
+    if (rk) {
+      const rb = $('.bub', rk); let n = 0;
+      rk.addEventListener('click', e => {
+        e.stopPropagation(); if (n >= 3) return; n++;
+        rk.classList.remove('wob1', 'wob2'); void rk.offsetWidth;
+        if (n === 1) { rk.classList.add('wob1', 'lit'); S.sparkle(null, 1); S.jingle(null, 0.6, 3); speak(rb, 'Tap again!'); }
+        else if (n === 2) { rk.classList.add('wob2', 'lit2'); S.sparkle(null, 1.4); S.boing(null); speak(rb, 'Once more!'); }
+        else {
+          rk.classList.add('gone'); rb.classList.remove('on'); S.rocket(null, 1);
+          const b = rk.getBoundingClientRect(), f = el('div', 'rkburst', Array.from({ length: 26 }, (_, i) => `<i style="--a:${i * 360 / 13 + (i % 2) * 14}deg;--r:${i % 2 ? 70 : 120}px;--c:${['#ffd040', '#ff60b8', '#60d0ff', '#ffffff', '#b080ff'][i % 5]}"></i>`).join(''));
+          f.style.left = b.left + b.width / 2 + 'px'; f.style.top = Math.max(70, b.top - innerHeight * 0.55) + 'px'; rk.style.setProperty('--up', Math.min(0, Math.max(70, b.top - innerHeight * 0.55) - b.top - 30) + 'px');
+          setTimeout(() => { if (rk.isConnected) { s.appendChild(f); S.firework(null); } }, 620); setTimeout(() => o.rocket(), 1250);
+        }
+      });
+    }
     sl.addEventListener('click', e => {
       e.stopPropagation(); const now = performance.now(); if (now - tt > 4000) taps = 0; tt = now; taps++;
       sl.classList.remove('wob1', 'wob2'); void sl.offsetWidth;
@@ -282,7 +301,8 @@ export class UI {
       if (innerWidth < 600 && innerHeight > innerWidth) {
         const q = $('.play', s).getBoundingClientRect(), b = s.getBoundingClientRect();
         sl.style.top = Math.max(6, q.top - b.top - 80) + 'px'; sl.style.bottom = 'auto';
-      } else { sl.style.top = ''; sl.style.bottom = ''; }
+        if (rk) { rk.style.top = Math.max(6, q.top - b.top - 110) + 'px'; rk.style.bottom = 'auto'; }
+      } else { sl.style.top = ''; sl.style.bottom = ''; if (rk) { rk.style.top = ''; rk.style.bottom = ''; } }
     };
     requestAnimationFrame(place); setTimeout(place, 400); addEventListener('resize', place);
     return s;

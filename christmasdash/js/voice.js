@@ -114,7 +114,7 @@ export function render(score, sr, o = {}) {
 }
 
 // ------------------------------------------------------------------ the voices
-// resonances (Hz) for each sound, a grown man's (Santa) and a child's (6-9)
+// resonances (Hz) for each sound: a grown man's (Santa), a child's (6-9) and a grown woman's (Mrs. Claus)
 const MAN = {
   o: [520, 860, 2450, 3300, 3850], u: [370, 780, 2300, 3250, 3800], a: [720, 1100, 2450, 3300, 3850],
   b: [75, 95, 130, 220, 280],
@@ -123,6 +123,10 @@ const KID = {
   a: [1000, 1420, 3200], ʌ: [850, 1600, 3350], ə: [700, 1650, 3300], o: [650, 1080, 3150], u: [460, 1150, 3250],
   ɪ: [540, 2600, 3550], ɛ: [760, 2350, 3450], æ: [980, 2250, 3300], m: [300, 1300, 2650],
   f45: [4400, 5300], b: [110, 140, 210, 320, 420],
+};
+const LADY = {
+  a: [880, 1300, 2900], ʌ: [760, 1420, 2900], o: [560, 940, 2820], u: [410, 1050, 2750], i: [350, 2620, 3200], ɪ: [470, 2300, 3000],
+  f45: [4000, 4850], b: [90, 115, 170, 260, 330],
 };
 const fm = (v, k = 1) => ({ f1: v[0] * k, f2: v[1] * k, f3: v[2] * k });
 // a child of their own: a slightly bigger or smaller throat and mouth
@@ -238,6 +242,36 @@ function santaShh(seed) {
   s.at(0.0, { af: 0 }); s.at(0.08, { af: 0.85 }); s.at(0.2, { af: 1 }); s.at(d * 0.45, { af: 0.9, ff: 2600 }); s.at(d * 0.8, { af: 0.65, ff: 2450 }); s.at(d, { af: 0, ah: 0.02 }); s.at(d + 0.1, { ah: 0 });
   return s;
 }
+// Mrs. Claus going much too fast: "Woo-HOOO!" The lips open out of a w, the pitch jumps on the h and
+// swoops up and over; a warm voice with a small wobble in the long note
+function ladyWoohoo(seed) {
+  const r = rng(seed), vr = (x, a = 0.08) => x * (1 + (r() - 0.5) * a), p = vr(1, 0.1), K = LADY, L = vr(0.62, 0.25);
+  const w = [330, 700, 2500], open = mix(K.u, K.o, 0.35);
+  const s = new Score({ f0: 330 * p, av: 0, ah: 0, br: 0.18, oq: 0.62, tilt: 3200, ...fm(w), f4: K.f45[0], f5: K.f45[1], b1: K.b[0], b2: K.b[1], b3: K.b[2], b4: K.b[3], b5: K.b[4] });
+  s.at(0.01, { av: 0 }); s.at(0.05, { av: 0.7, f0: 345 * p }); s.at(0.11, { av: 0.95, ...fm(K.u), f0: 385 * p }); s.at(0.2, { f0: 410 * p, av: 0.9 });
+  s.at(0.255, { av: 0.25, ah: 0.08 }); s.at(0.275, { av: 0, ah: 0.4, b1: 240, ...fm(K.u) }); s.at(0.335, { ah: 0.45 });
+  const v = 0.35;
+  s.at(v, { av: 0, f0: 520 * p }); s.at(v + 0.035, { av: 1, ah: 0.05, b1: K.b[0], f0: 560 * p, tilt: 3800, ...fm(open) });
+  s.at(v + 0.14, { f0: 640 * p, vib: 0 }); s.at(v + 0.28, { vib: 0.018, f0: 625 * p, ...fm(mix(open, K.u, 0.4)) });
+  s.at(v + L * 0.72, { av: 0.85, f0: 560 * p, vib: 0.022 }); s.at(v + L * 0.9, { av: 0.5, f0: 470 * p, br: 0.3, tilt: 2600, ...fm(K.u) });
+  s.at(v + L, { av: 0, ah: 0.08, f0: 410 * p, vib: 0 }); s.at(v + L + 0.09, { ah: 0 });
+  return s;
+}
+// and her giggle: "hee hee hee-hee", each one a little lower, running out of puff
+function ladyGiggle(seed) {
+  const r = rng(seed), vr = (x, a = 0.08) => x * (1 + (r() - 0.5) * a), p = vr(1, 0.1), K = LADY, n = 4 + (r() < 0.5 ? 1 : 0);
+  const s = new Score({ f0: 470 * p, av: 0, ah: 0, br: 0.28, oq: 0.64, tilt: 2900, ...fm(K.ɪ), f4: K.f45[0], f5: K.f45[1], b1: 200, b2: K.b[1], b3: K.b[2], b4: K.b[3], b5: K.b[4] });
+  let t = 0.02;
+  for (let i = 0; i < n; i++) {
+    const a = 1 - i * 0.13, f = (490 - i * 27) * p, d = vr(i === 0 ? 0.12 : 0.085, 0.2), m = mix(K.i, K.ɪ, 0.3 + i * 0.12);
+    s.at(t, { ah: 0, av: 0, ...fm(m), b1: 210 }); s.at(t + 0.025, { ah: 0.42 * a });
+    s.at(t + 0.045, { av: 0, f0: f * 1.03 }); s.at(t + 0.062, { av: a, ah: 0.08, b1: K.b[0], f0: f * 1.05 });
+    s.at(t + 0.05 + d, { av: a * 0.7, f0: f * 0.92 }); s.at(t + 0.066 + d, { av: 0, ah: 0.07 });
+    t += 0.066 + d + vr(0.055, 0.3);
+  }
+  s.at(t, { ah: 0 });
+  return s;
+}
 export const VOICES = {
   ho: { make: s => santaHo(s), n: 4 },
   ho2: { make: s => santaHo(s, { two: true }), n: 2 },
@@ -245,4 +279,6 @@ export const VOICES = {
   kidHmm: { make: kidHmm, n: 2 },
   kidYawn: { make: kidYawn, n: 2 },
   kidGasp: { make: kidGasp, n: 3 },
+  woohoo: { make: ladyWoohoo, n: 3 },
+  giggle: { make: ladyGiggle, n: 2 },
 };

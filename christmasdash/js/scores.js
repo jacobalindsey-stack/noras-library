@@ -5,6 +5,7 @@
 // Stored under its own key, christmasdash.scores.v1, apart from the sleighs:
 //   { v: 1, boards: { <board>: [ { n: name, s: score, d: day, x: extra } ] }, names: [ ... ] }
 // A board that counts time keeps the smallest numbers (lower is better).
+import { NAMES } from './names.js';
 const KEY = 'christmasdash.scores.v1';
 const KEEP = 10;
 
@@ -21,6 +22,7 @@ export const BOARDS = {
   'race-krampus': { name: 'Race · Krampus Run', unit: 'time' },
   'wrap': { name: 'Toy Wrap', unit: 'pts' },
   'sled': { name: 'Sled Run', unit: 'pts' },
+  'midnight': { name: `${NAMES.midnight} · Mrs. Claus`, unit: 'pts' },
   'together': { name: 'Present Drop together', unit: 'pts' },
 };
 const lowWins = b => (BOARDS[b] || {}).unit === 'time';

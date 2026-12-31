@@ -219,11 +219,12 @@ particles · `js/ui.js` HUD and cards · `js/input.js` touch/keys ·
 the sleigh and the dashboard · `js/run.js` quick games · `js/drop.js`
 chimneys · `js/race.js` races · `js/rivals.js` rival racers and friends'
 sleighs · `js/world.js` visitors and Krampus · `js/scores.js` Hall of Fame ·
-`js/wrap.js` Toy Wrap · `js/online.js` / `js/net.js` playing together.
+`js/wrap.js` Toy Wrap · `js/sled.js` the Sled Run (and the ride itself) ·
+`js/midnight.js` Mrs. Claus's Midnight Run · `js/online.js` / `js/net.js` playing together.
 
 Keys: `christmasdash.save.v1`, `.slot2.v1`, `.slot3.v1` (sleighs),
 `christmasdash.meta.v1` (settings, last sleigh, `quick` town, `book`,
-`krampus`, `coal`), `christmasdash.scores.v1` (Hall of Fame). Test hooks: `window.CD` (the game);
+`krampus`, `coal`, `sled`, `midnight`), `christmasdash.scores.v1` (Hall of Fame). Test hooks: `window.CD` (the game);
 `CD.speed` runs several steps per frame; `CD.enterHouse(CD.flight.town.houses[i])`
 jumps into a house; `CD.flight.pick(i)` picks a list item; `CD.noRender`
 skips most frames; `CD.playGame('race-pole')`, `CD.quickDash(0)`, `CD.world`
@@ -396,3 +397,41 @@ Jacob played it and loved it, with three notes.
   in their instance lists: about 75 draws and 60-140k triangles. Phones keep
   at least one pixel per screen point, and a resolution drop that doesn't
   make frames faster is undone.
+
+## Mrs. Claus's Midnight Run (Dec 31 2026)
+
+Jacob, New Year's Eve: "an even faster and longer sled run, but it's Mrs Claus." An Easter egg for
+the new year, on its own mountain.
+
+**The story.** Santa's asleep (you can hear him snoring in the garage at the top). Mrs. Claus has strapped two
+firework rockets to her sled, pulled down her goggles and has till midnight to get to the village.
+
+**Finding it.** A firework rocket stuck in the snow on the title, in the other corner from the sled: tap to light the
+fuse, tap again, once more and it's away. It stands there December 30 to January 6 by the device's own calendar
+(`?rocket` in the address puts it there on any day). The rest of the year, spelling JOLLY on Santa's Sled Run opens it.
+After that it stays in Games. `meta.midnight` remembers.
+
+**The way down** (4,624 m against Santa's 2,196; about 62 m/s on average against 41, 106 at the very most):
+
+| Metres | Place | What happens |
+|---|---|---|
+| 0-740 | The silver forest | sweeps between trees with gold stars, a jump, then off the edge of the gorge |
+| 740-1880 | The northern lights | a see-through road of light, two loop-the-loops, grumpy little clouds |
+| 1940-2700 | The cider caves | a tube, a whole turn of a spiral, bubbles to pop, corks to dodge, out through the bottle's neck with the cork |
+| 2880-3360 | The great clock | three swinging pendulums, brass rollers to hop, heaps of gears to smash, out through the face |
+| 3360-4624 | Firework Mountain | the New Year's ball rolling after her, three big jumps, crates and racks of rockets, the ramp |
+
+**The end.** The quilt opens, the ball sails over her and lands on the village clock, twelve strokes, Auld Lang Syne,
+and the year bursts open one number at a time. The numbers to catch on the way are the new year's too, so the run is
+right every year without anyone touching it (`newYear()`: from July on it means the next year).
+
+**What we learned laying it out.** Trails of stars copied from Santa's run asked for a full crossing of the track in
+half a second at her speed. They're long sweeps now (`wave()`, 220 to 340 m from side to side and back), and whatever could
+knock her over stands on the far side of each crest, never on the outside of a bend, and never within 185 m of a
+jump's edge. A test rider who's late and shaky tumbles about as often per minute as on Santa's run; one who follows the stars
+doesn't tumble at all.
+
+**One engine, two mountains.** `sled.js` holds the ride; a mountain is a course object (`SANTA`, `MIDNIGHT`) and a run is
+a `SledRun` with some methods of its own. Only one mountain is kept in memory. Santa's track and everything on it came through
+unchanged (checked piece by piece), except the valley floor: it used to be a shallow bowl that buried the cottages.
+

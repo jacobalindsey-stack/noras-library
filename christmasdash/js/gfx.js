@@ -357,7 +357,7 @@ export class Puffs {
       this.pos[k] += this.v[k] * dt; this.pos[k + 1] += this.v[k + 1] * dt; this.pos[k + 2] += this.v[k + 2] * dt;
       this.v[k] *= 0.985; this.v[k + 2] *= 0.985;
       this.size[i] += this.grow[i] * dt;
-      const f = this.life[i] / this.max[i];
+      const f = Math.max(0, this.life[i] / this.max[i]); // (never below nothing: a dying spark must not take light away)
       this.alpha[i] = Math.min(1, f * 2.5) * Math.min(1, (1 - f) * 8 + 0.2);
     }
     const a = this.pts.geometry.attributes;

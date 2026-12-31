@@ -343,6 +343,9 @@ export const S = {
     if (!ok()) return; const d = out(P(pos), { ref: 4, wet: 0.45 });
     say(Math.random() < 0.2 ? 'ho2' : 'ho', ctx.currentTime + 0.02, d, HO_GAIN * k);
   },
+  // Mrs. Claus, having the time of her life
+  woohoo(pos, k = 1) { if (!ok()) return; say('woohoo', ctx.currentTime + 0.02, out(P(pos), { ref: 5, wet: 0.45 }), KID_GAIN * 1.05 * k); },
+  giggle(pos, k = 1) { if (!ok()) return; say('giggle', ctx.currentTime + 0.02, out(P(pos), { ref: 4, wet: 0.35 }), KID_GAIN * 0.9 * k); },
   shh(pos) { if (!ok()) return; say('shh', ctx.currentTime, out(P(pos), { ref: 2, wet: 0.4 }), SHH_GAIN); },
   sneeze(pos) {
     if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 4, wet: 0.7 });
@@ -395,6 +398,15 @@ export const S = {
   // the town: clock bells, foghorn
   clockBells(pos, n = 3) { if (!ok()) return; const d = out(P(pos), { ref: 25, roll: 0.6, wet: 0.8 }); const t = ctx.currentTime; for (let i = 0; i < n; i++) { const f = [523, 659, 784, 1047][i % 4]; [1, 2.4, 3.0, 4.2].forEach((m, j) => tone(t + i * 0.55, f * m * 0.5, 2.4 - j * 0.4, 'sine', 0.22 / (j + 1), d, 0.002)); } },
   bell(pos, f = 784, k = 1) { if (!ok()) return; const d = out(P(pos), { ref: 12, roll: 0.7, wet: 0.7 }); const t = ctx.currentTime; [1, 2.0, 2.76, 4.07, 5.4].forEach((m, j) => tone(t, f * m * 0.5, 2.2 - j * 0.35, 'sine', 0.25 * k / (j + 1), d, 0.002)); },
+  // the great clock: one deep stroke of midnight, and a tick and a tock from the works
+  strike(k = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.8 }); [[98, 0.3, 4], [196, 0.26, 3.6], [235, 0.14, 2.6], [294, 0.1, 2.2], [392, 0.12, 2], [523, 0.05, 1.2], [784, 0.03, 0.7]].forEach(([f, g, l]) => tone(t, f, l, 'sine', g * k, d, 0.003)); noise(t, 0.05, 'bandpass', 900, 1, 0.2 * k, d, 0.001); },
+  ticktock(tock, k = 1) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(null, { wet: 0.5 }); tone(t, tock ? 620 : 830, 0.07, 'triangle', 0.16 * k, d, 0.001); noise(t, 0.03, 'bandpass', tock ? 1500 : 2100, 2.5, 0.3 * k, d, 0.001); },
+  // a cork out of a bottle, and the fizz after it; a clock spring going sproing
+  cork() { if (!ok()) return; const t = ctx.currentTime, d = out(null, { wet: 0.5 }); const o = tone(t, 240, 0.12, 'sine', 0.7, d, 0.001); noise(t, 0.09, 'lowpass', 1400, 1.2, 0.8, d, 0.001); const n = noise(t + 0.05, 1.8, 'highpass', 4500, 0.7, 0.16, d, 0.05); n.bf.frequency.exponentialRampToValueAtTime(7500, t + 1.6); },
+  bubble(pos) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 5, wet: 0.5 }), f = 500 + Math.random() * 500; for (let i = 0; i < 3; i++) tone(t + i * 0.045, f * (1 + i * 0.35), 0.07, 'sine', 0.2, d, 0.002); noise(t, 0.04, 'bandpass', 2500, 1.5, 0.25, d, 0.001); },
+  sproing(pos) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 6, wet: 0.5 }); for (let i = 0; i < 9; i++) tone(t + i * 0.045, (i % 2 ? 330 : 470) * (1 + i * 0.05), 0.09, 'triangle', 0.16 * (1 - i * 0.09), d, 0.002); [1175, 1568, 1976].forEach((f, i) => tone(t + 0.02 + i * 0.05, f, 0.6, 'sine', 0.05, d, 0.002)); },
+  // a firework rocket leaving the ground: fssssheeew
+  rocket(pos, k = 1) { if (!ok() || busy()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 14, roll: 0.8, wet: 0.5 }); const n = noise(t, 0.9, 'bandpass', 700, 1.2, 0.3 * k, d, 0.02); n.bf.frequency.exponentialRampToValueAtTime(3400, t + 0.8); for (let i = 0; i < 5; i++) tone(t + 0.1 + i * 0.13, 900 + i * 260, 0.16, 'sine', 0.03 * k, d, 0.02); },
   foghorn(pos) { if (!ok()) return; const t = ctx.currentTime, d = out(P(pos), { ref: 40, roll: 0.5, wet: 0.9 }); tone(t, 98, 2.2, 'sawtooth', 0.12, d, 0.3, 1.2); tone(t, 147, 2.2, 'sawtooth', 0.06, d, 0.3, 1.2); },
   treeLit(pos) { if (!ok()) return; S.fanfare(); S.sparkle(pos, 2); setTimeout(() => S.ho(null, 0.6), 500); },
   // a snow globe somewhere near: a tiny music-box twinkle you can follow by ear

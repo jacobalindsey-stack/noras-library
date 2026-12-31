@@ -11,6 +11,8 @@ export const NAMES = {
   // Nora's own elf, who rides along on the dashboard
   elfy: 'Elfy',
   mrsClaus: 'Mrs. Claus',
+  // Mrs. Claus's secret sled run on New Year's Eve
+  midnight: 'Midnight Run',
   // the children on Santa's list, town by town
   kids: [
     ['Mia', 'Leo', 'Ava & Sam', 'Nico', 'Ruby'],

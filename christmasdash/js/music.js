@@ -56,6 +56,42 @@ export const SONGS = {
                  B4 B4:0.5 C5:0.5 B4:0.5 A4:0.5 G4 E4 D4:0.5 D4:0.5 E4 A4 F#4 G4:3`),
     harmony: chords('G:3 C:3 A:3 D:3 B:3 Em:3 C:1.5 D7:1.5 G:3'),
   },
+  // Nos Galan, "New Year's Eve": the Welsh tune (1700s) that Deck the Halls was later sung to, at a gallop.
+  // Mrs. Claus's Midnight Run, down through the silver forest
+  nosgalan: {
+    bpm: 178, lead: 'glock', bells: true, pad: 0.45, bass: 'walk',
+    melody: seq(`D4:1.5 C4:0.5 B3 A3 G3 A3 B3 G3 A3:0.5 B3:0.5 C4:0.5 A3:0.5 B3:1.5 A3:0.5 G3 F#3 G3:2
+                 D4:1.5 C4:0.5 B3 A3 G3 A3 B3 G3 A3:0.5 B3:0.5 C4:0.5 A3:0.5 B3:1.5 A3:0.5 G3 F#3 G3:2
+                 A3:1.5 B3:0.5 C4 A3 B3:1.5 C4:0.5 D4 A3 B3:0.5 C#4:0.5 D4 E4:0.5 F#4:0.5 G4 F#4 E4 D4:2
+                 D4:1.5 C4:0.5 B3 A3 G3 A3 B3 G3 E4:0.5 E4:0.5 E4:0.5 E4:0.5 D4:1.5 C4:0.5 B3 A3 G3:2`),
+    harmony: chords('G:4 G:2 G:2 D7:2 G:2 D7:2 G:2 G:4 G:2 G:2 D7:2 G:2 D7:2 G:2 D7:4 G:2 D:2 G:2 Em:2 A7:2 D7:2 G:4 G:2 G:2 C:2 G:2 D7:2 G:2'),
+  },
+  // The Blue Danube (Johann Strauss II, 1866), the waltz the New Year comes in on: riding the northern lights
+  danube: {
+    bpm: 186, beatsPerBar: 3, lead: 'celesta', bells: false, pad: 0.75, bass: 'waltz', pickup: 1,
+    melody: seq(`D4 D4 F#4 A4 A4 A5 A5 r F#5 F#5 r r D4 D4 F#4 A4 A4 A5 A5 r G5 G5 r r C#4
+                 C#4 E4 B4 B4 B5 B5 r G5 G5 r r C#4 C#4 E4 B4 B4 B5 B5 r F#5 F#5 r r D4
+                 D4 F#4 A4 D5 D6 D6 r A5 A5 r r D4 D4 F#4 A4 D5 D6 D6 r B5 B5 r r E4
+                 E4 G4 B4 B4:3 r G#4 A4 F#5:3 F#5 D4 F#4 F#4:2 E4 B4:2 A4 D4:2`),
+    harmony: chords('D:12 D:6 A7:6 A7:12 A7:6 D:6 D:12 D:6 G:6 Em:6 A7:3 D:3 D:3 Em:3 A7:3 D:3'),
+  },
+  // the Infernal Galop from Orpheus in the Underworld (Jacques Offenbach, 1858), everybody's favourite
+  // can-can: down the bottle, through the clock and off the mountain
+  galop: {
+    bpm: 150, lead: 'glock', bells: true, pad: 0.4, bass: 'walk',
+    melody: seq(`C4:2 D4:0.5 F4:0.5 E4:0.5 D4:0.5 G4 G4 G4:0.5 A4:0.5 E4:0.5 F4:0.5 D4 D4 D4:0.5 F4:0.5 E4:0.5 D4:0.5 C4:0.5 C5:0.5 B4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:0.5 D4:0.5
+                 C4:2 D4:0.5 F4:0.5 E4:0.5 D4:0.5 G4 G4 G4:0.5 A4:0.5 E4:0.5 F4:0.5 D4 D4 D4:0.5 F4:0.5 E4:0.5 D4:0.5 C4:0.5 G4:0.5 D4:0.5 E4:0.5 C4 r`),
+    harmony: chords('C:2 G7:2 C:2 C:2 G7:2 G7:2 C:2 G7:2 C:2 G7:2 C:2 C:2 G7:2 G7:2 C:1 G7:1 C:2'),
+  },
+  // Auld Lang Syne (Scottish; Robert Burns's words, 1788, this tune 1799): midnight
+  auld: {
+    bpm: 104, lead: 'glock', bells: true, pad: 0.8, pickup: 1,
+    melody: seq(`D4 G4:1.5 G4:0.5 G4 B4 A4:1.5 G4:0.5 A4 B4 G4:1.5 G4:0.5 B4 D5 E5:3 E5
+                 D5:1.5 B4:0.5 B4 G4 A4:1.5 G4:0.5 A4 B4 G4:1.5 E4:0.5 E4 D4 G4:3 E5
+                 D5:1.5 B4:0.5 B4 G4 A4:1.5 G4:0.5 A4 E5 D5:1.5 B4:0.5 B4 D5 E5:3 G5
+                 D5:1.5 B4:0.5 B4 G4 A4:1.5 G4:0.5 A4 B4 G4:1.5 E4:0.5 E4 D4 G4:3`),
+    harmony: chords('G:4 D7:4 G:4 C:4 G:4 D7:4 Em:2 D7:2 G:4 G:4 D7:4 G:4 C:4 G:4 D7:4 Em:2 D7:2 G:4'),
+  },
   // Silent Night (1818): the end of the night
   silent: {
     bpm: 84, beatsPerBar: 3, lead: 'musicbox', bells: false, pad: 0.7,
@@ -199,6 +235,10 @@ export function musicTick() {
     // one beat
     const c = M.curChord, root = 36 + c.root + key;
     if (song.bass === 'walk') { const steps = [0, c.q[2], c.q[1], c.q[2]]; INST.bass(ctx, mainG, hz(root + steps[M.bassStep % 4]), M.harT, spb(), 1); }
+    else if (song.bass === 'waltz') { // oom-pah-pah: the bass on one, the strings on two and three
+      if (M.bassStep % 3 === 0) INST.bass(ctx, mainG, hz(root), M.harT, spb() * 1.4, 1);
+      else for (const iv of [c.q[1], c.q[2]]) INST.pizz(ctx, mainG, hz(root + 24 + iv), M.harT, spb() * 0.5, 0.4);
+    }
     else if (song.bass === 'pedal') { if (M.bassStep === 0) INST.bass(ctx, mainG, hz(root), M.harT, c.beats * spb(), 0.8); }
     else if (M.bassStep % 2 === 0) INST.bass(ctx, mainG, hz(root), M.harT, spb() * 2, 0.9);
     if (song.bells) { INST.shaker(ctx, mainG, null, M.harT, M.bassStep % 2 ? 0.7 : 1); INST.shaker(ctx, mainG, null, M.harT + spb() / 2, 0.45); }
