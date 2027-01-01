@@ -1,6 +1,7 @@
 // noralindsey.com: serves the website's files exactly as before, plus a few small
 // extras: the relay that lets people play NUBBINS online (and the same relay, in
-// rooms of its own, for Christmas Dash sleighs flying together: SleighRoom), the
+// rooms of its own, for Christmas Dash sleighs flying together, SleighRoom, and
+// for Space Race, RaceRoom), the
 // charades rooms (CharadesRoom, further down), and the Slap Happy relay between
 // the big screen and the team phones (worker/slaphappy.js).
 //
@@ -25,6 +26,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/nubbins-online/')) return online(request, env, url);
     if (url.pathname.startsWith('/christmasdash-online/')) return sleighOnline(request, env, url);
+    if (url.pathname.startsWith('/spacerace-online/')) return raceOnline(request, env, url);
     if (url.pathname.startsWith('/charades-online/')) return charadesOnline(request, env, url);
     if (url.pathname.startsWith('/slaphappy-online/')) return slapOnline(request, env, url, CODE);
     return env.ASSETS.fetch(request);
@@ -50,6 +52,17 @@ function sleighOnline(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('This address is for the game to talk to.', { status: 426 });
   const id = env.SLEIGH_ROOMS.idFromName(parts[2]);
   return env.SLEIGH_ROOMS.get(id).fetch(request);
+}
+
+// Space Race: up to four cars in a race together. The same relay again, in rooms
+// of its own.
+function raceOnline(request, env, url) {
+  const parts = url.pathname.split('/').filter(Boolean); // ['spacerace-online', 'room2', 'ABCD']
+  if (parts[1] === 'ping') return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
+  if (parts[1] !== 'room2' || !CODE.test(parts[2] || '')) return new Response('Not found', { status: 404 });
+  if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('This address is for the game to talk to.', { status: 426 });
+  const id = env.RACE_ROOMS.idFromName(parts[2]);
+  return env.RACE_ROOMS.get(id).fetch(request);
 }
 
 const rid = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -166,6 +179,9 @@ export class NubbinsRoom {
 
 // Christmas Dash rooms behave exactly like NUBBINS rooms
 export class SleighRoom extends NubbinsRoom {}
+
+// and so do Space Race rooms
+export class RaceRoom extends NubbinsRoom {}
 
 // ======================================================================
 // Charades rooms
