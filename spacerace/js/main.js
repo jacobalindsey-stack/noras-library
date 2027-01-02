@@ -1,4 +1,5 @@
 // Space Race: the title, the map, the workshop, races, and the loop that runs it all.
+import './nozoom.js';
 import { Gfx, U } from './gfx.js';
 import { $, el, clamp, isTouch, fmtT, num, ORD, damp, rnd } from './util.js';
 import { textSVG } from './font.js';
