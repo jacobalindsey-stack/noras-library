@@ -36,6 +36,33 @@ in full as the test before the rest.
   small and lets go of them once drawn. A view is 40-110 draws and up to 270
   thousand triangles; asteroids far off use their plain versions (`ast0_`).
 
+## What stands out
+Jacob (Jan 2 2027, third round): too much clutter; targets and rocks must stand out.
+Brightness and colour now mean something, so keep to this:
+- **Purple** glows: rocks. **Orange** glows: boosts (pads, rings, express lanes).
+  **White**: cars. **Gold**: the sight. **Red**: about to hit you, and nothing else
+  (the missile lock is the one exception).
+- **Scenery is quiet.** Every piece of road, sign and hoop goes through `quiet()` in
+  `gfx.js`: pulled towards one colour for the stretch (`uTone`) and turned down
+  (`uQuiet`, set in `World.mood()`). `piece(..., look)` picks how quiet: `scene`, `half`
+  (mouths and signs), `cage` (lanes) or `''` (bright: lane mouths, launch, finish).
+  Rocks and traffic use `calm`. The sun and planets step back where there's dodging.
+- `heat()` in `show.js` works out what's on the path you're steering, up to 2.9 seconds
+  out, and turns it red. In a highway `warnRoad()` puts three red chevrons ahead,
+  pointing the quickest way past, because you can't see round a bend.
+- Only who you're chasing has a name tag. Changes of place jump the big number at the
+  top left, and messages sit at the top. Nothing goes over the road.
+- Lettering is Chakra Petch (Jacob asked for cooler fonts), slanted for anything short.
+  The title is `font.js` and he likes it: leave it alone.
+
+## Pace
+Jacob: no time to react. Measured, most things could be seen for only about a second
+before you reached them. `vk` in `track.js` sets the pace of each kind of road: open space
+0.72, highways 1.1, warp 1.42. Boosts are gentler in space too, driving onto a highway
+gives a surge, and the nose turns further in space so slower doesn't mean clumsier. Easy
+is 10% slower for everyone, Hard 6% faster (`PACE` in `race.js`). A trip is about 115
+seconds on Normal. Best times from before have no `pace: 2` and are ignored.
+
 ## How a race works
 - Every car is at (s, x, y) on the course's centre line. In open space you fly.
   In a highway the wall pulls you in and you drive all the way round it.
@@ -46,7 +73,9 @@ in full as the test before the rest.
   you off the wall to cross to the other side. Side lanes (`lanes` in `course.js`,
   `cage()` in `race.js`): orange express lanes are quick, purple rock lanes pay.
   `put()` keeps solid things out of lanes.
-- **Boost is one tap, one burst** (`burn()`): three charges, never a hold.
+- **Boost is one tap, one burst** (`burn()`): three charges, never a hold. The meter is a
+  ring in three parts round the button (in the row at the bottom on a computer). A part
+  blinks as it fills, and the whole button flashes when all three are ready.
 - **Blasters** (`aim()`, `fire()`): hold for about ten shots a second. The sight
   grabs what is near where you point and bolts bend a little towards it. A dozen
   hits rattle a rival: it costs them a wobble, never damage.
@@ -95,7 +124,8 @@ plain node (give it a stub `document`), which is how the balance was measured.
 Jacob took it off on Jan 2 2027 until it is fully ready; it stays live at
 noralindsey.com/spacerace/ for testing. When he says go: put this entry back at the
 end of the list in `games.js` with that day's date in `made` (drop `updated`), and
-take the `robots` line out of `index.html`. Its two pictures are in `previews/`.
+take the `robots` line out of `index.html`. Its two pictures are in `previews/`
+(from before the third round: take new ones).
 
 ```js
   {

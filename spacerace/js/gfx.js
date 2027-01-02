@@ -28,6 +28,9 @@ export const U = {
   uFillC: { value: V(0.2, 0.3, 0.46) },  // the cool light on the side away from the sun
   uAmbC: { value: V(0.3, 0.32, 0.38) },  // light from everywhere
   uHaze: { value: V(0, 0, 0) },          // what the distance fades into
+  uTone: { value: V(1, 1, 1) },          // the one colour a stretch of scenery settles into
+  uQuiet: { value: new THREE.Vector2(0.8, 0.6) }, // how far scenery settles into it, and how bright it stays
+  uHotC: { value: V(1.0, 0.2, 0.13) },   // the red of a thing you are about to hit
   uBand: { value: new THREE.Vector2(0, 0) }, // tunnel lights sliding over the paintwork: where they are, how strong
 };
 const LIGHT_GLSL = `
@@ -50,15 +53,20 @@ void dissolve(){ if (vF < bayer(gl_FragCoord.xy)) discard; }`;
 // Solid facets. Sun on one side, cool light on the other, a little light from
 // the camera so nothing you face is ever black, a lit rim against space, and a
 // shine for paint, glass and chrome. aM = (how shiny, how much it glows by itself).
+// quiet: scenery is pulled towards one colour and turned down, so what you need to see stands out.
+// Heat (0-1) rides in a spare corner of each copy's matrix and turns it red.
+const LOUD = { value: new THREE.Vector2(0, 1) };
+const QUIET = 'uniform vec2 uQ; uniform vec3 uTone, uHotC; vec3 quiet(vec3 c){ return mix(c, dot(c, vec3(0.3, 0.59, 0.11)) * uTone, uQ.x) * uQ.y; }';
+const HEAT = 'mat4 im = instanceMatrix; vHot = im[0][3]; im[0][3] = 0.0; m = m * im;';
 function fillMat(o = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { uL: o.uL || U.uL, uLC: o.uLC || U.uLC, uSun: o.uSun || U.uSun, uKeyC: o.uKeyC || U.uKeyC, uFillC: o.uFillC || U.uFillC, uAmbC: o.uAmbC || U.uAmbC, uHaze: o.far ? { value: V() } : U.uHaze, uBand: o.uBand || U.uBand, uFar: o.far ? { value: 1e9 } : U.uFar, uDim: o.dim || U.uDim, uTint: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: o.amb ?? 1 }, uLit: { value: o.lit ?? 1 }, uRim: { value: o.rim ?? 1 }, uNeon: { value: o.neon ?? 0 }, uRimC: { value: new THREE.Color(o.rimC || '#8fb4e6') } },
-    vertexShader: `attribute vec3 color; attribute vec2 aM; uniform vec3 uTint; uniform float uLit; varying vec3 vC, vN, vR, vG; varying vec2 vM; varying float vF; ${LIGHT_GLSL}
+    uniforms: { uL: o.uL || U.uL, uLC: o.uLC || U.uLC, uSun: o.uSun || U.uSun, uKeyC: o.uKeyC || U.uKeyC, uFillC: o.uFillC || U.uFillC, uAmbC: o.uAmbC || U.uAmbC, uHaze: o.far ? { value: V() } : U.uHaze, uBand: o.uBand || U.uBand, uFar: o.far ? { value: 1e9 } : U.uFar, uDim: o.dim || U.uDim, uTint: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: o.amb ?? 1 }, uQ: o.quiet || LOUD, uTone: U.uTone, uHotC: U.uHotC, uLit: { value: o.lit ?? 1 }, uRim: { value: o.rim ?? 1 }, uNeon: { value: o.neon ?? 0 }, uRimC: { value: new THREE.Color(o.rimC || '#8fb4e6') } },
+    vertexShader: `attribute vec3 color; attribute vec2 aM; uniform vec3 uTint; uniform float uLit; varying vec3 vC, vN, vR, vG; varying vec2 vM; varying float vF, vHot; ${LIGHT_GLSL}
       void main(){
-        mat4 m = modelMatrix;
+        mat4 m = modelMatrix; vHot = 0.0;
         vec3 tint = uTint;
         #ifdef USE_INSTANCING
-          m = m * instanceMatrix;
+          ${HEAT}
         #endif
         #ifdef USE_INSTANCING_COLOR
           tint *= instanceColor;
@@ -71,7 +79,7 @@ function fillMat(o = {}) {
         vF = clamp((uFar - d) / (uFar * 0.3), 0.0, 1.0);
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: `uniform vec3 uSun, uKeyC, uFillC, uAmbC, uHaze, uRimC; uniform vec2 uBand; uniform float uAmb, uRim, uNeon, uFar, uDim; varying vec3 vC, vN, vR, vG; varying vec2 vM; ${DITHER}
+    fragmentShader: `uniform vec3 uSun, uKeyC, uFillC, uAmbC, uHaze, uRimC; uniform vec2 uBand; uniform float uAmb, uRim, uNeon, uFar, uDim; varying vec3 vC, vN, vR, vG; varying vec2 vM; varying float vHot; ${QUIET} ${DITHER}
       void main(){
         dissolve();
         float dist = length(vR); vec3 v = vR / max(dist, 1e-4), n = normalize(vN), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -89,6 +97,7 @@ function fillMat(o = {}) {
           c += vM.x * (1.0 - uNeon * 0.55) * (sky * (0.16 + 0.84 * e3) + uKeyC * step(0.0, s) * (p64 * 0.9 + p16 * 0.16));
         }
         c = mix(c, vC * 1.08, vM.y); float hi = max(c.r, max(c.g, c.b)); if (hi > 0.8) c *= (0.8 + (hi - 0.8) * 0.45) / hi; // bright paint stays paint
+        c = quiet(c); c = mix(c, c * 0.72 + uHotC * (0.07 + 0.9 * e * e), vHot);
         float f = clamp(dist / uFar, 0.0, 1.0); c = mix(c, uHaze, f * f * 0.85 + 0.15 * f);
         gl_FragColor = vec4(c * uDim, 1.0);
       }`,
@@ -115,12 +124,12 @@ vec4 ribbon(vec3 a, vec3 b, float end, float side, float w){
 }`;
 function lineMat(o = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { uL: o.uL || U.uL, uLC: o.uLC || U.uLC, uRes: U.uRes, uPx: U.uPx, uFar: o.far ? { value: 1e9 } : U.uFar, uDim: o.dim || U.uDim, uTint: { value: new THREE.Color(1, 1, 1) }, uW: { value: o.w ?? 1 }, uNear: { value: o.near ?? 24 }, uLit: { value: o.lit ?? 1 }, uIn: { value: o.inner ?? 0.5 }, uEdge: { value: o.edge ?? 1.12 }, uFine: { value: o.fine ?? 0 } },
-    vertexShader: `attribute vec3 color, aB, aN1, aN2; attribute vec4 aP; uniform vec3 uTint; uniform float uW, uNear, uLit, uIn, uEdge, uFine; varying vec3 vC; varying float vF; ${LIGHT_GLSL} ${RIBBON}
+    uniforms: { uL: o.uL || U.uL, uLC: o.uLC || U.uLC, uRes: U.uRes, uPx: U.uPx, uFar: o.far ? { value: 1e9 } : U.uFar, uDim: o.dim || U.uDim, uTint: { value: new THREE.Color(1, 1, 1) }, uW: { value: o.w ?? 1 }, uNear: { value: o.near ?? 24 }, uLit: { value: o.lit ?? 1 }, uQ: o.quiet || LOUD, uTone: U.uTone, uHotC: U.uHotC, uIn: { value: o.inner ?? 0.5 }, uEdge: { value: o.edge ?? 1.12 }, uFine: { value: o.fine ?? 0 } },
+    vertexShader: `attribute vec3 color, aB, aN1, aN2; attribute vec4 aP; uniform vec3 uTint; uniform float uW, uNear, uLit, uIn, uEdge, uFine; varying vec3 vC; varying float vF; ${QUIET} ${LIGHT_GLSL} ${RIBBON}
       void main(){
-        mat4 m = modelMatrix; vec3 tint = uTint;
+        mat4 m = modelMatrix; vec3 tint = uTint; float vHot = 0.0;
         #ifdef USE_INSTANCING
-          m = m * instanceMatrix;
+          ${HEAT}
         #endif
         #ifdef USE_INSTANCING_COLOR
           tint *= instanceColor;
@@ -139,6 +148,7 @@ function lineMat(o = {}) {
         vec3 c = color * tint * mix(uIn, uEdge, edge);
         c += uLit * glowAt(mid, vec3(0.0), 1.0) * (color * 0.9 + 0.08);
         if (uFine > 0.0) { float big = clamp(uFine * projectionMatrix[1][1] / dist, 0.0, 1.0), wt = aP.w / 32.0; c *= mix(big * mix(big, 1.0, 0.45), mix(0.95, 1.0, big), smoothstep(0.6, 1.05, wt)); w *= mix(0.8, 1.0, big); } // small on the screen: fine lines fade and the outline leads
+        c = mix(quiet(c), uHotC * 1.9, vHot * (0.25 + 0.75 * edge)); w *= 1.0 + vHot * edge * 1.1;
         float thin = min(1.0, w); w = max(w, 1.0);
         vC = c * mix(0.25, 1.0, vF) * uDim * thin;
         gl_Position = ribbon((viewMatrix * vec4(wa, 1.0)).xyz, (viewMatrix * vec4(wb, 1.0)).xyz, aP.y, aP.x, w);
@@ -148,7 +158,9 @@ function lineMat(o = {}) {
   });
 }
 // cars out on the road: small on the screen and full of lines, so theirs are finer and take less light
-export const MAT = { carFill: fillMat({ lit: 0.3, rim: 1.2, neon: 0.6 }), carLine: lineMat({ lit: 0.16, inner: 0.78, edge: 1.5, w: 1.0, near: 15, fine: 6.5 }), fill: fillMat(), line: lineMat(), farFill: fillMat({ far: true, amb: 0.3, dim: U.uFarDim, lit: 0 }), farLine: lineMat({ far: true, near: 2600, dim: U.uFarDim }), newFill: fillMat, newLine: lineMat };
+// scene = the road, signs and hoops. half = scenery that is also a signpost (the mouths of highways and lanes). calm = rocks and traffic.
+const Q = (a, b) => ({ value: new THREE.Vector2(a, b) }), HALF = Q(0.4, 0.66), CALM = Q(0.5, 0.86), CAGE = Q(0.5, 0.38);
+export const MAT = { sceneFill: fillMat({ quiet: U.uQuiet }), sceneLine: lineMat({ quiet: U.uQuiet, inner: 0.3, edge: 0.95, w: 0.85 }), halfFill: fillMat({ quiet: HALF }), halfLine: lineMat({ quiet: HALF, inner: 0.4 }), cageFill: fillMat({ quiet: CAGE }), cageLine: lineMat({ quiet: CAGE, inner: 0.3, edge: 1 }), calmFill: fillMat({ quiet: CALM }), calmLine: lineMat({ quiet: CALM, inner: 0.4 }), carFill: fillMat({ lit: 0.3, rim: 1.2, neon: 0.6 }), carLine: lineMat({ lit: 0.16, inner: 0.78, edge: 1.5, w: 1.0, near: 15, fine: 6.5 }), fill: fillMat(), line: lineMat(), farFill: fillMat({ far: true, amb: 0.3, dim: U.uFarDim, lit: 0 }), farLine: lineMat({ far: true, near: 2600, dim: U.uFarDim }), newFill: fillMat, newLine: lineMat };
 
 // ------------------------------------------------------------------ the shape builder
 // Facets go in with a line colour; the fill is worked out from it (dimmer and a
@@ -250,7 +262,7 @@ export class Flock {
     });
   }
   begin() { this.n = 0; }
-  put(m, r = 1, g = 1, b = 1) { if (this.n >= this.max) return; m.toArray(this.mat.array, this.n * 16); const i = this.n * 3, c = this.col.array; c[i] = r; c[i + 1] = g; c[i + 2] = b; this.n++; }
+  put(m, r = 1, g = 1, b = 1, hot = 0) { if (this.n >= this.max) return; m.toArray(this.mat.array, this.n * 16); this.mat.array[this.n * 16 + 3] = hot; const i = this.n * 3, c = this.col.array; c[i] = r; c[i + 1] = g; c[i + 2] = b; this.n++; }
   end() {
     for (const p of this.parts) { p.count = this.n; p.visible = this.n > 0; }
     if (this.n) { for (const [a, k] of [[this.mat, 16], [this.col, 3]]) { a.clearUpdateRanges && a.clearUpdateRanges(); a.addUpdateRange && a.addUpdateRange(0, this.n * k); a.needsUpdate = true; } }
@@ -281,6 +293,23 @@ export class Lines {
   seg(ax, ay, az, bx, by, bz, r, g, b, w) { const n = this.n; if (n >= this.max) return; const A = this.A.array, B = this.B.array, C = this.C.array, i = n * 3, j = n * 4; A[i] = ax; A[i + 1] = ay; A[i + 2] = az; B[i] = bx; B[i + 1] = by; B[i + 2] = bz; C[j] = r; C[j + 1] = g; C[j + 2] = b; C[j + 3] = w; this.n++; }
   vv(a, b, c, k, w) { this.seg(a.x, a.y, a.z, b.x, b.y, b.z, c.r * k, c.g * k, c.b * k, w); }
   end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const [a, k] of [[this.A, 3], [this.B, 3], [this.C, 4]]) { a.clearUpdateRanges && a.clearUpdateRanges(); a.addUpdateRange && a.addUpdateRange(0, this.n * k); a.needsUpdate = true; } }
+}
+
+// soft round glows: what marks a thing worth having from far off. They never get smaller than a few pixels.
+export class Glows {
+  constructor(scene, max) {
+    const g = new THREE.InstancedBufferGeometry(); this.max = max; this.n = 0; g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]);
+    const mk = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }; this.P = mk('iP', 4); this.C = mk('iC', 3); this.g = g;
+    const m = this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uRes: U.uRes, uPx: U.uPx, uFar: U.uFar },
+      vertexShader: `attribute vec4 iP; attribute vec3 iC; uniform vec2 uRes; uniform float uPx, uFar; varying vec2 vU; varying vec3 vC;
+        void main(){ vec4 p = viewMatrix * vec4(iP.xyz, 1.0); float d = max(0.5, -p.z), px = iP.w * projectionMatrix[1][1] * uRes.y * 0.5 / d, q = clamp(px, 4.0 * uPx, uRes.y * 0.16);
+          vU = position.xy; vC = iC * clamp((uFar - d) / (uFar * 0.4), 0.0, 1.0) * clamp((d - 4.0) / 14.0, 0.0, 1.0); gl_Position = projectionMatrix * p; gl_Position.xy += position.xy * q / (uRes * 0.5) * gl_Position.w; }`,
+      fragmentShader: 'varying vec2 vU; varying vec3 vC; void main(){ float r = length(vU), k = max(0.0, 1.0 - r); gl_FragColor = vec4(vC * (k * k * 0.75 + 0.5 * smoothstep(0.3, 0.0, r)), 1.0); }',
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); m.frustumCulled = false; m.renderOrder = 4; scene.add(m);
+  }
+  begin() { this.n = 0; }
+  put(p, r, c, k = 1) { const n = this.n; if (n >= this.max) return; const P = this.P.array, C = this.C.array; P[n * 4] = p.x; P[n * 4 + 1] = p.y; P[n * 4 + 2] = p.z; P[n * 4 + 3] = r; C[n * 3] = c.r * k; C[n * 3 + 1] = c.g * k; C[n * 3 + 2] = c.b * k; this.n++; }
+  end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const [a, k] of [[this.P, 4], [this.C, 3]]) { a.clearUpdateRanges && a.clearUpdateRanges(); a.addUpdateRange && a.addUpdateRange(0, this.n * k); a.needsUpdate = true; } }
 }
 
 // the few lights that matter most this frame

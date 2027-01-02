@@ -76,10 +76,11 @@ function makePlanet(name, R) {
   }
   g.add(p.mesh({ fillMat: MAT.farFill, lineMat: MAT.farLine, crease: 0.99999 })); if (name === 'venus') g.add(halo(R, 1.075, '#ffb45a', 0.85)); else if (name === 'mercury') g.add(halo(R, 1.035, '#7fb8ff', 0.45)); g.R = R; return g;
 }
+const SUN = { value: new THREE.Vector2(0.3, 0.72) }; // it must never outshine a boost ring
 function makeSun(R) {
   const p = new Poly(); p.fillK = 1; p.gloss = 0; p.ball(R, 15, '#ffcf70', { sm: true, cf: v => { const u = v.clone().divideScalar(R), n = fbm(u.x * 6, u.y * 6, u.z * 6), m = noise(u.x * 19, u.y * 19, u.z * 19); return ramp(['#b8340e', '#f06a18', '#ff9428', '#ffc050', '#ffe49a'], n * 1.7 - 0.45 + (m - 0.5) * 0.4); } });
   const r = rng(6); for (let k = 0; k < 9; k++) { const c = V(r() - 0.5, (r() - 0.5) * 0.7, r() - 0.5).normalize(), x = V(-c.z, 0, c.x).normalize(), y = V().crossVectors(c, x), s = R * (0.03 + r() * 0.05), q = (a, d) => V().copy(c).multiplyScalar(R).addScaledVector(x, Math.cos(a) * d * 1.5).addScaledVector(y, Math.sin(a) * d).normalize().multiplyScalar(R * 1.006); p.face(Array.from({ length: 10 }, (_, i) => q(i / 10 * TAU, s)), '#a83410', { line: false, k: 0.9 }); p.face(Array.from({ length: 10 }, (_, i) => q(i / 10 * TAU, s * 0.55).multiplyScalar(1.003)), '#5a1a0a', { line: false, k: 0.9 }); }
-  const g = new THREE.Group(), m = p.mesh({ fillMat: MAT.newFill({ far: true, lit: 0, rim: 0, dim: U.uFarDim }), lineMat: MAT.newLine({ far: true, near: 6000, dim: U.uFarDim }) }); g.add(m, halo(R, 1.16, '#ffa040', 0.7), halo(R, 1.9, '#ff7a28', 0.3)); g.ball = m; g.R = R; return g;
+  const g = new THREE.Group(), m = p.mesh({ fillMat: MAT.newFill({ far: true, lit: 0, rim: 0, dim: U.uFarDim, quiet: SUN }), lineMat: MAT.newLine({ far: true, near: 6000, dim: U.uFarDim, quiet: SUN }) }); g.add(m, halo(R, 1.16, '#e08a48', 0.45), halo(R, 1.9, '#c8683a', 0.2)); g.ball = m; g.R = R; return g;
 }
 
 // ------------------------------------------------------------------ rocks

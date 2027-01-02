@@ -80,7 +80,7 @@ class Layer {
   // on the wall of a tunnel: angle a round it (0 = the floor), h above the surface
   wall(t, s, a, h, r, e) { const R = this.T.at(s).R - h; return this.put(t, s, Math.sin(a) * R, -Math.cos(a) * R, r, { a, h, ...e }); }
   rocks(s0, n, gap, f) { for (let i = 0; i < n; i++) { const s = s0 + i * gap, q = f(i, i / Math.max(1, n - 1)); if (q.a !== undefined) this.wall('rock', s, q.a, q.h ?? 1.6, 1.1); else this.put('rock', s, q.x, q.y, 1.1); } }
-  field(s0, s1, gap, f) { for (let s = s0; s < s1; s += gap * (0.7 + 0.6 * this.R()) * (this.T.at(s).T < 0.5 ? 0.55 : 1)) f(s); } // open space is big, so more of everything
+  field(s0, s1, gap, f) { for (let s = s0; s < s1; s += gap * (0.7 + 0.6 * this.R()) * (this.T.at(s).T < 0.5 ? 0.66 : 1)) f(s); } // open space is big, so more of everything
   inLane(q) { // what a lane has in it
     const R = this.R, at = (t, s, r, e = {}, a = 0, d = 0) => { const [x, y] = laneAt(q, s); return this.put(t, s, x + Math.sin(a) * d, y - Math.cos(a) * d, r, { ...e, raw: 1 }); };
     if (q.k === 'fast') { for (let s = q.a + 50; s < q.b - 60; s += 200) at('ring', s, 9); for (let s = q.a + 130; s < q.b - 60; s += 100) { const big = R() < 0.4; const a = R() * TAU, o = this.ast(s, 0, 0, 0, 1), [x, y] = laneAt(q, s); o.x = x + Math.sin(a) * 4.5; o.y = y - Math.cos(a) * 4.5; o.r = big ? 4 : 2.8; o.hp = big ? 2 : 1; o.dx = o.dy = 0.6; } }

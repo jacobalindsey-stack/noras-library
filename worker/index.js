@@ -57,9 +57,9 @@ function sleighOnline(request, env, url) {
 // Space Race: up to four cars in a race together. The same relay again, in rooms
 // of its own.
 function raceOnline(request, env, url) {
-  const parts = url.pathname.split('/').filter(Boolean); // ['spacerace-online', 'room3', 'ABCD']; room2 is the first version, which is told to reload
+  const parts = url.pathname.split('/').filter(Boolean); // ['spacerace-online', 'room4', 'ABCD']; room2 and room3 are earlier versions, which are told to reload
   if (parts[1] === 'ping') return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
-  if ((parts[1] !== 'room2' && parts[1] !== 'room3') || !CODE.test(parts[2] || '')) return new Response('Not found', { status: 404 });
+  if ((!/^room[234]$/.test(parts[1])) || !CODE.test(parts[2] || '')) return new Response('Not found', { status: 404 });
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('This address is for the game to talk to.', { status: 426 });
   const id = env.RACE_ROOMS.idFromName(parts[2]);
   return env.RACE_ROOMS.get(id).fetch(request);
@@ -100,7 +100,7 @@ export class NubbinsRoom {
       return new Response(null, { status: 101, webSocket: client });
     };
     const [, game, kind] = url.pathname.split('/');
-    if (kind !== (game === 'spacerace-online' ? 'room3' : 'room2')) return fail('old'); // an old copy of the game: it needs a reload
+    if (kind !== (game === 'spacerace-online' ? 'room4' : 'room2')) return fail('old'); // an old copy of the game: it needs a reload
 
     let seat, token;
     if (q.has('token')) {

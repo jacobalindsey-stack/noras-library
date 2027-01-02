@@ -15,6 +15,7 @@ const PI = Math.PI;
 export const PLACE_PTS = [1500, 900, 500, 300];
 export const wedge = (x, y) => Math.floor(((Math.atan2(x, -y) + TAU + PI / 8) % TAU) / (PI / 4)) % 8; // which eighth of the tunnel
 const WEAPON_V = 1250, SOFT = new Set(['ast', 'sat', 'car', 'comet', 'tooth', 'spire']); // SOFT: what a blaster can break
+const PACE = [0.9, 1, 1.06]; // Easy is slower for everyone, so there's more time to think
 export const CHARGE = 100 / 3; // one tap of boost: a third of the tank, all in one go
 
 export class Car {
@@ -86,11 +87,11 @@ export class Race {
     // ---- speed
     c.padT = Math.max(0, c.padT - dt); c.launchT = Math.max(0, c.launchT - dt); c.hitT = Math.max(0, c.hitT - dt); c.spin = Math.max(0, c.spin - dt); c.mCool = Math.max(0, c.mCool - dt);
     this.burn(c, dt);
-    let top = tn.top * F.vk * (c.band || 1) + c.draft * 16, acc = tn.acc; if (c.boost) { top += tn.boost; acc *= 2.1; } if (c.padT > 0) { top += 62; acc *= 3.4; } if (c.launchT > 0) { top = 380; acc = 260; } if (c.lane && c.lane.k === 'fast') top += 30; const e0 = Math.hypot(c.x, c.y), air = T * smooth((F.R - 2.6 - e0) / 8); top *= 1 - 0.1 * air; if (c.done) { top = 110; } // the wall is the fast place to be
-    if (c.v < top) c.v = Math.min(top, c.v + acc * clamp((top - c.v) / 46, 0.06, 1) * dt); else c.v += (top - c.v) * (c.done ? 0.9 : 1.15) * dt;
+    const pk = lerp(0.74, 1, T); let top = tn.top * F.vk * PACE[this.o.diff ?? 1] * (c.band || 1) + c.draft * 16 * pk, acc = tn.acc; if (c.boost) { top += tn.boost * pk; acc *= 2.1; } if (c.padT > 0) { top += 62 * pk; acc *= 3.4; } if (T > 0.5 && !c.inT && c.v > 60) { c.padT = Math.max(c.padT, 0.9); if (c === this.me) { S.pad(true); this.tell('pad'); } } c.inT = T > 0.5; // the on-ramp: a highway pulls you up to speed if (c.launchT > 0) { top = 380; acc = 260; } if (c.lane && c.lane.k === 'fast') top += 26; const e0 = Math.hypot(c.x, c.y), air = T * smooth((F.R - 2.6 - e0) / 8); top *= 1 - 0.1 * air; if (c.done) { top = 110; } // the wall is the fast place to be
+    if (c.v < top) c.v = Math.min(top, c.v + acc * clamp((top - c.v) / 46, 0.06, 1) * dt); else c.v += (top - c.v) * (c.done ? 0.9 : lerp(1.7, 1.15, T)) * dt; // and space slows you down again
     // the nose turns and the car goes where it points. Weaving costs distance; the inside of a bend is the short way round.
     const sq = a => Math.sign(a) * Math.pow(Math.abs(a), 1.35), ix = clamp(sq(I.x) * ctl + tn.pull * Math.sin(this.t * 2.2 + c.i), -1, 1), iy = sq(I.y) * ctl;
-    c.hx = damp(c.hx, ix * lerp(0.5, 0.44, T), 9 * tn.grip, dt); c.hy = damp(c.hy, iy * lerp(0.42, 0.1, T), 9 * tn.grip, dt);
+    c.hx = damp(c.hx, ix * lerp(0.6, 0.42, T), 9 * tn.grip, dt); c.hy = damp(c.hy, iy * lerp(0.52, 0.1, T), 9 * tn.grip, dt);
     const s0 = c.s; c.s += c.v * dt * Math.cos(c.hx) * Math.cos(c.hy) / clamp(1 + F.kx * c.x - F.ky * c.y, 0.87, 1.15);
     // ---- across: up and right as the car sees them
     const [ux, uy] = c.up, [rx, ry] = c.right, pace = Math.max(c.v, 120), fx = Math.tan(c.hx) * pace, flyV = 0.9, wallV = 0.52, k = 10 * tn.grip * (c.hitT > 0 ? 0.3 : 1);
@@ -255,7 +256,7 @@ export class Race {
     const h = this.heard(q); if (h > 0.05) { S.boom(clamp(r / 7, 0.25, 1), h, 0); const near = clamp(1 - Math.abs(q.s - this.me.s) / 130, 0, 1); if (near > 0 && !rammed) { this.me.shake += near * 0.3 * clamp(r / 6, 0.3, 1); this.tell('rumble', near * 0.35); } }
     if (q.t === 'car') { if (h > 0.05) S.honk(h); this.pops = this.pops || []; this.pops.push({ p: p.clone(), v: V().copy(F.t).multiplyScalar(fast * 0.75).addScaledVector(F.u, 10), t: 0 }); } // the driver floats off in a bubble, waving
     for (let i = 0; i < (q.drop || 0); i++) this.extra.push({ t: 'rock', s: q.s, x: q.x + rnd(-2, 2), y: q.y + rnd(-2, 2), r: 1.1, fs: fast * 0.55, fx: rnd(-14, 14), fy: rnd(-14, 14), rot: rnd(6), live: true, life: 6 });
-    if (c === this.me) { const pt = rammed ? Math.round(q.pts / 2) : q.pts; this.pts.blast += pt; if (pt >= 60) this.tell('pop', '+' + pt, 1); }
+    if (c === this.me) { const pt = rammed ? Math.round(q.pts / 2) : q.pts; this.pts.blast += pt; if (pt >= 100) this.tell('pop', '+' + pt, 1); }
     if (this.net && c && c.local && q.id !== undefined) this.net.send({ t: 'k', i: q.id, c: c.i });
   }
   // ------------------------------------------------------------------ blasters and missiles

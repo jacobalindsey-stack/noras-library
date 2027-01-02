@@ -7,12 +7,13 @@ import { V, THREE } from './gfx.js';
 import { clamp, lerp, smooth } from './util.js';
 
 export const KINDS = {
-  orbit: { R: 56, T: 0, vk: 1 },
-  open: { R: 72, T: 0, vk: 1 },
-  pike: { R: 15, T: 1, vk: 1.06 },                 // the closed highway
-  half: { R: 19, T: 1, vk: 1.04, rim: 1.75 },      // open-topped: rim = how far round the walls go
-  cave: { R: 17, T: 1, vk: 1 },
-  warp: { R: 13, T: 1, vk: 1.38 },
+  // vk is the pace of each kind of road: open space is for picking your way, highways are for speed
+  orbit: { R: 56, T: 0, vk: 0.8 },
+  open: { R: 72, T: 0, vk: 0.72 },
+  pike: { R: 15, T: 1, vk: 1.1 },                 // the closed highway
+  half: { R: 19, T: 1, vk: 1.12, rim: 1.75 },      // open-topped: rim = how far round the walls go
+  cave: { R: 17, T: 1, vk: 0.92 },
+  warp: { R: 13, T: 1, vk: 1.42 },
 };
 const DS = 4, KN = Object.keys(KINDS);
 export const newFrame = () => ({ P: V(), t: V(), r: V(), u: V(), R: 42, T: 0, kx: 0, ky: 0, kind: 'open', K: KINDS.open, zone: 0, vk: 1 });

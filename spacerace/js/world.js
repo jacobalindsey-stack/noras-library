@@ -1,6 +1,6 @@
 // Space Race: building what you see along a course: the planets, the sun and
 // stars, every kind of highway, the signs, and the shape of each thing on it.
-import { THREE, V, U, Poly, Flock, Lines, dispose } from './gfx.js';
+import { THREE, V, U, Poly, Flock, Lines, Glows, MAT, dispose } from './gfx.js';
 import { newFrame } from './track.js';
 import { laneAt, paletteAt } from './course.js';
 import { clamp, lerp, rng, TAU, smooth } from './util.js';
@@ -23,10 +23,11 @@ export class World {
     this.sun = sun(C.id === 'mercury' ? 2700 : 900); const sz = T.zones.find(z => z.key === 'sun'); T.at(sz ? sz.s + 1500 : 3000, F); this.sun.position.copy(F.P).addScaledVector(F.r, sz ? 9600 : 30000).addScaledVector(F.u, 1500).addScaledVector(F.t, sz ? 3500 : 0); this.far.add(this.sun);
     T.at(0, F); U.uSun.value.copy(this.sun.position).sub(F.P).normalize();
     this.road(); this.signs(); (C.lanes || []).forEach(q => this.cage(q));
-    this.flocks = {}; for (const k in SHAPES) this.flocks[k] = new Flock(this.scene, shape(k), SHAPES[k][1]);
-    this.lines = new Lines(this.scene, 3200); this.over = new Lines(this.scene, 160, { over: true }); this.pal = new THREE.Color(); this.t = 0;
+    this.flocks = {}; for (const k in SHAPES) { const m = /^(ast|giant|sat|car|haul|tooth)/.test(k) ? 'calm' : k === 'buoy' ? 'scene' : ''; this.flocks[k] = new Flock(this.scene, shape(k), SHAPES[k][1], m ? { fillMat: MAT[m + 'Fill'], lineMat: MAT[m + 'Line'] } : {}); }
+    this.lines = new Lines(this.scene, 3200); this.over = new Lines(this.scene, 160, { over: true }); this.glows = new Glows(this.scene, 260); this.pal = new THREE.Color(); this.t = 0;
   }
-  piece(poly, s0, s1) { const g = poly.mesh({ crease: 0.99 }); g.userData = { s0, s1 }; g.matrixAutoUpdate = false; this.scene.add(g); this.chunks.push(g); return g; }
+  // look: 'scene' sits back, 'half' sits back a little, '' is bright
+  piece(poly, s0, s1, look = 'scene') { const g = poly.mesh({ crease: 0.99, ...(look ? { fillMat: MAT[look + 'Fill'], lineMat: MAT[look + 'Line'] } : {}) }); g.userData = { s0, s1 }; g.matrixAutoUpdate = false; this.scene.add(g); this.chunks.push(g); return g; }
   // ---- the road
   // one wall panel: a frame, and a plate set into it (d > 0 sunk, d < 0 raised), all facing the middle of the road
   panel(p, q, mid, c, o) {
@@ -100,7 +101,7 @@ export class World {
       for (let j = 0; j < n; j += 2) { const a = an(j), c = P(a, F.R + 2.3, -1.9); p.M = new THREE.Matrix4().makeBasis(P(a + PI / 2, 1, 0).sub(F.P), P(a, 1, 0).sub(F.P), F.t.clone()).setPosition(c); p.box(1.5, 1.1, 0.7, j % 4 ? '#8fa0b4' : '#fff0c8', { k: j % 4 ? 0.3 : 0.95, w: 0.6 }); p.home(); }
       if (dir > 0) for (let m = 1; m <= 5; m++) { const sm = s - m * 46; if (sm < 0) break; const G = T.at(sm, this.F), r = G.R + 2, h = Array.from({ length: n }, (_, j) => { const a = an(j); return V().copy(G.P).addScaledVector(G.r, Math.sin(a) * r).addScaledVector(G.u, -Math.cos(a) * r); }), gm = V().copy(G.P); for (let j = 0; j < n - (cl ? 0 : 1); j++) this.beam(p, h[j], h[(j + 1) % n], gm, 0.8, 0.7, m % 2 ? ORANGE : col, { k: j % 4 === 0 ? 0.95 : 0.4, w: 1.1 }); }
     }
-    this.piece(p, s - 240, s + 20);
+    this.piece(p, s - 240, s + 20, 'half');
   }
   // open space: lit rails either side to steer by, a marker light on a float, and a wide hoop now and then
   lane(run, hex) {
@@ -122,11 +123,11 @@ export class World {
     for (let i = 0; i <= n; i++) {
       const s = q.a + i * st, g = ring(s, q.R + 0.4), big = i % 4 === 0; for (let j = 0; j < N; j++) this.beam(p, g.v[j], g.v[(j + 1) % N], g.m, big ? 0.5 : 0.25, big ? 0.6 : 0.3, big ? '#f4ecd8' : col, { k: big ? 0.36 : 0.6, w: big ? 1.1 : 0.8 });
       if (prev) for (let j = 0; j < N; j++) { if (j % 3 === 0) this.beam(p, prev[j], g.v[j], g.m, 0.26, 0.36, col, { k: 0.8, w: 1.2 }); if (j % 3 === 1 && (i + j) % 3 !== 0) this.panel(p, [prev[j], prev[(j + 1) % N], g.v[(j + 1) % N], g.v[j]], V().addVectors(g.m, pm).multiplyScalar(0.5), soft, { k: 0.15, in: 0.1, d: 0.25, rim: col, kr: 0.3 }); }
-      prev = g.v; pm = g.m; if (i && (i % 9 === 0 || i === n)) { this.piece(p, cs, s); p = new Poly(); p.gloss = 0.3; cs = s; }
+      prev = g.v; pm = g.m; if (i && (i % 9 === 0 || i === n)) { this.piece(p, cs, s, 'cage'); p = new Poly(); p.gloss = 0.3; cs = s; }
     }
     p = new Poly(); p.gloss = 0.3; const g = ring(q.a, q.R), M = 24, P = (j, r, z) => g.at(j / M * TAU, r, z); for (let j = 0; j < M; j++) p.loft([[P(j, q.R, 0), P(j + 1, q.R, 0), P(j + 1, q.R + 2.6, -1.6), P(j, q.R + 2.6, -1.6)], [P(j, q.R, 2.4), P(j + 1, q.R, 2.4), P(j + 1, q.R + 2.6, 2.4), P(j, q.R + 2.6, 2.4)]], j % 2 ? col : '#f4ecd8', { k: j % 2 ? 0.85 : 0.4, w: 0.9 });
     for (const m of [1, 2, 3, 4]) { const h = ring(Math.max(0, q.a - m * 34), q.R + m * 1.6); p.path(h.v, m % 2 ? col : soft, 2 - m * 0.3, true); }
-    writeOn(p, q.k === 'fast' ? 'EXPRESS' : 'ROCKS', g.at(PI, q.R + 7, -1), F.r, F.u, 5, col, 2.4); this.piece(p, q.a - 150, q.a + 10);
+    writeOn(p, q.k === 'fast' ? 'EXPRESS' : 'ROCKS', g.at(PI, q.R + 7, -1), F.r, F.u, 5, col, 2.4); this.piece(p, q.a - 150, q.a + 10, '');
   }
   // the crossing's stripes, the burn hoops and the chequered finish
   marks() {
@@ -134,12 +135,12 @@ export class World {
     if (C.id === 'mercury') {
       const F = T.at(7950, newFrame()), p = new Poly(); p.fillK = 0.34; for (let i = -6; i <= 6; i++) p.loft([[at(F, i * 7 - 1.9, -8.4, -15), at(F, i * 7 + 1.9, -8.4, -15), at(F, i * 7 + 1.9, -9, -15), at(F, i * 7 - 1.9, -9, -15)], [at(F, i * 7 - 1.9, -8.4, 15), at(F, i * 7 + 1.9, -8.4, 15), at(F, i * 7 + 1.9, -9, 15), at(F, i * 7 - 1.9, -9, 15)]], '#ffffff', { k: 0.5 }); p.loft([[at(F, -49, -9, -17), at(F, 49, -9, -17), at(F, 49, -9.8, -17), at(F, -49, -9.8, -17)], [at(F, -49, -9, 17), at(F, 49, -9, 17), at(F, 49, -9.8, 17), at(F, -49, -9.8, 17)]], '#3f8c94', { k: 0.16 });
       for (const x of [-38, 38]) { p.loft([-8, 14].map(y => [at(F, x - 0.4, y, -18.4), at(F, x + 0.4, y, -18.4), at(F, x + 0.4, y, -17.6), at(F, x - 0.4, y, -17.6)]), '#dfe8f4', { k: 0.4, w: 0.9 }); const c = at(F, x, 19, -18), q = (a, r) => V().copy(c).addScaledVector(F.r, Math.cos(a) * r).addScaledVector(F.u, Math.sin(a) * r); p.face([0, 1, 2, 3].map(i => q(i * PI / 2, 6.4)), '#ffc030', { k: 0.5, w: 1.4 }); writeOn(p, 'XING', at(F, x, 18.6, -18.3), F.r, F.u, 1.9, '#20242c', 1.8); }
-      this.piece(p, 7930, 7970);
+      this.piece(p, 7930, 7970, '');
     }
     for (const s of [C.launch, C.finish]) { if (!s) continue; const fin = s === C.finish, F = T.at(s, newFrame()), p = new Poly(), n = 32, P = (i, r, z) => at(F, Math.cos(i / n * TAU) * r, Math.sin(i / n * TAU) * r, z); p.fillK = 0.3;
       for (let i = 0; i < n; i++) for (let k = 0; k < (fin ? 3 : 1); k++) { const r0 = 30 + k * 2.6, r1 = r0 + 2.4, on = (i + k) % 2 === 0; p.loft([[P(i, r0, 0), P(i + 1, r0, 0), P(i + 1, r1, 0), P(i, r1, 0)], [P(i, r0, 2.4), P(i + 1, r0, 2.4), P(i + 1, r1, 2.4), P(i, r1, 2.4)]], fin ? (on ? '#ffffff' : '#20242c') : on ? ORANGE : '#f4ecd8', { k: on ? 0.75 : fin ? 0.06 : 0.4, w: 0.8 }); }
       for (const m of [1, 2, 3]) p.path(Array.from({ length: n }, (_, i) => P(i, 30 - m * 1.3, -m * 30)), fin ? '#ffffff' : ORANGE, 1.5 - m * 0.25, true);
-      writeOn(p, fin ? 'FINISH' : 'ESCAPE BURN', at(F, 0, 25.5, -1), F.r, F.u, 4.2, fin ? '#ffffff' : ORANGE, 2); this.piece(p, s - 110, s + 10); }
+      writeOn(p, fin ? 'FINISH' : 'ESCAPE BURN', at(F, 0, 25.5, -1), F.r, F.u, 4.2, fin ? '#ffffff' : ORANGE, 2); this.piece(p, s - 110, s + 10, ''); }
   }
   signs() {
     this.marks();
@@ -150,7 +151,7 @@ export class World {
       slab(-hw, hw, -4, 4, 0, 1, '#14705c', { k: 0.34 }); slab(-hw - 0.5, hw + 0.5, 4, 4.7, -0.3, 1.3, '#f4ecd8', { k: 0.5, w: 0.8 }); slab(-hw - 0.5, hw + 0.5, -4.7, -4, -0.3, 1.3, '#f4ecd8', { k: 0.5, w: 0.8 }); for (const x of [-1, 1]) slab(x * hw - 0.5, x * hw + 0.5, -4.7, 4.7, -0.3, 1.3, '#f4ecd8', { k: 0.5, w: 0.8 });
       p.path([q(-hw + 1.2, -3, -0.1), q(hw - 1.2, -3, -0.1), q(hw - 1.2, 3, -0.1), q(-hw + 1.2, 3, -0.1)], '#dff8ec', 0.9, true); writeOn(p, txt, q(0, 0, -0.2), F.r, F.u, h, '#ffb45a', 1.9);
       for (let x = -hw + 4; x < hw - 2; x += 8) { slab(x - 0.2, x + 0.2, 4.6, 6.4, -0.2, 0.2, '#8fa0b4', { k: 0.3, w: 0.5 }); slab(x - 1.4, x + 1.4, 6, 6.6, -2, -0.2, '#fff0c8', { k: 0.95, w: 0.7 }); } for (const x of [-hw * 0.7, hw * 0.7]) { slab(x - 0.6, x + 0.6, -5, 9, 1.3, 2.4, '#8fa0b4', { k: 0.3, w: 0.8 }); slab(x - 2.4, x + 2.4, 9, 10, 0.6, 3, ORANGE, { k: 0.8 }); }
-      this.piece(p, s - 60, s + 10);
+      this.piece(p, s - 60, s + 10, 'half');
     });
   }
   // ---- every frame
@@ -163,18 +164,20 @@ export class World {
     this.pB.rotation.y += dt * 0.004; if (this.arr) this.pA.rotation.y += dt * 0.003; else this.pB.visible = s < 1150 || s > 6500;
     this.sun.ball.rotation.y += dt * 0.03; this.corona();
     const k = this.T.at(Math.max(0, s), this.F).kind; this.hush = lerp(this.hush ?? 1, k === 'cave' ? 0 : k === 'warp' ? 0.25 : 1, 1 - Math.exp(-3 * dt));
-    this.far.visible = this.hush > 0.03; U.uFarDim.value = this.hush; this.stars.dim(this.hush); this.mood(dt, s, k);
+    this.far.visible = this.hush > 0.03; { const show = k === 'orbit' ? (this.arr && s > this.arr - 400 ? 0.55 : 0.95) : k === 'half' ? 0.7 : 0.5; this.bow = lerp(this.bow ?? show, show, 1 - Math.exp(-1.2 * dt)); } // planets and the sun are for looking at where there's little to dodge; elsewhere they step back
+    U.uFarDim.value = this.hush * this.bow; this.stars.dim(this.hush * lerp(0.62, 0.9, this.bow)); this.mood(dt, s, k);
   }
   // the light of each stretch: what the sun, the shade and the distance are coloured
   mood(dt, s, k) {
     const c = paletteAt(this.C, s + 120, this.pal), in_ = k === 'cave' ? 1 : k === 'pike' ? 0.7 : k === 'warp' ? 0.85 : k === 'half' ? 0.12 : 0, e = 1 - Math.exp(-2.5 * dt), T = clamp(this.F.T, 0, 1), half = k === 'half'; this.inn = lerp(this.inn ?? in_, in_, e); const n = this.inn, near = this.C.id === 'mercury' ? clamp(1 - Math.abs(s - 10200) / 2600, 0, 1) : 0;
     _v.set(1.0 + near * 0.1, 0.93 - near * 0.03, 0.82 - near * 0.2).multiplyScalar(1 - 0.5 * n); U.uKeyC.value.copy(_v);
     U.uFillC.value.set(0.2, 0.31, 0.5).multiplyScalar(1 - 0.35 * n); U.uAmbC.value.set(lerp(0.3, 0.3 + c.r * 0.42, 0.3 + 0.7 * n), lerp(0.33, 0.3 + c.g * 0.42, 0.3 + 0.7 * n), lerp(0.42, 0.3 + c.b * 0.42, 0.3 + 0.7 * n));
+    { const y = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k2 = 0.5; U.uTone.value.set(lerp(1, c.r / y, k2), lerp(1, c.g / y, k2), lerp(1, c.b / y, k2)); U.uQuiet.value.set(0.82, lerp(0.62, k === 'cave' ? 0.78 : 0.56, n)); } // one colour for the scenery
     U.uHaze.value.set(c.r, c.g, c.b).multiplyScalar(half ? 0.16 : 0.2 * T); U.uBand.value.set((-s * 0.021) % 1, lerp(U.uBand.value.y, k === 'cave' ? 0.12 : T > 0.5 ? 1 : 0, e));
   }
   corona() { // tongues of light round the edge of the sun
     const L = this.farLines, S = this.sun.position, R = this.sun.R, t = this.t; L.begin();
-    const d = V().subVectors(this.camFar.position, S).normalize(), x = V(d.z, 0, -d.x).normalize(), y = V().crossVectors(d, x), c = new THREE.Color('#ffcf80');
+    const d = V().subVectors(this.camFar.position, S).normalize(), x = V(d.z, 0, -d.x).normalize(), y = V().crossVectors(d, x), c = new THREE.Color('#8a6a48');
     const P = (a, r) => V().copy(S).addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r);
     for (let i = 0; i < 96; i++) { const a = i / 96 * TAU, h = 1.05 + 0.1 * Math.abs(Math.sin(i * 2.4 + t * 0.5)) + 0.07 * Math.sin(i * 5.1 - t * 0.8); L.vv(P(a, R * 1.03), P(a + 0.01, R * h), c, 0.5, 1.1); }
     for (let m = 0; m < 5; m++) { const a = m * 1.3 + 0.4, w = 0.1 + 0.03 * m, H = 0.26 + 0.07 * Math.sin(t * 0.6 + m * 2); let pr = null; for (let i = 0; i <= 14; i++) { const u = i / 14, q = P(a + (u - 0.5) * 2 * w, R * (1.01 + H * Math.sin(u * PI))); if (pr) L.vv(pr, q, c, 0.9, 1.5); pr = q; } }
