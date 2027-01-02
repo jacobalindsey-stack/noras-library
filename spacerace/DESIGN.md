@@ -40,6 +40,18 @@ in full as the test before the rest.
 - Every car is at (s, x, y) on the course's centre line. In open space you fly.
   In a highway the wall pulls you in and you drive all the way round it.
   `track.js` blends one into the other (F.T).
+- **You choose the line** (Jacob, Jan 2 2027: it felt on rails). The stick turns
+  the nose and the car goes where the nose points. Open space is wide (`R` 72 in
+  `track.js`), the inside of a bend is shorter, and pulling up in a highway lifts
+  you off the wall to cross to the other side. Side lanes (`lanes` in `course.js`,
+  `cage()` in `race.js`): orange express lanes are quick, purple rock lanes pay.
+  `put()` keeps solid things out of lanes.
+- **Boost is one tap, one burst** (`burn()`): three charges, never a hold.
+- **Blasters** (`aim()`, `fire()`): hold for about ten shots a second. The sight
+  grabs what is near where you point and bolts bend a little towards it. A dozen
+  hits rattle a rival: it costs them a wobble, never damage.
+- **Missiles** (`seek()`): keep a rival in front until the ring turns red. Tapped
+  early, it waits for the lock; tapped twice, it goes straight.
 - Blasters get through nearly everything. Only the giant rocks, haulers and
   solid gate panes have to be dodged, and there is always a way past.
 - Contact never damages; it shoves and slows a little. Every knock shakes the
@@ -49,6 +61,16 @@ in full as the test before the rest.
   good driving is decided by tenths.
 - Points are place, rocks (10 each), things blasted and fancy driving. They are
   the money in the workshop.
+
+## The music
+`synth.js` makes every instrument (off to one side in `synth-worker.js`, about 9 MB),
+`songs.js` is the written music, `music.js` plays it. The race is one piece at 150
+beats a minute in scenes, one per stretch of road (`ROAD` in `songs.js`), and it
+changes on the bar line with a roll into it. The countdown is timed so GO lands on a
+beat. Speed, boosting and place (`setHeat()`) open up the sound and bring players in.
+A new planet wants its own scenes and `ROAD` entries. A scene whose chords, tune or
+patterns are the wrong length throws an error as the song loads.
+Check `SR.musicInfo()`.
 
 ## The cars
 Minnow (Mini Cooper), Turbo (Saab 900), Moose (Volvo XC70). Six parts with three

@@ -7,8 +7,8 @@ import { V, THREE } from './gfx.js';
 import { clamp, lerp, smooth } from './util.js';
 
 export const KINDS = {
-  orbit: { R: 34, T: 0, vk: 1 },
-  open: { R: 42, T: 0, vk: 1 },
+  orbit: { R: 56, T: 0, vk: 1 },
+  open: { R: 72, T: 0, vk: 1 },
   pike: { R: 15, T: 1, vk: 1.06 },                 // the closed highway
   half: { R: 19, T: 1, vk: 1.04, rim: 1.75 },      // open-topped: rim = how far round the walls go
   cave: { R: 17, T: 1, vk: 1 },
@@ -29,7 +29,9 @@ export class Track {
     const box = (src, w) => { const o = new Float32Array(N); let s = 0; for (let i = -w; i <= w; i++) s += src[clamp(i, 0, N - 1)]; for (let i = 0; i < N; i++) { o[i] = s / (2 * w + 1); s += src[clamp(i + w + 1, 0, N - 1)] - src[clamp(i - w, 0, N - 1)]; } return o; };
     const sm = (f, w) => box(box(raw.map(f), w), w);
     const kx = sm(q => q.yaw, 6), ky = sm(q => q.pit, 6), kr = sm(q => q.rol, 6);
-    this.RR = sm(q => KINDS[q.kind].R, 14); this.TT = sm(q => KINDS[q.kind].T, 7); this.VK = sm(q => KINDS[q.kind].vk, 20);
+    // open space narrows slowly into a tunnel, like a funnel, so there's time to get back to the middle
+    const lim = raw.map(q => KINDS[q.kind].R); for (let i = 1; i < N; i++) lim[i] = Math.min(lim[i], lim[i - 1] + 0.2 * DS); for (let i = N - 2; i >= 0; i--) lim[i] = Math.min(lim[i], lim[i + 1] + 0.11 * DS);
+    this.RR = box(box(lim, 12), 12); this.TT = sm(q => KINDS[q.kind].T, 7); this.VK = sm(q => KINDS[q.kind].vk, 20);
     this.KIND = raw.map(q => KN.indexOf(q.kind)); this.ZONE = raw.map(q => q.zone); this.KX = kx.map(v => v / DS); this.KY = ky.map(v => v / DS);
     for (const k of ['P', 'FT', 'FR', 'FU']) this[k] = new Float32Array(N * 3);
     const p = V(), t = V(0, 0, 1), u = V(0, 1, 0), r = V(-1, 0, 0), q = new THREE.Quaternion();

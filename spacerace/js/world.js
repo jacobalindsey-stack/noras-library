@@ -2,7 +2,7 @@
 // stars, every kind of highway, the signs, and the shape of each thing on it.
 import { THREE, V, U, Poly, Flock, Lines, dispose } from './gfx.js';
 import { newFrame } from './track.js';
-import { paletteAt } from './course.js';
+import { laneAt, paletteAt } from './course.js';
 import { clamp, lerp, rng, TAU, smooth } from './util.js';
 import { writeOn, textWidth } from './font.js';
 import { SHAPES, shape, PURPLE, ORANGE, sky, planet, sun, mixc, ramp, fbm } from './shapes.js';
@@ -22,9 +22,9 @@ export class World {
     else { this.pA = planet('venus', C.planetA.R); T.at(2600, F); this.pA.position.copy(F.P).addScaledVector(F.r, -7600).addScaledVector(F.u, -3600).addScaledVector(F.t, 6000); this.far.add(this.pA); this.pB = planet('zoozve', 900); T.at(1500, F); this.pB.position.copy(F.P).addScaledVector(F.t, 760); this.far.add(this.pB); }
     this.sun = sun(C.id === 'mercury' ? 2700 : 900); const sz = T.zones.find(z => z.key === 'sun'); T.at(sz ? sz.s + 1500 : 3000, F); this.sun.position.copy(F.P).addScaledVector(F.r, sz ? 9600 : 30000).addScaledVector(F.u, 1500).addScaledVector(F.t, sz ? 3500 : 0); this.far.add(this.sun);
     T.at(0, F); U.uSun.value.copy(this.sun.position).sub(F.P).normalize();
-    this.road(); this.signs();
+    this.road(); this.signs(); (C.lanes || []).forEach(q => this.cage(q));
     this.flocks = {}; for (const k in SHAPES) this.flocks[k] = new Flock(this.scene, shape(k), SHAPES[k][1]);
-    this.lines = new Lines(this.scene, 3200); this.pal = new THREE.Color(); this.t = 0;
+    this.lines = new Lines(this.scene, 3200); this.over = new Lines(this.scene, 160, { over: true }); this.pal = new THREE.Color(); this.t = 0;
   }
   piece(poly, s0, s1) { const g = poly.mesh({ crease: 0.99 }); g.userData = { s0, s1 }; g.matrixAutoUpdate = false; this.scene.add(g); this.chunks.push(g); return g; }
   // ---- the road
@@ -114,6 +114,19 @@ export class World {
       if (i % 6 === 5) { this.piece(p, cs, s + 48); p = new Poly(); p.gloss = 0.3; cs = s + 48; }
     }
     if (p.faces.length) this.piece(p, cs, run.b);
+  }
+  // a lane: a cage of hoops and rails, half plated so you can see what's in it, with a lit collar and its name over the mouth
+  cage(q) {
+    const T = this.T, F = newFrame(), N = 12, col = q.k === 'fast' ? ORANGE : PURPLE, soft = q.k === 'fast' ? '#ffd8a0' : '#dcb8ff', n = Math.round((q.b - q.a) / 17), st = (q.b - q.a) / n; let p = new Poly(), prev = null, pm = null, cs = q.a; p.gloss = 0.3;
+    const ring = (s, r) => { T.at(s, F); const [x, y] = laneAt(q, s), at = (a, d, z = 0) => V().copy(F.P).addScaledVector(F.r, x + Math.sin(a) * d).addScaledVector(F.u, y - Math.cos(a) * d).addScaledVector(F.t, z); return { m: at(0, 0), at, v: Array.from({ length: N }, (_, j) => at((j + 0.5) / N * TAU, r)) }; };
+    for (let i = 0; i <= n; i++) {
+      const s = q.a + i * st, g = ring(s, q.R + 0.4), big = i % 4 === 0; for (let j = 0; j < N; j++) this.beam(p, g.v[j], g.v[(j + 1) % N], g.m, big ? 0.5 : 0.25, big ? 0.6 : 0.3, big ? '#f4ecd8' : col, { k: big ? 0.36 : 0.6, w: big ? 1.1 : 0.8 });
+      if (prev) for (let j = 0; j < N; j++) { if (j % 3 === 0) this.beam(p, prev[j], g.v[j], g.m, 0.26, 0.36, col, { k: 0.8, w: 1.2 }); if (j % 3 === 1 && (i + j) % 3 !== 0) this.panel(p, [prev[j], prev[(j + 1) % N], g.v[(j + 1) % N], g.v[j]], V().addVectors(g.m, pm).multiplyScalar(0.5), soft, { k: 0.15, in: 0.1, d: 0.25, rim: col, kr: 0.3 }); }
+      prev = g.v; pm = g.m; if (i && (i % 9 === 0 || i === n)) { this.piece(p, cs, s); p = new Poly(); p.gloss = 0.3; cs = s; }
+    }
+    p = new Poly(); p.gloss = 0.3; const g = ring(q.a, q.R), M = 24, P = (j, r, z) => g.at(j / M * TAU, r, z); for (let j = 0; j < M; j++) p.loft([[P(j, q.R, 0), P(j + 1, q.R, 0), P(j + 1, q.R + 2.6, -1.6), P(j, q.R + 2.6, -1.6)], [P(j, q.R, 2.4), P(j + 1, q.R, 2.4), P(j + 1, q.R + 2.6, 2.4), P(j, q.R + 2.6, 2.4)]], j % 2 ? col : '#f4ecd8', { k: j % 2 ? 0.85 : 0.4, w: 0.9 });
+    for (const m of [1, 2, 3, 4]) { const h = ring(Math.max(0, q.a - m * 34), q.R + m * 1.6); p.path(h.v, m % 2 ? col : soft, 2 - m * 0.3, true); }
+    writeOn(p, q.k === 'fast' ? 'EXPRESS' : 'ROCKS', g.at(PI, q.R + 7, -1), F.r, F.u, 5, col, 2.4); this.piece(p, q.a - 150, q.a + 10);
   }
   // the crossing's stripes, the burn hoops and the chequered finish
   marks() {

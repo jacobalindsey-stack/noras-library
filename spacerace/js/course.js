@@ -4,12 +4,16 @@
 // rocks in the same places. To add a planet: copy one, change the numbers,
 // the colours and what's on the road.
 import { Track } from './track.js';
-import { clamp, lerp, rng, TAU } from './util.js';
+import { clamp, lerp, smooth, rng, TAU } from './util.js';
 
 const PI = Math.PI, arc = (len, R) => -len / R * 180 / PI; // the climb that follows a planet round
 
 // Mercury to Venus: quicksilver, then the sun's pale gold, then Venus's amber.
 const M_ORBIT = 1630, V_ORBIT = 2750;
+// Lanes: cages hung in open space that you can fly into or leave alone. fast = boost
+// rings with rocks in the way; rich = purple rocks. x, y is where, sw how much it weaves.
+const LANE_R = 11, fast = (a, b, x, y, sw = 5) => ({ a, b, x, y, sw, k: 'fast', R: LANE_R }), rich = (a, b, x, y, sw = 7) => ({ a, b, x, y, sw, k: 'rich', R: LANE_R });
+export const laneAt = (q, s) => { const u = clamp((s - q.a) / (q.b - q.a), 0, 1), e = Math.min(1, u * 5, (1 - u) * 5), w = u * (q.b - q.a) / 105; return [q.x + Math.sin(w) * q.sw * e, q.y + Math.sin(w * 0.73 + 1) * q.sw * 0.7 * e]; };
 export const COURSES = {
   mercury: {
     id: 'mercury', from: 'Mercury', to: 'Venus', rivals: true, finish: 24900, launch: 1420,
@@ -40,6 +44,7 @@ export const COURSES = {
       { len: 2700, pitch: arc(2700, V_ORBIT), kind: 'orbit', zone: 'arrive', even: true },
     ],
     signs: [[900, 'VENUS 25 MILLION MILES'], [2950, 'FASTEN SEAT BELTS'], [3560, 'MERCURY TURNPIKE'], [7420, 'ALIEN CROSSING'], [8560, 'SUNSIDE PARKWAY'], [11500, 'BEWARE OF COMETS'], [12900, 'FALLING ROCKS. RISING ROCKS.'], [16300, 'NEXT EXIT: WARP'], [20700, 'WELCOME TO VENUS'], [21900, 'NO STOPPING. NO STANDING.']],
+    lanes: [fast(2250, 2850, -36, 12), rich(2650, 3200, 34, -14), rich(7700, 8300, 30, 27), fast(11960, 12600, -32, -24), fast(13060, 13880, 32, 24), rich(13480, 14100, -34, -20), fast(21340, 22000, -36, 14), rich(21800, 22440, 33, -17), fast(23300, 24000, 32, 10, 4)],
     lay: layMercury,
   },
   zoozve: {
@@ -56,26 +61,41 @@ export const COURSES = {
       { len: 1400, yaw: -30, pitch: -20, kind: 'open' },
     ],
     signs: [[700, 'ZOOZVE: POPULATION ?'], [6300, 'COME BACK SOON']],
+    lanes: [rich(3480, 4200, -36, 12), fast(600, 1080, 34, -12)],
     lay: layZoozve,
   },
 };
 export function makeTrack(id) { const C = COURSES[id], T = new Track(C); T.C = C; return T; }
 
 // ------------------------------------------------------------------ putting things on the road
+const FIXED = new Set(['alien', 'guard', 'zebra', 'comet']), SOLID = new Set(['ast', 'sat', 'giant', 'spire']), GOODS = new Set(['rock', 'ammo', 'cell', 'letter', 'ring']);
 class Layer {
-  constructor(track, seed) { this.T = track; this.R = rng(seed); this.o = []; }
-  put(t, s, x, y, r, e = {}) { const o = { t, s, x, y, r, hp: 1, pts: 0, big: false, ...e }; this.o.push(o); return o; }
+  constructor(track, seed) { this.T = track; this.R = rng(seed); this.o = []; this.lanes = track.C.lanes || []; }
+  // places in open space are written for a road 42 across and stretched to fit the real one
+  put(t, s, x, y, r, e = {}) {
+    const F = this.T.at(s); if (F.T < 0.5 && e.a === undefined && !e.raw && !FIXED.has(t)) { const k = F.R / 42; x *= k; y *= k; }
+    if (!e.raw && SOLID.has(t)) for (const q of this.lanes) if (s > q.a - 40 && s < q.b + 40) { const [lx, ly] = laneAt(q, s); if (Math.hypot(x - lx, y - ly) < q.R + r + 3) return null; }
+    const o = { t, s, x, y, r, hp: 1, pts: 0, big: false, ...e }; this.o.push(o); return o;
+  }
   // on the wall of a tunnel: angle a round it (0 = the floor), h above the surface
   wall(t, s, a, h, r, e) { const R = this.T.at(s).R - h; return this.put(t, s, Math.sin(a) * R, -Math.cos(a) * R, r, { a, h, ...e }); }
   rocks(s0, n, gap, f) { for (let i = 0; i < n; i++) { const s = s0 + i * gap, q = f(i, i / Math.max(1, n - 1)); if (q.a !== undefined) this.wall('rock', s, q.a, q.h ?? 1.6, 1.1); else this.put('rock', s, q.x, q.y, 1.1); } }
-  field(s0, s1, gap, f) { for (let s = s0; s < s1; s += gap * (0.7 + 0.6 * this.R())) f(s); }
-  ast(s, x, y, size) { // size 0 small, 1 medium: both can be blasted
-    const R = this.R, r = size ? R.range(4.2, 6.6) : R.range(1.8, 3); return this.put('ast', s, x, y, r, { hp: size ? 2 : 1, pts: size ? 60 : 25, v: R.int(0, 2), ax: R.range(-1, 1), ay: R.range(-1, 1), sp: R.range(0.2, 1.1), dx: R.range(-2, 2), dy: R.range(-2, 2), drop: size ? 3 : 1 });
+  field(s0, s1, gap, f) { for (let s = s0; s < s1; s += gap * (0.7 + 0.6 * this.R()) * (this.T.at(s).T < 0.5 ? 0.55 : 1)) f(s); } // open space is big, so more of everything
+  inLane(q) { // what a lane has in it
+    const R = this.R, at = (t, s, r, e = {}, a = 0, d = 0) => { const [x, y] = laneAt(q, s); return this.put(t, s, x + Math.sin(a) * d, y - Math.cos(a) * d, r, { ...e, raw: 1 }); };
+    if (q.k === 'fast') { for (let s = q.a + 50; s < q.b - 60; s += 200) at('ring', s, 9); for (let s = q.a + 130; s < q.b - 60; s += 100) { const big = R() < 0.4; const a = R() * TAU, o = this.ast(s, 0, 0, 0, 1), [x, y] = laneAt(q, s); o.x = x + Math.sin(a) * 4.5; o.y = y - Math.cos(a) * 4.5; o.r = big ? 4 : 2.8; o.hp = big ? 2 : 1; o.dx = o.dy = 0.6; } }
+    else { for (let s = q.a + 30, i = 0; s < q.b - 40; s += 15, i++) at('rock', s, 1.1, {}, i * 0.42, 5.5); at(R() < 0.5 ? 'cell' : 'ammo', q.b - 25, 1.7); for (let s = q.a + 150; s < q.b - 80; s += 170) { const [x, y] = laneAt(q, s), o = this.ast(s, 0, 0, 0, 1); o.x = x; o.y = y; o.dx = o.dy = 0.5; } }
+  }
+  ast(s, x, y, size, raw) { // size 0 small, 1 medium: both can be blasted
+    const R = this.R, r = size ? R.range(4.2, 6.6) : R.range(1.8, 3); return this.put('ast', s, x, y, r, { hp: size ? 2 : 1, pts: size ? 60 : 25, v: R.int(0, 2), ax: R.range(-1, 1), ay: R.range(-1, 1), sp: R.range(0.2, 1.1), dx: R.range(-2, 2), dy: R.range(-2, 2), drop: size ? 3 : 1, ...(raw ? { raw } : {}) });
   }
   giant(s, x, y, r) { const R = this.R; return this.put('giant', s, x, y, r, { big: true, hp: 1e9, v: R.int(0, 1), ax: R.range(-1, 1), ay: R.range(-1, 1), sp: R.range(0.03, 0.1) }); }
   // a wall across the tunnel in eight wedges: 0 open, 1 glass (blast it or burst through), 2 solid
   gate(s, pat, e = {}) { return this.put('gate', s, 0, 0, 0, { pat: pat.slice(), pts: 15, ...e }); }
-  done() { this.o.sort((a, b) => a.s - b.s); this.o.forEach((o, i) => { o.id = i; }); return this.o; }
+  done() {
+    for (const q of this.lanes) this.inLane(q);
+    const big = this.o.filter(g => g.t === 'giant'); for (const o of this.o) if (GOODS.has(o.t)) for (const g of big) { const d = Math.hypot(o.x - g.x, o.y - g.y) || 1, w = Math.sqrt(Math.max(0, (g.r + 6) ** 2 - (o.s - g.s) ** 2)); if (d < w) { o.x = g.x + (o.x - g.x) / d * w; o.y = g.y + (o.y - g.y) / d * w; } } // nothing worth having is buried in a rock
+    this.o = this.o.filter(Boolean); this.o.sort((a, b) => a.s - b.s); this.o.forEach((o, i) => { o.id = i; }); return this.o; }
 }
 const ROUND = (n, a = 0) => Array.from({ length: n }, (_, i) => a + i / n * TAU);
 function pad(L, s, a) { L.wall('pad', s, a, 0.2, 3.6); }
@@ -117,12 +137,12 @@ function layMercury(track, seed) {
   [300, 940, 1540, 2400].forEach((d, i) => pad(L, S + d, i % 2 ? 0.9 : -0.9)); L.wall('cell', S + 1480, 0, 6, 1.7); L.wall('ammo', S + 2230, 0, 6, 1.6);
   // ---- comet alley, with freighters crossing
   const C = 11580;
-  L.field(C + 200, C + 1240, 130, s => L.put('comet', s, 0, 0, 4.2, { hp: 3, pts: 300, an: R() * TAU, per: R.range(4.5, 7), ph: R() * 7, sp: 1, drop: 6, off: R.range(-16, 16) }));
-  for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) L.put('haul', C + 520 + k * 420, 0, k ? 8 : -8, 9, { big: true, hp: 1e9, walk: (k ? -1 : 1) * 24, ph: i * 58, span: 232, v: i ? 1 : 0 });
+  L.field(C + 200, C + 1240, 130, s => L.put('comet', s, 0, 0, 4.2, { hp: 3, pts: 300, an: R() * TAU, per: R.range(4.5, 7), ph: R() * 7, sp: 1, drop: 6, off: R.range(-34, 34) }));
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) L.put('haul', C + 440 + k * 210, 0, [-7, 9, 22, 1][k], 9, { big: true, hp: 1e9, walk: (k % 2 ? -1 : 1) * (24 + k * 3), ph: i * 62 + k * 21, span: 262, v: i ? 1 : 0 });
   L.rocks(C + 260, 12, 24, (i, u) => ({ x: Math.cos(u * 6) * 18, y: Math.sin(u * 6) * 12 })); L.rocks(C + 960, 12, 22, (i, u) => ({ x: lerp(18, -10, u), y: -6 })); L.put('ring', C + 820, -14, 0, 9);
   // ---- the big rocks: some you can blast, some you go round
   const B = 12900;
-  [[120, -26, 6, 20], [330, 24, -12, 22], [520, -8, 26, 20], [700, 2, -26, 24], [880, -30, -4, 22], [1040, 28, 14, 24], [1230, -14, -20, 20], [1390, 16, 26, 20]].forEach(q => L.giant(B + q[0], q[1], q[2], q[3]));
+  [[120, -26, 6, 20], [330, 24, -12, 22], [520, -8, 26, 20], [700, 2, -26, 24], [880, -30, -4, 22], [1040, 28, 14, 24], [1230, -14, -20, 20], [1390, 16, 26, 20], [215, 5, -5, 17], [440, -7, 3, 19], [610, 20, 7, 16], [800, 7, 5, 18], [960, -9, -17, 17], [1150, 5, 13, 19], [1300, -4, 2, 14]].forEach(q => L.giant(B + q[0], q[1], q[2], q[3]));
   L.field(B + 80, B + 1500, 30, s => { const x = R.range(-34, 34), y = R.range(-28, 28); if (!L.o.some(g => g.t === 'giant' && Math.abs(g.s - s) < g.r + 8 && Math.hypot(g.x - x, g.y - y) < g.r + 8)) L.ast(s, x, y, R() < 0.5 ? 1 : 0); });
   L.rocks(B + 200, 10, 24, (i, u) => ({ x: 2, y: 6 - u * 6 })); L.rocks(B + 760, 10, 24, (i, u) => ({ x: lerp(0, 8, u), y: 4 })); L.rocks(B + 1480, 8, 24, (i, u) => ({ x: lerp(-8, 0, u), y: 0 })); L.put('ammo', B + 620, 12, 4, 1.6); L.put('cell', B + 1130, -4, 4, 1.7);
   // ---- through the hollow rock: teeth from the walls, seams of purple
@@ -140,6 +160,8 @@ function layMercury(track, seed) {
   L.field(A + 200, A + 1700, 60, s => R() < 0.5 ? L.ast(s, R.range(-32, 32), R.range(-26, 26), R() < 0.35 ? 1 : 0) : L.put('sat', s, R.range(-30, 30), R.range(-22, 22), 3.2, { hp: 1, pts: 40, ax: R(), ay: R(), sp: 0.5, drop: 2 }));
   for (let i = 0; i < 5; i++) L.put('haul', A + 900, 0, -3, 9, { big: true, hp: 1e9, walk: 20, ph: i * 62, span: 310, v: i ? 1 : 0 });
   L.rocks(A + 300, 14, 24, (i, u) => ({ x: lerp(20, -16, u), y: 10 * Math.sin(u * PI) })); L.put('ring', A + 640, -14, 4, 9); L.rocks(A + 1050, 16, 24, (i, u) => ({ x: Math.sin(u * 6) * 18, y: 4 })); L.put('cell', A + 1180, 10, 4, 1.7); L.put('ammo', A + 1420, -8, 0, 1.6);
+  // ---- more to go after, away from the middle: each trail ends in something worth the trip
+  for (const [s, x0, y0, x1, y1, end] of [[1900, 0, 4, 26, 18, 'ring'], [3000, -4, -6, -24, -12, 'cell'], [8040, -6, 8, -30, -16, 'ammo'], [11760, 4, 0, 30, 20, 'ring'], [12300, 20, 8, 4, -24, 'cell'], [13640, 4, -4, -6, 28, 'ammo'], [21060, 0, 0, 26, 24, 'ring'], [22150, -4, 6, -26, -18, 'ammo'], [23040, 0, -4, -24, 12, 'ring']]) { L.rocks(s, 12, 22, (i, u) => ({ x: lerp(x0, x1, smooth(u)), y: lerp(y0, y1, smooth(u)) })); L.put(end, s + 290, x1, y1, end === 'ring' ? 9 : 1.7); }
   const E = 22800; L.put('ring', E + 260, 10, 0, 9); L.put('ring', E + 760, -12, 3, 9); L.put('ring', E + 1260, 6, -3, 9);
   for (let k = 0; k < 4; k++) L.rocks(E + 200 + k * 420, 12, 24, (i, u) => ({ x: (k % 2 ? 1 : -1) * Math.sin(u * PI) * 20, y: Math.cos(u * 4 + k) * 7 }));
   L.field(E + 300, E + 1700, 110, s => L.ast(s, R.range(-28, 28), R.range(-22, 22), R() < 0.3 ? 1 : 0));

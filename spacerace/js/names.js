@@ -21,10 +21,10 @@ export const PLACES = { // what the signs say as you reach each stretch
 };
 export const PARTS = {
   engine: { name: 'Engine', does: 'Quicker off the mark', levels: ['Stock motor', 'Hood scoop', 'Star blower', 'Twin-turbine V8'] },
-  thrust: { name: 'Boosters', does: 'Higher top speed, longer boost', levels: ['Twin jets', 'Ring jets', 'Quad jets', 'Big Bertha'] },
+  thrust: { name: 'Boosters', does: 'Higher top speed, longer bursts of boost', levels: ['Twin jets', 'Ring jets', 'Quad jets', 'Big Bertha'] },
   tires: { name: 'Tires', does: 'Sharper steering', levels: ['Street hovers', 'Grip rings', 'Mag rings', 'Gravity slicks'] },
-  blast: { name: 'Blasters', does: 'Charge faster, hit harder', levels: ['Single coil', 'Long coil', 'Twin coil', 'Nova coil'] },
-  rack: { name: 'Missile rack', does: 'Carry more missiles', levels: ['Two-tube rack', 'Three-tube rack', 'Four-tube rack', 'Six-tube rack'] },
+  blast: { name: 'Blasters', does: 'Fire faster, hit harder', levels: ['Single coil', 'Long coil', 'Twin coil', 'Nova coil'] },
+  rack: { name: 'Missile rack', does: 'Carry more missiles, lock on sooner', levels: ['Two-tube rack', 'Three-tube rack', 'Four-tube rack', 'Six-tube rack'] },
   bumper: { name: 'Bumpers', does: 'Shove harder, wobble less', levels: ['Chrome trim', 'Push bar', 'Side rails', 'Ram plate'] },
 };
 export const JOBS = { // wear and tear

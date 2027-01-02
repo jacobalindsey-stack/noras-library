@@ -353,6 +353,7 @@ window.NORA_GAMES = [
     kind: 'Flying car racer',
     shelf: 'action',
     made: '2027-01-02',
+    updated: '2027-01-02',
     beta: true,
     platforms: ['iPad', 'PC', 'iPhone'],
     players: '1-4 players · online',

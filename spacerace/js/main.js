@@ -10,7 +10,8 @@ import { Show, VIEWS } from './show.js';
 import { Hud } from './hud.js';
 import { Hangar } from './hangar.js';
 import { Input } from './input.js';
-import { S, Engine, play, musicTick, setPrefs, setHeat, suspend, audioInfo } from './audio.js';
+import { S, Engine, play, scene, cue, musicTick, musicInfo, setPrefs, setHeat, suspend, audioInfo } from './audio.js';
+import { ROAD } from './songs.js';
 import { SPECS, PART_KEYS, COST, stock, fresh, tune } from './cars.js';
 import { save, load, store, mine, wearOut, needs } from './save.js';
 import { Room } from './online.js';
@@ -48,7 +49,7 @@ function title() {
   endRace(); if (room) { room.close(); room = null; } G.mode = 'title'; U.uFar.value = 1100; const T = getWorld('mercury').T; const cars = ['dart', 'minnow', 'moose'];
   G.race = new Race(T, { id: 'mercury', seed: 11, players: cars.map((c, i) => ({ name: '', car: c, lv: { ...stock(), thrust: i, blast: 1 }, wear: fresh(), glow: GLOWS[['ember', 'mint', 'rose'][i]][1], kind: 'bot' })), diff: 1 });
   const s0 = [3500, 8500, 14400, 17000, 7300][Math.floor(Math.random() * 5)]; G.race.state = 'race'; G.race.t = s0 / 200; G.race.cars.forEach((c, i) => { c.s = s0 + i * 11; c.x = (i - 1) * 6; c.v = 170; }); G.show = new Show(G.race, world, gfx, { demo: true });
-  play('menu'); setHeat(0.4);
+  play('menu'); setHeat(0.55);
   page('title', `<div class="logo"><h1 aria-label="${GAME}">${textSVG('SPACE', { w: 0.5, slant: 0.18, cls: 'l1' })}${textSVG('RACE', { w: 0.5, slant: 0.18, cls: 'l2' })}</h1></div>
     <nav><button class="btn go big" data-a="arcade">Race</button><button class="btn" data-a="versus">Play a friend</button><button class="btn" data-a="hangar">Workshop</button></nav>
     <div class="corner"><button class="ib snd ${save.opts.sound ? '' : 'off'}" data-a="sound" aria-label="Sound">${svg('sound')}</button><button class="ib" data-a="help" aria-label="How to play">${svg('help')}</button>${document.fullscreenEnabled ? `<button class="ib" data-a="full" aria-label="Full screen">${svg('full')}</button>` : ''}</div><a class="ib homelink" href="/" aria-label="Back to the library">${svg('home')}</a>`,
@@ -58,7 +59,7 @@ function toggleSound(_, b) { save.opts.sound = !save.opts.sound; store(); setPre
 function full() { const d = document; d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen().catch(() => {}); }
 function help() {
   const t = document.body.classList.contains('touch'), row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
-  over(`<h2>How to play</h2><p>Fly from one planet to the next and get there first. In open space you can go anywhere. Inside a highway you drive on the walls, all the way round.</p><table>${t ? row('Steer', 'Put a thumb down anywhere and slide') + row('Blast', 'Hold it. It clears most things out of the way') + row('Boost', 'Hold it until the bar runs out') + row('Missile', 'Chases the next car ahead') : row('Arrows or WASD', 'Steer') + row('Space', 'Hold to blast') + row('Shift', 'Boost') + row('X', 'Fire a missile') + row('C', 'Change view') + row('Esc', 'Pause')}</table><p>Bumping is allowed. Tuck in behind another car to pick up speed. Purple rocks and blasted things earn rocks to spend in the workshop.</p><button class="btn go" data-a="ok">Got it</button>`, { ok: closeOver });
+  over(`<h2>How to play</h2><p>Fly from one planet to the next and get there first. The car goes where you point it, and so do the blasters. Orange cages are short cuts, purple ones are full of rocks. Inside a highway you drive on the walls, all the way round; pull up to cross to the other side.</p><table>${t ? row('Steer', 'Put a thumb down anywhere and slide') + row('Blast', 'Hold it. The sight grabs what you point at') + row('Boost', 'Tap it. Each tap uses one of your three charges') + row('Missile', 'Stay behind a car until the ring turns red, then tap') : row('Arrows or WASD', 'Steer') + row('Space', 'Hold to blast. The sight grabs what you point at') + row('Shift', 'Boost. Each press uses one of your three charges') + row('X', 'Missile. Stay behind a car until the ring turns red') + row('C', 'Change view') + row('Esc', 'Pause')}</table><p>Bumping is allowed. Tuck in behind another car to pick up speed. Purple rocks and blasted things earn rocks to spend in the workshop.</p><button class="btn go" data-a="ok">Got it</button>`, { ok: closeOver });
 }
 // ---- the map: eight planets on a line, one trip open so far
 function map() {
@@ -81,11 +82,11 @@ function arcade(id, seed) {
 function begin(id, players, o = {}) {
   endRace(); closeOver(); page('none', ''); G.mode = 'race'; G.paused = false; U.uFar.value = 1100; U.uDim.value = 1; const W = getWorld(id); gfx.noAdapt = false;
   const R = G.race = new Race(W.T, { id, seed: o.seed, players, diff: o.diff, net: o.net, on: {
-    count: n => hud.big(n || 'GO', n ? 700 : 900, n ? '' : 'go'), pop: (t, sm) => hud.msg(t, sm), rumble: p => { if (save.opts.rumble) inp.rumble(p); gfx.kick = Math.max(gfx.kick, p * 1.3); }, hit: p => { gfx.flash = Math.max(gfx.flash, p * 0.22); }, launch: () => { hud.big('ESCAPE BURN', 1300, 'wide'); gfx.flash = 0.35; }, pad: () => { gfx.streak = Math.max(gfx.streak, 0.7); }, warn: w => { hud.warn(w); if (w) S.warn(); },
+    count: n => { if (n === 3) cue('grid', 8); if (!n) cue(id === 'mercury' ? 'orbit' : 'drift'); hud.big(n || 'GO', n ? 700 : 900, n ? '' : 'go'); }, pop: (t, sm) => hud.msg(t, sm), rumble: p => { if (save.opts.rumble) inp.rumble(p); gfx.kick = Math.max(gfx.kick, p * 1.3); }, hit: p => { gfx.flash = Math.max(gfx.flash, p * 0.22); }, launch: () => { cue('burn'); G.tune = 'burn'; hud.big('ESCAPE BURN', 1300, 'wide'); gfx.flash = 0.35; }, pad: () => { gfx.streak = Math.max(gfx.streak, 0.7); }, boost: () => { gfx.streak = Math.max(gfx.streak, 0.8); gfx.flash = Math.max(gfx.flash, 0.07); }, dry: () => hud.dry(), lane: k => hud.msg(k === 'fast' ? 'EXPRESS LANE' : 'ROCK LANE', 1), warn: w => { hud.warn(w); if (w) S.warn(); },
     place: (i, up) => { S.place(up); if (up) hud.msg(ORD[i] + ' place', 1); G.show.talk = 1; }, letter: (i, m) => { save.letters |= 1 << i; store(); R.seen = save.letters; hud.letters(save.letters); hud.msg(save.letters === 63 ? 'ZOOZVE! A SIDE TRIP IS OPEN' : 'A LETTER!'); }, rivalDone: c => { if (!R.me.done) hud.msg(c.name + ' is there', 1); }, finish: p => finished(p),
   } });
   if (o.hold) R.hold = true; R.seen = save.letters; if (!o.net) R.obj.forEach(q => { if (q.t === 'letter' && save.letters & (1 << q.i)) q.live = false; }); if (Q.has('auto')) R.auto = true;
-  G.show = new Show(R, W, gfx, { view: save.opts.view }); if (G.show.cock) G.show.cock.night = !!save.opts.night; hud.begin(R); inp.clear(); inp.racing = true; G.zone = ''; G.ended = 0; G.coach = save.seen.race ? 99 : 0; G.coachT = 0; play('race'); setHeat(0.5); document.activeElement && document.activeElement.blur(); return R;
+  G.show = new Show(R, W, gfx, { view: save.opts.view }); if (G.show.cock) G.show.cock.night = !!save.opts.night; hud.begin(R); inp.clear(); inp.racing = true; G.zone = ''; G.ended = 0; G.coach = save.seen.race ? 99 : 0; G.coachT = 0; play(id === 'mercury' ? 'race' : id); cue('grid'); setHeat(0.3); G.tune = ''; document.activeElement && document.activeElement.blur(); return R;
 }
 function nextView() { if (!G.show || G.mode !== 'race') return; const v = (G.show.view + 1) % 3; G.show.setView(v); save.opts.view = v; store(); hud.msg({ follow: 'Behind the car', cockpit: 'In the driver\'s seat', front: 'On the nose' }[VIEWS[v]], 1); }
 function pause() {
@@ -95,7 +96,7 @@ function pause() {
 }
 const opt = (k, n) => `<button class="tog ${save.opts[k] ? 'on' : ''}" data-a="opt:${k}"><i></i>${n}</button>`;
 function resume() { G.paused = false; suspend(false); closeOver(); inp.clear(); last = performance.now(); }
-function finished(place) { G.ended = 0.001; const solo = !G.race.C.rivals; hud.big(solo ? 'MADE IT' : place === 0 ? 'FIRST!' : ORD[place].toUpperCase() + ' PLACE', 2600, 'go'); gfx.flash = 0.5; play('win'); hud.warn(false); }
+function finished(place) { G.ended = 0.001; const solo = !G.race.C.rivals; hud.big(solo ? 'MADE IT' : place === 0 ? 'FIRST!' : ORD[place].toUpperCase() + ' PLACE', 2600, 'go'); gfx.flash = 0.5; play(solo || place === 0 ? 'win' : 'done'); setHeat(0.7); hud.warn(false); }
 function results() {
   const R = G.race, T = R.total(), sum = T.rockPts + T.blast + T.bonus + T.place, id = R.C.id, solo = !R.C.rivals, me = R.me, net = !!R.net; G.mode = 'results'; hud.show(false); inp.racing = false; engine.stop();
   save.bank += sum; save.races++; save.seen.race = true; if (!solo && me.place === 0) save.wins++; wearOut(save.car, me.wearAdd); const b = save.best[id] || {}; let rec = ''; if (solo) { if (!(b.rocks >= T.rocks)) { save.best[id] = { rocks: T.rocks }; rec = 'Your most rocks yet'; } } else { if (!net && (!b.time || me.done < b.time)) rec = b.time ? 'Your fastest yet' : ''; if (!net) save.best[id] = { time: Math.min(b.time || 1e9, me.done), place: Math.min(b.place ?? 9, me.place) }; } store();
@@ -108,7 +109,7 @@ function results() {
 }
 // ------------------------------------------------------------------ the workshop
 function shop(from = 'title', tab) {
-  endRace(); G.mode = 'shop'; G.shopFrom = from; if (!hangar) hangar = new Hangar(gfx); hangar.enter(); play('menu'); G.tab = tab || (needs(save.car).length ? 'fix' : 'car'); drawShop();
+  endRace(); G.mode = 'shop'; G.shopFrom = from; if (!hangar) hangar = new Hangar(gfx); hangar.enter(); play('shop'); setHeat(0.55); G.tab = tab || (needs(save.car).length ? 'fix' : 'car'); drawShop();
 }
 function drawShop() {
   const C = save.cars[save.car], bad = needs(save.car), tabs = [['car', 'Cars'], ['parts', 'Parts'], ['fix', 'Repairs' + (bad.length ? ` <u>${bad.length}</u>` : '')]], keep = uiEl.querySelector('.scroll') && G.drawn === G.tab ? uiEl.querySelector('.scroll').scrollTop : 0; let body = '';
@@ -145,22 +146,27 @@ function title0() { const r = room; room = null; title(); room = r; }
 
 // ------------------------------------------------------------------ keys and controllers
 inp.onKey = (c, e) => {
-  if (G.mode === 'race') { if (G.paused || G.over) { if (c === 'Escape' || c === 'KeyP') resume(); } else { if (c === 'KeyC' || c === 'KeyV') nextView(); if (c === 'KeyX' || c === 'KeyL' || c === 'KeyM' || c === 'Enter') inp.missile = true; if (c === 'Escape' || c === 'KeyP') pause(); if (c === 'KeyN' && G.show.cock) { G.show.cock.night = !G.show.cock.night; save.opts.night = G.show.cock.night; store(); } return; } }
+  if (G.mode === 'race') { if (G.paused || G.over) { if (c === 'Escape' || c === 'KeyP') resume(); } else { if (c === 'KeyC' || c === 'KeyV') nextView(); if (c === 'ShiftLeft' || c === 'ShiftRight' || c === 'KeyK') inp.boost = true; if (c === 'KeyX' || c === 'KeyL' || c === 'KeyM' || c === 'Enter') inp.missile = true; if (c === 'Escape' || c === 'KeyP') pause(); if (c === 'KeyN' && G.show.cock) { G.show.cock.night = !G.show.cock.night; save.opts.night = G.show.cock.night; store(); } return; } }
   if (c === 'ArrowDown' || c === 'ArrowRight') { moveFocus(1); e.preventDefault(); } if (c === 'ArrowUp' || c === 'ArrowLeft') { moveFocus(-1); e.preventDefault(); }
   if (c === 'Enter' && document.activeElement === document.body) { const b = ((G.over && G.over.d) || uiEl).querySelector('.go:not(:disabled)'); if (b) { b.click(); e.preventDefault(); } } if (c === 'Escape' && G.mode !== 'race') { if (G.over) closeOver(); else if (G.acts.back) { S.back(); G.acts.back(); } }
   if (c === 'Space' && G.job && G.job.k !== 'oil') { if (G.job.k === 'glass') inp.onDrag(150, 0); else inp.onDown(); e.preventDefault(); }
 };
 uiEl.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.key === 'Enter') { const b = uiEl.querySelector('[data-a="join"]'); b && b.click(); } });
-inp.onPad = i => { if (G.mode === 'race' && !G.over) { if (i === 2 || i === 4) inp.missile = true; if (i === 3) nextView(); if (i === 9) pause(); return; } if (i === 0) { const a = document.activeElement; if (a && a !== document.body) a.click(); else { const b = ((G.over && G.over.d) || uiEl).querySelector('.go'); b && b.click(); } } if (i === 1) { if (G.over) { if (G.paused) resume(); else closeOver(); } else if (G.acts && G.acts.back) G.acts.back(); } if (i === 9 && G.over) resume(); };
+inp.onPad = i => { if (G.mode === 'race' && !G.over) { if (i === 1 || i === 5 || i === 6) inp.boost = true; if (i === 2 || i === 4) inp.missile = true; if (i === 3) nextView(); if (i === 9) pause(); return; } if (i === 0) { const a = document.activeElement; if (a && a !== document.body) a.click(); else { const b = ((G.over && G.over.d) || uiEl).querySelector('.go'); b && b.click(); } } if (i === 1) { if (G.over) { if (G.paused) resume(); else closeOver(); } else if (G.acts && G.acts.back) G.acts.back(); } if (i === 9 && G.over) resume(); };
 inp.onPadStick = d => { if (G.mode !== 'race' || G.over) moveFocus(d === 12 || d === 14 ? -1 : 1); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.mode === 'race' && G.race && !G.race.net) pause(); else if (!G.race || !G.race.net) suspend(true); } else if (!G.paused) { suspend(false); last = performance.now(); } });
 
 // ------------------------------------------------------------------ first race: a few words at the right moments
-const COACH = [[() => G.race.state === 'race' && G.race.t > 0.6, t => t ? 'Slide your thumb to steer' : 'Steer with the arrow keys', 4.5], [() => G.race.me.s > 1000, t => t ? 'Hold BLAST to clear the way' : 'Hold SPACE to blast', 4], [() => G.race.me.s > 2000 && G.race.me.energy > 30, t => t ? 'Hold BOOST to go faster' : 'Hold SHIFT to boost', 4], [() => G.race.me.s > 3780, () => 'You\'re on the walls now. Drive all the way round', 4.5], [() => G.race.me.s > 5300 && G.race.me.place > 0 && G.race.me.missiles > 0, t => t ? 'Tap MISSILE to chase the car ahead' : 'Press X for a missile', 4], [() => G.race.me.s > 8950, () => 'Keep away from the fire', 3.5]];
+const COACH = [[() => G.race.state === 'race' && G.race.t > 0.6, t => t ? 'Slide your thumb to steer' : 'Steer with the arrow keys', 4.5], [() => G.race.me.s > 1000, t => t ? 'Hold BLAST. The sight grabs what you point at' : 'Hold SPACE to blast. The sight grabs what you point at', 4], [() => G.race.me.s > 2000 && G.race.me.charges > 0, t => t ? 'Tap BOOST for a burst of speed' : 'Press SHIFT for a burst of speed', 4], [() => G.race.me.s > 3780, () => 'You\'re on the walls now. Drive all the way round', 4.5], [() => G.race.me.s > 5300 && G.race.me.place > 0 && G.race.me.missiles > 0, t => t ? 'Stay behind a car till the ring turns red, then tap MISSILE' : 'Stay behind a car till the ring turns red, then press X', 4], [() => G.race.me.s > 8950, () => 'Keep away from the fire', 3.5]];
 function coach(dt) { if (G.coach >= COACH.length) return; const c = COACH[G.coach], t = document.body.classList.contains('touch'); if (G.coachT > 0) { G.coachT -= dt; if (G.coachT <= 0) { hud.hint(''); G.coach++; } } else if (c[0]()) { hud.hint(c[1](t)); G.coachT = c[2]; } else if (G.race.me.s > 9400) { G.coach = 99; } }
+// the music follows the road: it hears about the next stretch a moment early, so the change lands as you arrive
+function band(R, me) {
+  if (R.state !== 'race' || me.done) return; const C = R.C; let t = ROAD[R.T.zoneAt(me.s + me.v * 1.3).key]; if (C.launch && t === 'orbit' && me.s > C.launch) t = 'burn'; if (C.id === 'mercury' && me.s > C.finish - 1700) t = 'final';
+  if (t && t !== G.tune) { G.tune = t; if (me.s > 300) scene(t); }
+}
 function runRace(dt) {
   const R = G.race, me = R.me; if (!R.auto) inp.read(dt, me.in); R.step(dt); const z = R.T.zoneAt(me.s); if (z.key !== G.zone) { G.zone = z.key; if (me.s > 60 && R.state === 'race') hud.msg(PLACES[z.key]); G.show.talk = 1.2; }
-  coach(dt); engine.b = { minnow: 1.18, dart: 1, moose: 0.82 }[me.p.car]; engine.set(R.state === 'count' ? (me.in.boost ? 90 : 20) : me.v, me.boost || me.padT > 0, me.F.T > 0.5, me.in.y); setHeat(clamp(0.35 + (me.v - 150) / 260 + (me.place === 0 ? 0.1 : 0), 0.2, 1));
+  coach(dt); engine.b = { minnow: 1.18, dart: 1, moose: 0.82 }[me.p.car]; engine.set(R.state === 'count' ? (me.revT < 0.35 ? 120 : 20) : me.v, me.boost || me.padT > 0, me.F.T > 0.5, me.in.y); setHeat(clamp(0.4 + (me.v - 190) / 240 + (me.boost ? 0.2 : 0) + (me.place === 0 ? 0.06 : 0) + (me.s > R.C.finish - 1500 ? 0.15 : 0), 0.2, 1)); band(R, me);
   if (R.warned && Math.floor(R.t * 2.5) !== G.wb) { G.wb = Math.floor(R.t * 2.5); S.warn(); }
   if (G.ended) { G.ended += dt; if (G.ended > 3.4 || (G.ended > 2.4 && R.cars.every(c => c.done))) { if (G.mode === 'race') results(); } }
 }
@@ -173,5 +179,5 @@ let fps = 60; function frame(now) {
   if (room) room.tick(dt); if (!G.noRender) gfx.render(dt);
 }
 gfx.fade = 0; if (Q.has('join')) { title(); lobby(Q.get('join')); } else if (Q.has('race')) { title(); arcade(Q.get('race') || 'mercury', +Q.get('seed') || 0); } else title();
-requestAnimationFrame(frame); window.SR = { G, gfx, inp, save, store, hud, get race() { return G.race; }, get show() { return G.show; }, get room() { return room; }, get hangar() { return hangar; }, arcade, title, map, shop, audioInfo, get fps() { return fps; }, set speed(v) { G.speed = v; }, set noRender(v) { G.noRender = v; } };
+requestAnimationFrame(frame); window.SR = { G, gfx, inp, save, store, hud, get race() { return G.race; }, get show() { return G.show; }, get room() { return room; }, get hangar() { return hangar; }, arcade, title, map, shop, audioInfo, musicInfo, get fps() { return fps; }, set speed(v) { G.speed = v; }, set noRender(v) { G.noRender = v; } };
 document.body.classList.add('ready');

@@ -273,9 +273,9 @@ export class Lines {
           vC = iC.rgb * uDim * clamp((uFar - d) / (uFar * 0.35), 0.0, 1.0) * min(1.0, w);
           gl_Position = ribbon(a, b, position.y, position.x, max(w, 1.0)); }`,
       fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.0); }',
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: o.over ? THREE.NormalBlending : THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: !o.over, side: THREE.DoubleSide, // over: drawn on top of everything, solid (the sights)
     }));
-    m.frustumCulled = false; m.renderOrder = 5; scene.add(m); this.mesh = m;
+    m.frustumCulled = false; m.renderOrder = o.over ? 9 : 5; scene.add(m); this.mesh = m;
   }
   begin() { this.n = 0; }
   seg(ax, ay, az, bx, by, bz, r, g, b, w) { const n = this.n; if (n >= this.max) return; const A = this.A.array, B = this.B.array, C = this.C.array, i = n * 3, j = n * 4; A[i] = ax; A[i + 1] = ay; A[i + 2] = az; B[i] = bx; B[i + 1] = by; B[i + 2] = bz; C[j] = r; C[j + 1] = g; C[j + 2] = b; C[j + 3] = w; this.n++; }

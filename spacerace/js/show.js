@@ -3,10 +3,10 @@
 import { THREE, V, U, Lights, project } from './gfx.js';
 import { clamp, lerp, damp, smooth, rnd, TAU, wrapA } from './util.js';
 import { newFrame } from './track.js';
-import { paletteAt } from './course.js';
+import { paletteAt, laneAt } from './course.js';
 import { makeCar, spinWheels, Cockpit } from './cars.js';
 
-const PI = Math.PI, C = s => new THREE.Color(s), WHITE = C('#ffffff'), HOT = C('#ffe2b0'), ORG = C('#ff9a3c'), RED = C('#ff4a3a'), GOLD = C('#ffc060'), PUR = C('#b06cff'), ICE = C('#dff4ff'), HEAD = C('#fff2d8'), BOLT = C('#ffb060');
+const PI = Math.PI, C = s => new THREE.Color(s), WHITE = C('#ffffff'), HOT = C('#ffe2b0'), ORG = C('#ff9a3c'), RED = C('#ff4a3a'), GOLD = C('#ffc060'), PUR = C('#b06cff'), ICE = C('#dff4ff'), HEAD = C('#fff2d8'), BOLT = C('#ffb060'), SIGHT = C('#ffb84e'), FREE = C('#e8d8c0'), DARK = C('#120600');
 export const VIEWS = ['follow', 'cockpit', 'front'];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(), _x = V(), _y = V(), _z = V(), _p = V(), _a = V(), _b = V(), _c = V(), _d = V(), _col = new THREE.Color(), _col2 = new THREE.Color();
 export class Show {
@@ -25,27 +25,28 @@ export class Show {
   }
   frame(dt) {
     const G = this.G, W = this.W; this.t += dt; const me = G.me; this.camera(dt);
-    W.update(dt, this.cam, this.camS, me.v); this.L.begin(); W.lines.begin(); for (const k in W.flocks) W.flocks[k].begin();
-    this.objects(dt); this.drawCars(dt); this.weapons(dt); this.fx(dt); if (!this.o.demo) { this.sights(); const k = U.uBand.value.y > 0.1 ? 0.5 : 0.22; this.L.add(me.pos.x + me.t.x * 34, me.pos.y + me.t.y * 34, me.pos.z + me.t.z * 34, 26, HEAD, k + (W.inn || 0) * 0.35); }
-    for (const k in W.flocks) W.flocks[k].end(); W.lines.end(); this.L.end(this.cam);
+    W.update(dt, this.cam, this.camS, me.v); this.L.begin(); W.lines.begin(); W.over.begin(); for (const k in W.flocks) W.flocks[k].begin();
+    this.objects(dt); this.drawCars(dt); this.weapons(dt); this.fx(dt); if (!this.o.demo) { this.sights(dt); const k = U.uBand.value.y > 0.1 ? 0.5 : 0.22; this.L.add(me.pos.x + me.t.x * 34, me.pos.y + me.t.y * 34, me.pos.z + me.t.z * 34, 26, HEAD, k + (W.inn || 0) * 0.35); }
+    for (const k in W.flocks) W.flocks[k].end(); W.lines.end(); W.over.end(); this.L.end(this.cam);
     const g = this.gfx, sp = clamp((me.v - 190) / 170, 0, 1); g.kick = Math.max(g.kick, me.shake * 1.6); g.streak = damp(g.streak, this.o.demo ? 0.2 : sp * 0.9 + (me.launchT > 0 ? 0.6 : 0), 6, dt);
-    const layers = W.layers(this.cam); if (this.inCar()) { const c = this.cock; c.update(dt, { v: me.v, boost: me.boost || me.padT > 0, energy: me.energy, missiles: me.missiles, tubes: me.T.tubes, steer: me.in.x, lift: me.in.y, place: me.place, prog: clamp(me.s / G.C.finish, 0, 1), rocks: G.pts.rocks, warn: !!G.warned, talk: (this.talk = Math.max(0, this.talk - dt)) > 0, shake: me.shake + (me.boost ? 0.12 : 0.03), cam: this.cam, lights: this.L.list, s: me.s, tun: clamp(W.F.T, 0, 1), behind: G.cars.filter(o => o !== me && me.s - o.s > 1 && me.s - o.s < 260).sort((a, b) => a.s - b.s).map(o => ({ d: me.s - o.s, x: o.x - me.x, y: o.y - me.y, c: o.p.glow || '#ff9a3c' })) }); const a = g.w / g.h; c.camera.fov = a < 1 ? clamp(2 * Math.atan(Math.tan(0.66) / a) * 57.3, 70, 112) : 66; c.camera.aspect = a; c.camera.updateProjectionMatrix(); layers.push({ scene: c.scene, camera: c.camera }); }
+    const layers = W.layers(this.cam); if (this.inCar()) { const c = this.cock; c.update(dt, { v: me.v, boost: me.boost || me.padT > 0, energy: me.energy, missiles: me.missiles, tubes: me.T.tubes, lock: me.lk.on ? 2 : me.lk.q ? 1 : 0, steer: me.in.x, lift: me.in.y, place: me.place, prog: clamp(me.s / G.C.finish, 0, 1), rocks: G.pts.rocks, warn: !!G.warned, talk: (this.talk = Math.max(0, this.talk - dt)) > 0, shake: me.shake + (me.boost ? 0.12 : 0.03), cam: this.cam, lights: this.L.list, s: me.s, tun: clamp(W.F.T, 0, 1), behind: G.cars.filter(o => o !== me && me.s - o.s > 1 && me.s - o.s < 260).sort((a, b) => a.s - b.s).map(o => ({ d: me.s - o.s, x: o.x - me.x, y: o.y - me.y, c: o.p.glow || '#ff9a3c' })) }); const a = g.w / g.h; c.camera.fov = a < 1 ? clamp(2 * Math.atan(Math.tan(0.66) / a) * 57.3, 70, 112) : 66; c.camera.aspect = a; c.camera.updateProjectionMatrix(); layers.push({ scene: c.scene, camera: c.camera }); }
     g.layers = layers;
   }
   inCar() { return !this.o.demo && this.cock && this.view === 1 && !this.cine; }
   // ------------------------------------------------------------------ the camera
   camera(dt) {
     const G = this.G, T = this.W.T, c = G.me, cam = this.cam, asp = this.gfx.w / this.gfx.h, [ux, uy] = c.up; this.cine = false;
-    const base = asp < 1 ? clamp(2 * Math.atan(Math.tan(0.56) / asp) * 180 / PI, 68, 96) : 66; let fov = base + clamp((c.v - 150) * 0.11, 0, 16) + (c.boost || c.padT > 0 ? 7 : 0) + (c.launchT > 0 ? 6 : 0);
+    const base = asp < 1 ? clamp(2 * Math.atan(Math.tan(0.56) / asp) * 180 / PI, 68, 96) : 66; let fov = base + clamp((c.v - 150) * 0.11, 0, 16) + (c.boostT > 0 ? 6 + 9 * c.boostT / c.T.burst : c.padT > 0 ? 7 : 0) + (c.launchT > 0 ? 6 : 0);
     if (this.o.demo) return this.demoCam(dt, asp, base);
     if (G.state === 'count' || (c.launchT > 0 && c.launchT > 0.25) || c.done) { this.cine = true; this.cineCam(dt, c, asp, base); return; }
     if (this.view === 0) {
-      const back = (asp < 1 ? 14.5 : 12.2) + c.v * 0.008 + (c.boost ? 1 : 0), h = asp < 1 ? 4.6 : 3.7; const k = 1 - Math.exp(-(c.F.T > 0.5 ? 13 : 8.5) * dt); this.cx += (c.x - this.cx) * k; this.cy += (c.y - this.cy) * k;
-      const s = c.s - back, F = T.at(s, this.F2), tb = F.T; let x = lerp(this.cx * 0.94, this.cx, tb) + ux * h, y = lerp(this.cy * 0.94, this.cy, tb) + uy * h; const e = Math.hypot(x, y), R = F.R - 0.8; if (tb > 0.4 && e > R) { x *= R / e; y *= R / e; }
-      _p.copy(F.P).addScaledVector(F.r, x).addScaledVector(F.u, y); const A = T.at(c.s + 34, this.F); _a.copy(A.P).addScaledVector(A.r, c.x * 0.9 + ux * 1.6).addScaledVector(A.u, c.y * 0.9 + uy * 1.6); this.camS = s;
+      const back = (asp < 1 ? 14.5 : 12.2) + c.v * 0.008 + (c.boost ? 1 : 0), h = asp < 1 ? 4.6 : 3.7; const k = 1 - Math.exp(-(c.F.T > 0.5 ? 13 : 10) * dt); this.cx += (c.x - this.cx) * k; this.cy += (c.y - this.cy) * k; { const dx = this.cx - c.x, dy = this.cy - c.y, d = Math.hypot(dx, dy); if (d > 6) { this.cx = c.x + dx / d * 6; this.cy = c.y + dy / d * 6; } }
+      const [rx, ry] = c.right, tu = Math.tan(c.hx) * (c.F.T > 0.5 ? 14 : 21), tv = Math.tan(c.hy) * (c.F.T > 0.5 ? 0 : 19); // the camera swings part of the way round with the nose
+      const s = c.s - back, F = T.at(s, this.F2), tb = F.T; let x = this.cx + ux * h, y = this.cy + uy * h; const e = Math.hypot(x, y), R = F.R - 0.8; if (tb > 0.4 && e > R) { x *= R / e; y *= R / e; } if (c.lane && s > c.lane.a) { const [lx, ly] = laneAt(c.lane, s), d = Math.hypot(x - lx, y - ly), m = c.lane.R - 1.2; if (d > m) { x = lx + (x - lx) * m / d; y = ly + (y - ly) * m / d; } }
+      _p.copy(F.P).addScaledVector(F.r, x).addScaledVector(F.u, y); const A = T.at(c.s + 34, this.F); _a.copy(A.P).addScaledVector(A.r, c.x + ux * (1.6 + tv) + rx * tu).addScaledVector(A.u, c.y + uy * (1.6 + tv) + ry * tu); this.camS = s;
       _b.copy(c.u).addScaledVector(c.r, -c.bank * 0.16).normalize();
     } else {
-      const f = this.view === 2; _p.copy(c.pos).addScaledVector(c.u, f ? 0.9 : 1.15).addScaledVector(c.t, f ? 2.6 : 0.2); const A = T.at(c.s + 46, this.F); _a.copy(A.P).addScaledVector(A.r, c.x + c.vx * 0.05 + ux * (f ? 0.8 : 1.1)).addScaledVector(A.u, c.y + c.vy * 0.05 + uy * (f ? 0.8 : 1.1)); this.camS = c.s; this.cx = c.x; this.cy = c.y;
+      const f = this.view === 2; _p.copy(c.pos).addScaledVector(c.u, f ? 0.9 : 1.15).addScaledVector(c.t, f ? 2.6 : 0.2); const A = T.at(c.s + 46, this.F), [rx, ry] = c.right, tu = Math.tan(c.hx) * (c.F.T > 0.5 ? 20 : 34), tv = (f ? 0.8 : 1.1) + Math.tan(c.hy) * (c.F.T > 0.5 ? 8 : 34); _a.copy(A.P).addScaledVector(A.r, c.x + rx * tu + ux * tv).addScaledVector(A.u, c.y + ry * tu + uy * tv); this.camS = c.s; this.cx = c.x; this.cy = c.y;
       _b.copy(c.u).addScaledVector(c.r, -c.bank * 0.5).normalize(); if (c.spin > 0) _b.applyAxisAngle(c.t, Math.sin(c.spin * 9) * 0.5 * c.spin); fov += f ? 6 : 0;
     }
     this.up.lerp(_b, 1 - Math.exp(-14 * dt)).normalize(); cam.up.copy(this.up); cam.position.copy(_p); this.jolt(c, dt); cam.lookAt(_a); this.roll(c); this.fov = damp(this.fov, fov, 5, dt); this.setFov(this.fov, asp);
@@ -117,15 +118,15 @@ export class Show {
       this.L.add(m.position.x - c.t.x * 10 - c.u.x * 1.5, m.position.y - c.t.y * 10 - c.u.y * 1.5, m.position.z - c.t.z * 10 - c.u.z * 1.5, 7 + pw * 1.6, gl, 0.4 + Math.min(pw, 2) * 0.35);
       // light left behind by the tail lamps
       const tr = m.trail, A0 = A.jets[0].p, A1 = A.jets[A.jets.length - 1].p; tr.push([V().copy(A0).applyMatrix4(m.matrixWorld), V().copy(A1).applyMatrix4(m.matrixWorld)]); if (tr.length > 20) tr.shift(); const on = this.trailOn = pw > 1.05 ? 1 : 0.34; for (let n = 1; n < tr.length; n++) for (const e of [0, 1]) L.vv(tr[n - 1][e], tr[n][e], gl, on * Math.pow(n / tr.length, 2) * 0.8, 1.5);
-      // blasters: light gathers at the muzzle, then lets go
-      if (c.chargeT >= 0 || c.flashT > 0) { const u = c.chargeT >= 0 ? clamp(c.chargeT / c.T.charge, 0, 1) : 1.5; for (const z of A.muzzles) { _a.copy(z).applyMatrix4(m.matrixWorld); for (let n = 0; n < 6; n++) { const an = n / 6 * TAU + t * 14, r = c.chargeT >= 0 ? 0.9 * (1.15 - u) + 0.15 : 0.9, r2 = r * 0.35; _b.copy(z); _b.x += Math.cos(an) * r; _b.y += Math.sin(an) * r; _b.applyMatrix4(m.matrixWorld); _c.copy(z); _c.x += Math.cos(an) * r2; _c.y += Math.sin(an) * r2; _c.applyMatrix4(m.matrixWorld); L.vv(_b, _c, BOLT, u, 1.3); } } this.L.add(_a.x + c.t.x * 7, _a.y + c.t.y * 7, _a.z + c.t.z * 7, 7 + 6 * u, BOLT, 0.4 + u * 0.8); }
+      // blasters: a star of light at whichever muzzle just went
+      if (c.flashT > 0) { const z = A.muzzles[c.gun % A.muzzles.length]; _a.copy(z).applyMatrix4(m.matrixWorld); for (let n = 0; n < 5; n++) { const an = n / 5 * TAU + t * 31, r = 0.75 + 0.5 * Math.random(); _b.copy(z); _b.x += Math.cos(an) * r; _b.y += Math.sin(an) * r; _b.z += 0.5; _b.applyMatrix4(m.matrixWorld); L.vv(_a, _b, BOLT, 1.2, 1.5); } _b.copy(z).setZ(z.z + 2.4).applyMatrix4(m.matrixWorld); L.vv(_a, _b, WHITE, 1, -0.22); this.L.add(_a.x + c.t.x * 7, _a.y + c.t.y * 7, _a.z + c.t.z * 7, 13, BOLT, 1); }
     });
     // in the driver's seat you still see your own guns light up
     const me = G.me; if (this.view > 0 && !this.cine && me.flashT > 0) this.L.add(me.pos.x + me.t.x * 6, me.pos.y + me.t.y * 6, me.pos.z + me.t.z * 6, 22, BOLT, 1.6);
   }
   weapons() {
     const G = this.G, L = this.W.lines, T = this.W.T, at = (b, s, o) => { const F = T.at(s, this.F), k = (s - b.s) / b.v; return o.copy(F.P).addScaledVector(F.r, b.x + b.vx * k).addScaledVector(F.u, b.y + b.vy * k); };
-    for (const b of G.bolts) { const tail = Math.max(b.s0, b.s - 46), mid = (tail + b.s) / 2; at(b, b.s, _a); at(b, mid, _b); at(b, tail, _c); L.vv(_a, _b, BOLT, 1, -0.34); L.vv(_b, _c, BOLT, 0.45, -0.24); L.vv(_a, _b, WHITE, 1, -0.13); L.vv(_a, _c, BOLT, 0.8, 1.2); if (b.lead) this.L.add(_b.x, _b.y, _b.z, 24, BOLT, 1.5 * clamp((b.s - b.s0) / 90, 0.15, 1)); }
+    for (const b of G.bolts) { const tail = Math.max(b.s0, b.s - 30), mid = (tail + b.s) / 2; at(b, b.s, _a); at(b, mid, _b); at(b, tail, _c); L.vv(_a, _b, BOLT, 1, -0.34); L.vv(_b, _c, BOLT, 0.45, -0.24); L.vv(_a, _b, WHITE, 1, -0.13); L.vv(_a, _c, BOLT, 0.8, 1.2); if (b.lead) this.L.add(_b.x, _b.y, _b.z, 22, BOLT, 1.1 * clamp((b.s - b.s0) / 90, 0.15, 1)); }
     for (const m of G.missiles) { if (!m.dir) continue; _y.copy(this.cam.up); _z.copy(m.dir); _x.crossVectors(_y, _z).normalize(); _y.crossVectors(_z, _x); _m.makeBasis(_x, _y, _z); _q.setFromRotationMatrix(_m); _q.multiply(_q2.setFromEuler(_e.set(0, 0, this.t * 8))); _m.compose(m.pos, _q, _s.setScalar(1.3)); this.W.flocks.missile.put(_m, 1, 1, 1); for (let i = 1; i < m.tr.length; i++) { const u = i / m.tr.length; if (i % 3) L.vv(m.tr[i - 1], m.tr[i], i > m.tr.length - 4 ? ORG : WHITE, u * 0.7, 1 + u * 1.4); } this.L.add(m.pos.x, m.pos.y, m.pos.z, 18, ORG, 1.1); }
   }
   fx(dt) {
@@ -136,13 +137,32 @@ export class Show {
     // dust: specks that turn to streaks as you speed up
     const f = this.cam.position, k = clamp(me.v / 220, 0, 1.6), F = this.W.T.at(this.camS + 90, this.F2), tb = F.T > 0.5; for (const p of this.dust) { _a.subVectors(p, f); const z = _a.dot(me.t); if (z < -8 || z > 190 || _a.lengthSq() > 46000) { const a = rnd(TAU), r = tb ? F.R * rnd(0.55, 0.9) : 7 + Math.pow(Math.random(), 0.6) * 60; p.copy(F.P).addScaledVector(F.t, rnd(-60, 70)).addScaledVector(F.r, Math.cos(a) * r).addScaledVector(F.u, Math.sin(a) * r); continue; } _b.copy(p).addScaledVector(me.t, -0.3 - k * k * 4.2); L.vv(p, _b, WHITE, 0.16 + 0.16 * k, 1); }
   }
-  // brackets round what the blasters will hit, a diamond on the car a missile would chase
-  sights() {
-    const G = this.G, me = G.me, L = this.W.lines, cam = this.cam; if (G.state === 'count' || me.done || this.cine) { this.tags.length = 0; return; } const q = G.aim(me);
-    _x.setFromMatrixColumn(cam.matrixWorld, 0); _y.setFromMatrixColumn(cam.matrixWorld, 1);
-    const sq = (p, r, c, w, dia) => { const P = (x, y) => V().copy(p).addScaledVector(_x, x * r).addScaledVector(_y, y * r); if (dia) { const v = [P(0, 1), P(1, 0), P(0, -1), P(-1, 0)]; for (let i = 0; i < 4; i++) L.vv(v[i], v[(i + 1) % 4], c, 1, w); } else for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { L.vv(P(a, b), P(a * 0.5, b), c, 1, w); L.vv(P(a, b), P(a, b * 0.5), c, 1, w); } };
-    if (q) { const F = this.W.T.at(q.s, this.F); _p.copy(F.P).addScaledVector(F.r, q.x).addScaledVector(F.u, q.y); sq(_p.clone(), q.r * (q.sc || 1) * 1.35 + _p.distanceTo(cam.position) * 0.006, ORG, 1.6); }
-    let t = null, bd = 900; for (const o of G.cars) { const d = o.s - me.s; if (o !== me && !o.done && d > 8 && d < bd) { bd = d; t = o; } } if (t && me.missiles > 0) sq(t.pos.clone().addScaledVector(t.u, 0.6), 2.2 + t.pos.distanceTo(cam.position) * 0.022, RED, 1.3, true);
-    this.tags.length = 0; for (const o of G.cars) if (o !== me) { const d = o.s - me.s; if (d > 4 && d < 1000) { const z = project(_p.copy(o.pos).addScaledVector(o.u, 2.4), cam, this.gfx.w, this.gfx.h, {}); if (z.on) this.tags.push({ i: o.i, name: o.name, x: z.x, y: z.y, d }); } }
+  // The blaster's crosshair and the missile's ring. Both float just beyond the
+  // nose, in front of everything, and slide over to whatever they've taken hold of.
+  sights(dt) {
+    const G = this.G, me = G.me, cam = this.cam, O = this.W.over; this.tags.length = 0; if (G.state === 'count' || me.done || this.cine) { this.xh = this.mh = null; return; }
+    const Z = 20, asp = this.gfx.w / this.gfx.h, H = 2 * Z * Math.tan(cam.fov * PI / 360), u = H * Math.min(1, asp * 1.25), inv = cam.matrixWorldInverse;
+    // where a place in the world falls on the glass in front of the camera, and how big r metres look there
+    const seen = (p, r) => { _a.copy(p).applyMatrix4(inv); const k = Z / Math.max(2, -_a.z); return { x: _a.x * k, y: _a.y * k, r: r * k, ok: _a.z < -4 }; }, at = (s, x, y) => { const F = this.W.T.at(s, this.F); return _p.copy(F.P).addScaledVector(F.r, x).addScaledVector(F.u, y); };
+    const glide = (o, w, k) => { if (!o) return { ...w }; for (const q of ['x', 'y', 'r']) o[q] = damp(o[q], w[q], k, dt); return o; };
+    const pt = (x, y, o) => o.set(x, y, -Z).applyMatrix4(cam.matrixWorld), ln = (x0, y0, x1, y1, c, w = 1.5) => { pt(x0, y0, _a); pt(x1, y1, _b); O.vv(_a, _b, DARK, 1, w + 2); this.pend.push(_a.clone(), _b.clone(), c, w); }; this.pend = [];
+    // ---- blasters
+    const q = me.tgt, car = q && q.p, free = () => { const [x, y] = G.ray(me, 210), w = seen(at(me.s + 210, x, y), 0); w.r = u * 0.04; return w; };
+    let w = q ? seen(car ? _p.copy(q.pos).addScaledVector(q.u, 0.5) : at(q.s, q.x, q.y), car ? 2 : q.r * (q.sc || 1) * 1.1) : free(); if (!w.ok) w = free(); w.r = clamp(w.r, u * 0.03, u * 0.17); this.held = damp(this.held || 0, q ? 1 : 0, 16, dt);
+    const X = this.xh = glide(this.xh, w, q ? 24 : 11), hit = me.markT > 0, c = hit ? WHITE : q ? SIGHT : FREE, r = X.r, t = u * 0.021, h = this.held;
+    for (let i = 0; i < 4; i++) { const ca = [1, 0, -1, 0][i], sa = [0, 1, 0, -1][i], g = lerp(r * 0.55, r * 1.02, h); ln(X.x + ca * g, X.y + sa * g, X.x + ca * (g + t), X.y + sa * (g + t), c, 2); } // four ticks
+    ln(X.x - u * 0.0022, X.y, X.x + u * 0.0022, X.y, c, 2.4); // the middle
+    if (h > 0.25) { const g = r * lerp(2, 1.02, h), k = g * 0.42; for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ln(X.x + a * g, X.y + b * g, X.x + a * (g - k), X.y + b * g, c, 2.3); ln(X.x + a * g, X.y + b * g, X.x + a * g, X.y + b * (g - k), c, 2.3); } } // corners snap shut round a target
+    if (hit) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) ln(X.x + a * t * 0.5, X.y + b * t * 0.5, X.x + a * t * 1.2, X.y + b * t * 1.2, WHITE, 2);
+    // ---- the missile's ring: it turns as it closes, then sets into a red diamond
+    const K = me.lk; if (K.q) {
+      const m = seen(_p.copy(K.q.pos).addScaledVector(K.q.u, 0.5), 2.3); if (m.ok) {
+        m.r = clamp(m.r, u * 0.03, u * 0.16); const M = this.mh = glide(this.mh && this.mhi === K.q.i ? this.mh : null, m, 26); this.mhi = K.q.i; const e = smooth(K.u), R = M.r * lerp(3.4, 1.5, e);
+        if (!K.on) for (let i = 0; i < 4; i++) { const a0 = i * PI / 2 + (1 - e) * 2.4 + PI / 4; for (let j = 0; j < 3; j++) { const a = a0 - 0.42 + j * 0.28, b = a + 0.28; ln(M.x + Math.cos(a) * R, M.y + Math.sin(a) * R, M.x + Math.cos(b) * R, M.y + Math.sin(b) * R, GOLD, 1.8); } }
+        else { const P = [[0, 1], [1, 0], [0, -1], [-1, 0]], pulse = 1 + 0.06 * Math.sin(this.t * 11); for (let i = 0; i < 4; i++) { const [a, b] = P[i], [a2, b2] = P[(i + 1) % 4], g = R * 1.15 * pulse; ln(M.x + a * g, M.y + b * g, M.x + a2 * g, M.y + b2 * g, RED, 2.4); ln(M.x + a * g, M.y + b * g, M.x + a * (g + t), M.y + b * (g + t), RED, 2.4); } }
+      }
+    } else this.mh = null;
+    for (let i = 0; i < this.pend.length; i += 4) O.vv(this.pend[i], this.pend[i + 1], this.pend[i + 2], 1, this.pend[i + 3]); // the bright lines go over every dark edge
+    this.tags.length = 0; for (const o of G.cars) if (o !== me) { const d = o.s - me.s; if (d > 4 && d < 1000) { const z = project(_p.copy(o.pos).addScaledVector(o.u, 2.4), cam, this.gfx.w, this.gfx.h, {}); if (z.on) this.tags.push({ i: o.i, name: o.name, x: z.x, y: z.y, d, lk: me.lk.on && me.lk.q === o }); } }
   }
 }

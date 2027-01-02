@@ -24,8 +24,8 @@ export function tune(id, lv = stock(), wear = fresh()) {
   const S = SPECS[id], bad = k => Math.max(0, (wear[k] || 0) - 0.5) * 2; // nothing is felt until it's half worn
   return {
     id, mass: S.mass * (1 + lv.bumper * 0.07), acc: S.acc * (1 + lv.engine * 0.07) * (1 - bad('oil') * 0.14), top: S.top + lv.thrust * 2.6 - bad('dents') * 4,
-    grip: S.grip * (1 + lv.tires * 0.08) * (1 - bad('tire') * 0.1), pull: bad('tire') * 0.16, boost: S.boost + lv.thrust * 4, drain: 30 * (1 - lv.thrust * 0.08) * (1 + bad('plugs') * 0.35),
-    charge: 0.17 - lv.blast * 0.022, reload: 0.3 - lv.blast * 0.035, power: 1 + (lv.blast > 1 ? 1 : 0), twin: lv.blast >= 2, tubes: TUBES[lv.rack], shove: 1 + lv.bumper * 0.16, steady: 1 - lv.bumper * 0.13, L: S.L, w: S.w,
+    grip: S.grip * (1 + lv.tires * 0.08) * (1 - bad('tire') * 0.1), pull: bad('tire') * 0.16, boost: S.boost + lv.thrust * 4, burst: 1.3 * (1 + lv.thrust * 0.1) * (1 - bad('plugs') * 0.25), // how long one tap of boost lasts
+    rof: 0.105 - lv.blast * 0.008, power: [0.6, 0.6, 0.8, 1.05][lv.blast], lock: 0.85 - lv.rack * 0.1, tubes: TUBES[lv.rack], shove: 1 + lv.bumper * 0.16, steady: 1 - lv.bumper * 0.13, L: S.L, w: S.w,
   };
 }
 
@@ -325,9 +325,9 @@ export class Cockpit {
     c.textAlign = 'center'; c.fillStyle = OR;
     if (this.car === 'minnow') { // one big dial in the middle of the dash, lights either side
       needle(310, 98, 92, d.v / 360);
-      const n = 14; for (let i = 0; i < n; i++) { c.fillStyle = i / n < d.energy / 100 ? (i < 3 ? '#ff4a2a' : OR) : '#2a1404'; for (let k = 0; k < 3; k++) c.fillRect(30 + k * 34, 158 - i * 9.6, 30, 7); } c.fillStyle = OR; c.font = mono(14); c.fillText('BOOST', 79, 184); c.fillStyle = '#ffa850'; c.font = mono(64); c.fillText(sp, 510, 88); c.fillStyle = OR; c.font = mono(13); c.fillText('THOUSAND MPH', 510, 112); for (let i = 0; i < 20; i++) { c.fillStyle = i / 20 < Math.min(1, d.v / 320) ? (i > 16 ? '#ff4a2a' : OR) : '#2a1404'; c.fillRect(440 + i * 7, 142 - i * 0.7, 5, 8 + i * 0.7); } t.needsUpdate = true; return;
+      const n = 15, full = Math.floor((d.energy + 0.01) * 0.03) * 5; for (let i = 0; i < n; i++) { c.fillStyle = i < full ? OR : i / n < d.energy / 100 ? '#a04a12' : '#2a1404'; for (let k = 0; k < 3; k++) c.fillRect(30 + k * 34, 160 - i * 8.6 - Math.floor(i / 5) * 5, 30, 6.4); } c.fillStyle = OR; c.font = mono(14); c.fillText('BOOST', 79, 184); c.fillStyle = '#ffa850'; c.font = mono(64); c.fillText(sp, 510, 88); c.fillStyle = OR; c.font = mono(13); c.fillText('THOUSAND MPH', 510, 112); for (let i = 0; i < 20; i++) { c.fillStyle = i / 20 < Math.min(1, d.v / 320) ? (i > 16 ? '#ff4a2a' : OR) : '#2a1404'; c.fillRect(440 + i * 7, 142 - i * 0.7, 5, 8 + i * 0.7); } t.needsUpdate = true; return;
     }
-    needle(96, 104, 80, d.v / 360); needle(524, 104, 80, d.energy / 100);
+    needle(96, 104, 80, d.v / 360); needle(524, 104, 80, d.energy / 100); for (let i = 0; i < 3; i++) { c.fillStyle = d.energy + 0.01 >= (i + 1) * 100 / 3 ? '#ffb050' : '#34180a'; c.beginPath(); c.roundRect(493 + i * 22, 126, 18, 9, 2); c.fill(); } // three charges
     c.fillStyle = '#ffa850'; c.font = mono(62); c.fillText(sp, 310, 76); c.fillStyle = OR; c.font = mono(11); c.fillText('THOUSAND MPH', 310, 92);
     const n = 30, rev = Math.min(1, d.v / 300 + (d.boost ? 0.14 : 0) + Math.sin(this.T * 20) * 0.01); for (let i = 0; i < n; i++) { const h = 8 + 16 * Math.pow(Math.min(1, i / 20), 1.4); c.fillStyle = i / n < rev ? (i > 24 ? '#ff4a2a' : i > 20 ? '#ffc060' : OR) : '#2a1404'; c.fillRect(194 + i * 7.8, 126 - h, 5.6, h); } c.strokeStyle = OD; c.lineWidth = 1; c.beginPath(); c.moveTo(194, 129); c.lineTo(427, 129); c.stroke();
     t.needsUpdate = true;
@@ -336,8 +336,8 @@ export class Cockpit {
     const { x: c, t } = this.stack, mono = s => `700 ${s}px "B612 Mono", monospace`; c.fillStyle = '#000'; c.fillRect(0, 0, 300, 188); c.fillStyle = 'rgba(70,28,6,.35)'; c.fillRect(6, 6, 288, 176); c.strokeStyle = OD; c.lineWidth = 1.5; c.beginPath(); c.roundRect(5, 5, 290, 178, 8); c.stroke(); c.beginPath(); c.moveTo(108, 14); c.lineTo(108, 118); c.moveTo(14, 124); c.lineTo(286, 124); c.stroke();
     // the voice: three columns of light that move when it talks or something's wrong
     const loud = d.warn ? 0.9 : d.talk ? 0.7 : 0.08; for (let k = 0; k < 3; k++) { const h = Math.round((k === 1 ? 7 : 5) * Math.min(1, loud * (0.5 + 0.5 * Math.abs(Math.sin(this.T * 17 + k * 1.3)) + 0.2 * Math.sin(this.T * 41)))); for (let i = -7; i <= 7; i++) { if (k !== 1 && Math.abs(i) > 5) continue; c.fillStyle = Math.abs(i) <= h ? '#ff3a2a' : '#34100a'; c.fillRect(20 + k * 27, 63 + i * 6.6, 22, 5); } }
-    c.fillStyle = d.warn && Math.sin(this.T * 20) > 0 ? '#ff4a2a' : OR; c.font = mono(13); c.textAlign = 'left'; c.fillText(d.warn ? 'MISSILE!' : 'ROCKS', 120, 28); c.font = mono(36); c.fillStyle = d.warn ? '#ff4a2a' : '#ffb060'; c.fillText(d.warn ? '<<<' : String(d.rocks), 120, 62); c.fillStyle = OR; c.font = mono(10); c.fillText('MISSILES', 120, 80);
-    for (let i = 0; i < d.tubes; i++) { c.fillStyle = i < d.missiles ? OR : '#34180a'; const x = 120 + (i % 6) * 26; c.beginPath(); c.moveTo(x, 116); c.lineTo(x, 97); c.lineTo(x + 7, 87); c.lineTo(x + 14, 97); c.lineTo(x + 14, 116); c.fill(); }
+    c.fillStyle = d.warn && Math.sin(this.T * 20) > 0 ? '#ff4a2a' : OR; c.font = mono(13); c.textAlign = 'left'; c.fillText(d.warn ? 'MISSILE!' : 'ROCKS', 120, 28); c.font = mono(36); c.fillStyle = d.warn ? '#ff4a2a' : '#ffb060'; c.fillText(d.warn ? '<<<' : String(d.rocks), 120, 62); c.fillStyle = OR; c.font = mono(10); c.fillStyle = d.lock > 1 ? '#ff4a2a' : OR; c.fillText(d.lock > 1 ? 'LOCKED ON' : d.lock && Math.sin(this.T * 26) > 0 ? 'LOCKING' : 'MISSILES', 120, 80);
+    for (let i = 0; i < d.tubes; i++) { c.fillStyle = i < d.missiles ? (d.lock > 1 ? '#ff5a30' : OR) : '#34180a'; const x = 120 + (i % 6) * 26; c.beginPath(); c.moveTo(x, 116); c.lineTo(x, 97); c.lineTo(x + 7, 87); c.lineTo(x + 14, 97); c.lineTo(x + 14, 116); c.fill(); }
     // the road so far
     c.strokeStyle = OD; c.lineWidth = 2; for (let i = 0; i <= 20; i++) { const x = 24 + i * 12.6; c.beginPath(); c.moveTo(x, 145); c.lineTo(x, i % 5 ? 149 : 153); c.stroke(); } c.strokeStyle = OR; c.lineWidth = 2.5; c.beginPath(); c.moveTo(24, 144); c.lineTo(276, 144); c.stroke(); c.fillStyle = '#8fc0e8'; c.beginPath(); c.arc(24, 144, 6, 0, TAU); c.fill(); c.fillStyle = '#ffc060'; c.beginPath(); c.arc(276, 144, 8, 0, TAU); c.fill(); const px = 24 + 252 * d.prog; c.fillStyle = '#fff0dc'; c.beginPath(); c.moveTo(px + 9, 134); c.lineTo(px - 7, 127); c.lineTo(px - 7, 141); c.fill();
     // the red light that sweeps
