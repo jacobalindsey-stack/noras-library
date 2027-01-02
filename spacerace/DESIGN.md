@@ -90,3 +90,32 @@ palette; the stage in `names.js`; the planet in `world.js`; the map card in
 `?race=mercury&seed=5` starts a race, `&auto` drives itself. `window.SR`: `SR.race`,
 `SR.race.auto`, `SR.speed`, `SR.noRender`, `SR.save`, `SR.room`. `Race` also runs in
 plain node (give it a stub `document`), which is how the balance was measured.
+
+## Putting it on the front page
+Jacob took it off on Jan 2 2027 until it is fully ready; it stays live at
+noralindsey.com/spacerace/ for testing. When he says go: put this entry back at the
+end of the list in `games.js` with that day's date in `made` (drop `updated`), and
+take the `robots` line out of `index.html`. Its two pictures are in `previews/`.
+
+```js
+  {
+    key: 'spacerace',
+    title: 'Space Race',
+    kind: 'Flying car racer',
+    shelf: 'action',
+    made: '2027-01-02',
+    updated: '2027-01-02',
+    beta: true,
+    platforms: ['iPad', 'PC', 'iPhone'],
+    players: '1-4 players · online',
+    blurb: "Race a flying car from Mercury to Venus. Mind the aliens at the crossing.",
+    shots: ['previews/spacerace-play.jpg', 'previews/spacerace-title.jpg'],
+    href: 'spacerace/',
+    ground: '#07121c',
+    foil: '#ff9a3c',
+    cloth: '#14222e',
+    stamp: '#ff9a3c',
+    face: 'jersey',
+    emblem: '<path d="M6 41h7M25 41h15M52 41h5c2 0 3-1 3-3v-4c0-2-1-3-3-3l-10-2-8-9H22l-7 9-7 2c-2 0-3 2-3 4v3c0 2 0 3 1 3"/><path d="M15 29h32M31 20v9"/><ellipse cx="19" cy="45" rx="7" ry="2.5"/><ellipse cx="46" cy="45" rx="7" ry="2.5"/><path d="M11 53h10M27 53h16M49 53h6"/><path d="M50 6l1.8 4.2 4.2 1.8-4.2 1.8L50 18l-1.8-4.2L44 12l4.2-1.8z" fill="currentColor" stroke="none"/><circle cx="12" cy="11" r="4"/>'
+  }
+```
