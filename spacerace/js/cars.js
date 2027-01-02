@@ -213,6 +213,7 @@ const CABIN = {
   dart: { top: '#34507c', face: '#4f6a92', low: '#2c3a54', wood: '#5d7cab', rim: '#3c4a60', spoke: '#8fa4c4', pad: '#3a4a66', stitch: '#ff9a3c', head: '#a8b0c0', fk: 0.26 },  // Saab blue, orange stitching
   moose: { top: '#6a4a3c', face: '#c09a6c', low: '#6e4c38', wood: '#8a4a26', rim: '#7a5236', spoke: '#d8c4a4', pad: '#8a6444', stitch: '#fff0d0', head: '#d8c8b0', fk: 0.36 },  // tan leather and wood
 };
+const NB = [406, 14]; // where the night button is on the dial panel
 export class Cockpit {
   constructor(car, lv = stock(), glow = '#ff9a3c') {
     this.car = car; const K = CABIN[car], wide = car === 'moose' ? 1.08 : car === 'minnow' ? 0.95 : 1;
@@ -280,7 +281,7 @@ export class Cockpit {
     this.dials = scr(1.0, 0.31, 620, 192, 2); this.dials.m.position.set(0, -0.575, -0.945); this.dials.m.rotation.x = -0.16;
     this.stack = scr(0.48, 0.3, 300, 188, 2); this.stack.m.position.set(0.86 * wide, -0.655, -0.795); this.stack.m.rotation.set(-0.14, -0.2, 0, 'YXZ'); { const o = V(0, 0.045, 0.043).applyEuler(new THREE.Euler(-0.14, -0.2, 0, 'YXZ')); this.stack.m.position.set(0.86 * wide, -0.7, -0.84).add(o); }
     this.mir = scr(0.29, 0.08, 290, 80, 1, true); this.mir.m.position.set(mx, my, -0.77).add(V(0, 0, 0.019).applyEuler(new THREE.Euler(0.06, -0.14, 0, 'YXZ'))); this.mir.m.rotation.set(0.06, -0.14, 0, 'YXZ');
-    this.faceArt(); this.night = false; this.lift0 = 0.2; this.T = 0; this.at = 0; this.indiglo = 0; this.sway = V(); this.bugs = null; this._q = new THREE.Quaternion();
+    this.faceArt(); this.night = false; this.nt = 0; this.wB = 0; this.wS = 0; this.e0 = 100; this.full = 0; this.lift0 = 0.2; this.T = 0; this.at = 0; this.indiglo = 0; this.sway = V(); this.bugs = null; this._q = new THREE.Quaternion();
   }
   setBugs(n) { // a dirty windshield
     if (this.bugs) { this.bugs.removeFromParent(); this.bugs = null; } if (n < 0.5) return;
@@ -288,6 +289,12 @@ export class Cockpit {
     for (let i = 0; i < 9 * n; i++) { const x = (r() - 0.5) * 1.5, y = (r() - 0.35) * 0.8, k = 5 + Math.floor(r() * 3), q = 0.02 + r() * 0.03; for (let j = 0; j < k; j++) { const a = j / k * TAU + r(); p.wire([x, y, -1], [x + Math.cos(a) * q, y + Math.sin(a) * q, -1], '#7fae6a', 1); } p.wire([x, y - q, -1], [x + 0.01, y - q - r() * 0.08, -1], '#7fae6a', 0.8); }
     this.bugs = p.mesh({ lineMat: MAT.newLine({ far: true, near: 1.2 }) }); this.g.add(this.bugs);
   }
+  // The Turbo's secret, after the Night Panel in an old Saab: press it and every light in the cabin goes out but the
+  // speedometer. The others wake up only when they have something to say: the boost dial when you boost or it fills,
+  // the stack when a missile's about or it's talking.
+  get hasNight() { return this.car === 'dart'; }
+  nightAt(w, h) { const v = this.dials.m.localToWorld(V((NB[0] - 310) / 620, (96 - NB[1]) / 192 * 0.31, 0)).project(this.camera); return [(v.x * 0.5 + 0.5) * w, (0.5 - v.y * 0.5) * h]; }
+  nightHit(x, y, w, h) { if (!this.hasNight) return false; const [a, b] = this.nightAt(w, h), k = w * 0.035; return Math.abs(x - a) < Math.max(27, k) && Math.abs(y - b) < Math.max(24, k * 0.6); }
   // the part of the dials that never changes, painted once
   faceArt() {
     const c = document.createElement('canvas'); c.width = 1240; c.height = 384; const x = c.getContext('2d'); x.scale(2, 2); this.art = c; x.textBaseline = 'middle';
@@ -299,7 +306,7 @@ export class Cockpit {
       x.fillStyle = '#ffb060'; x.textAlign = 'center'; x.font = `700 ${Math.round(r * 0.145)}px "Chakra Petch", sans-serif`; nums.forEach((t, i) => { const q = P(A(i / (nums.length - 1)), 0.655); x.fillText(t, q[0], q[1] + 1); }); x.fillStyle = OR; x.font = `700 ${Math.round(r * 0.15)}px "Chakra Petch", sans-serif`; x.fillText(label, cx, cy + r * 0.78);
     };
     const tell = (cx, cy, ch, on) => { x.strokeStyle = on ? '#ff8a24' : '#4a2408'; x.lineWidth = 1.2; x.beginPath(); x.roundRect(cx - 11, cy - 6, 22, 12, 3); x.stroke(); x.fillStyle = on ? '#ffb060' : '#5a2c0a'; x.font = '700 7px "Chakra Petch", sans-serif'; x.textAlign = 'center'; x.fillText(ch, cx, cy + 0.5); };
-    if (this.car === 'minnow') { dial(310, 98, 92, 18, 300 / 360, ['0', '60', '120', '180', '240', '300', '360'], ''); ['OIL', 'AMP', 'HOT', 'AIR'].forEach((t, i) => tell(168 + (i % 2) * 28, 60 + (i >> 1) * 20, t, i === 1)); } else { dial(96, 104, 80, 18, 300 / 360, ['0', '60', '120', '180', '240', '300', '360'], 'SPEED'); dial(524, 104, 80, 10, 2, ['E', '1/4', '1/2', '3/4', 'F'], 'BOOST'); ['OIL', 'AMP', 'HOT', 'BELT', 'DOOR', 'ALIEN'].forEach((t, i) => tell(220 + i * 36 + (i > 2 ? 0 : 0), 14, t, i === 3)); }
+    if (this.car === 'minnow') { dial(310, 98, 92, 18, 300 / 360, ['0', '60', '120', '180', '240', '300', '360'], ''); ['OIL', 'AMP', 'HOT', 'AIR'].forEach((t, i) => tell(168 + (i % 2) * 28, 60 + (i >> 1) * 20, t, i === 1)); } else { dial(96, 104, 80, 18, 300 / 360, ['0', '60', '120', '180', '240', '300', '360'], 'SPEED'); dial(524, 104, 80, 10, 2, ['E', '1/4', '1/2', '3/4', 'F'], 'BOOST'); ['OIL', 'AMP', 'HOT', 'BELT', 'DOOR', 'ALIEN'].forEach((t, i) => tell(200 + i * (this.car === 'dart' ? 31 : 36) + (this.car === 'dart' ? 0 : 20), 14, t, i === 3)); }
   }
   // d: v, boost, energy, missiles, tubes, steer, place, prog, rocks, warn, talk, shake, cam (the outside camera), lights (outside), s, tun (how closed-in), behind
   update(dt, d) {
@@ -308,28 +315,30 @@ export class Cockpit {
     // the dashboard friend leans out of the corners and wobbles on every knock
     this.bv += ((d.steer * 0.5 - this.ba) * 90 - this.bv * 3.2 + (Math.random() - 0.5) * 120 * d.shake) * Math.min(dt, 0.03); this.ba = Math.max(-0.7, Math.min(0.7, this.ba + this.bv * Math.min(dt, 0.03))); this.bob.rotation.z = this.ba; this.bob.rotation.x = Math.sin(this.T * 9) * 0.03 * (1 + d.shake * 4);
     const hw = Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect * 0.7, bx = Math.min(0.7, hw); this.bob.position.set(-bx, bx < 0.62 ? -0.352 : -0.446, bx < 0.62 ? -0.96 : -1.02); // upright screens are narrow, so it moves in
+    { const e = (v, to, k) => v + (to - v) * (1 - Math.exp(-k * dt)); this.nt = e(this.nt, this.night && this.hasNight ? 1 : 0, 5); if (d.energy >= 99.9 && this.e0 < 99.9) this.full = 2.2; this.e0 = d.energy; this.full -= dt; this.wB = e(this.wB, d.boost || this.full > 0 ? 1 : 0, d.boost ? 12 : 2.5); this.wS = e(this.wS, d.warn || d.talk || d.lock > 1 ? 1 : 0, 6); this.stack.m.material.opacity = 1 - this.nt * (1 - this.wS); }
     this.light(d); if ((this.at += dt) < 1 / 24) return; this.at = 0; this.drawDials(d); this.drawStack(d); this.drawMirror(d);
   }
   light(d) {
-    const X = this.X, L = X.uL.value, C = X.uLC.value, gl = this.indiglo, set = (i, x, y, z, r, a, b, c) => { L[i].set(x, y, z, r); C[i].set(a, b, c); }, gy = this.g.position.y;
-    X.uKeyC.value.copy(U.uKeyC.value); X.uFillC.value.copy(U.uFillC.value); X.uAmbC.value.copy(U.uAmbC.value); this._q.copy(d.cam.quaternion).invert(); X.uSun.value.copy(U.uSun.value).applyQuaternion(this._q);
-    set(0, 0, -0.5 + gy, -0.8, 0.24, 0.5 * (1 - gl), 0.24 * (1 - gl), 0.05); set(1, 0, -0.5 + gy, -0.78, 0.42, 0.1 * gl, 0.9 * gl, 0.8 * gl); const red = d.warn ? 0.8 + 0.5 * Math.sin(this.T * 20) : 0.25; set(2, 0.86, -0.64 + gy, -0.68, 0.22, red, 0.1, 0.04);
+    const X = this.X, L = X.uL.value, C = X.uLC.value, nt = this.nt, gl = this.indiglo * (1 - 0.6 * nt), set = (i, x, y, z, r, a, b, c) => { L[i].set(x, y, z, r); C[i].set(a, b, c); }, gy = this.g.position.y;
+    X.uKeyC.value.copy(U.uKeyC.value); X.uFillC.value.copy(U.uFillC.value); X.uAmbC.value.copy(U.uAmbC.value); for (const k of ['uKeyC', 'uFillC', 'uAmbC']) X[k].value.multiplyScalar(1 - 0.62 * nt); this._q.copy(d.cam.quaternion).invert(); X.uSun.value.copy(U.uSun.value).applyQuaternion(this._q);
+    set(0, -0.3 * nt, -0.5 + gy, -0.8, 0.24 - 0.08 * nt, 0.5 * (1 - gl), 0.24 * (1 - gl), 0.05); set(1, 0, -0.5 + gy, -0.78, 0.42, 0.1 * gl, 0.9 * gl, 0.8 * gl); const red = d.warn ? 0.8 + 0.5 * Math.sin(this.T * 20) : 0.25 * (1 - nt); set(2, 0.86, -0.64 + gy, -0.68, 0.22, red, 0.1, 0.04);
     for (let i = 0; i < 3; i++) { const l = d.lights[i]; if (!l) { C[3 + i].set(0, 0, 0); continue; } const v = V(l.x, l.y, l.z).sub(d.cam.position).applyQuaternion(this._q), q = v.length(), k = 0.9 * l.radius * l.radius / (l.radius * l.radius + q * q); v.multiplyScalar(1.7 / Math.max(q, 0.1)); v.y = Math.max(v.y, 0.15); set(3 + i, v.x, v.y, Math.min(v.z, -0.7), 1, l.r * k, l.g * k, l.b * k); }
     for (let i = 0; i < 2; i++) { const u = ((d.s / 40 + i * 0.5) % 1 + 1) % 1, k = d.tun * 1.5 * Math.sin(u * Math.PI), a = U.uAmbC.value; set(6 + i, i ? 0.7 : -0.7, 0.75, -2.3 + u * 2.6, 0.9, k * (a.x + 0.3), k * (a.y + 0.3), k * (a.z + 0.3)); } // tunnel lamps going over
   }
   drawDials(d) {
-    const { x: c, t } = this.dials, gl = this.indiglo; c.fillStyle = '#000'; c.fillRect(0, 0, 620, 192);
+    const { x: c, t } = this.dials, nt = this.nt, gl = this.indiglo * (1 - 0.75 * nt), aB = 1 - nt * (1 - this.wB), aD = 1 - nt, al = a => { c.globalAlpha = a; }; al(1); c.fillStyle = '#000'; c.fillRect(0, 0, 620, 192);
     if (gl > 0.02) { const g = c.createRadialGradient(310, 100, 20, 310, 100, 330); g.addColorStop(0, `rgba(50,210,188,${0.5 * gl})`); g.addColorStop(1, `rgba(20,130,140,${0.16 * gl})`); c.fillStyle = g; c.beginPath(); c.roundRect(4, 4, 612, 184, 18); c.fill(); }
-    c.globalCompositeOperation = 'lighter'; c.drawImage(this.art, 0, 0, 620, 192); c.globalCompositeOperation = 'source-over'; c.textBaseline = 'alphabetic';
+    c.globalCompositeOperation = 'lighter'; if (nt < 0.01) c.drawImage(this.art, 0, 0, 620, 192); else { for (const [x0, w, a] of [[0, 184, 1], [184, 252, aD], [436, 184, aB]]) { al(a); c.drawImage(this.art, x0 * 2, 0, w * 2, 384, x0, 0, w, 192); } al(1); } c.globalCompositeOperation = 'source-over';
+    if (this.hasNight) { const on = this.night, [bx, by] = NB, q = on ? '#7ff0b0' : '#ff9a3c'; c.fillStyle = on ? 'rgba(40,120,80,.45)' : 'rgba(90,46,14,.6)'; c.strokeStyle = q; c.lineWidth = 1.4; c.beginPath(); c.roundRect(bx - 23, by - 11, 46, 22, 4); c.fill(); c.stroke(); c.fillStyle = on ? '#b8ffd8' : '#ffc888'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.font = '700 8px "Chakra Petch", sans-serif'; c.fillText('NIGHT', bx, by - 4); c.fillText('PANEL', bx, by + 5); } c.textBaseline = 'alphabetic';
     const needle = (cx, cy, r, u) => { const a = (0.75 + 1.5 * Math.min(1.02, u)) * Math.PI, q = (b, k) => [cx + Math.cos(a + b) * r * k, cy + Math.sin(a + b) * r * k]; c.fillStyle = 'rgba(255,120,40,.35)'; c.beginPath(); c.moveTo(...q(0.1, 0.1)); c.lineTo(...q(0.03, 0.88)); c.lineTo(...q(-0.03, 0.88)); c.lineTo(...q(-0.1, 0.1)); c.fill(); c.fillStyle = '#ffe2bc'; c.beginPath(); c.moveTo(...q(1.4, 0.05)); c.lineTo(...q(0, 0.87)); c.lineTo(...q(-1.4, 0.05)); c.lineTo(...q(Math.PI, 0.2)); c.fill(); c.fillStyle = '#3a1a06'; c.beginPath(); c.arc(cx, cy, r * 0.13, 0, TAU); c.fill(); c.strokeStyle = OR; c.lineWidth = 2; c.stroke(); }, mono = s => `italic 700 ${s}px "Chakra Petch", sans-serif`, pl = ['1ST', '2ND', '3RD', '4TH'][d.place] || '', sp = String(Math.round(d.v)).padStart(3, '0');
     c.textAlign = 'center'; c.fillStyle = OR;
     if (this.car === 'minnow') { // one big dial in the middle of the dash, lights either side
       needle(310, 98, 92, d.v / 360);
       const n = 15, full = Math.floor((d.energy + 0.01) * 0.03) * 5; for (let i = 0; i < n; i++) { c.fillStyle = i < full ? OR : i / n < d.energy / 100 ? '#a04a12' : '#2a1404'; for (let k = 0; k < 3; k++) c.fillRect(30 + k * 34, 160 - i * 8.6 - Math.floor(i / 5) * 5, 30, 6.4); } c.fillStyle = OR; c.font = mono(14); c.fillText('BOOST', 79, 184); c.fillStyle = '#ffa850'; c.font = mono(64); c.fillText(sp, 510, 88); c.fillStyle = OR; c.font = mono(13); c.fillText('THOUSAND MPH', 510, 112); for (let i = 0; i < 20; i++) { c.fillStyle = i / 20 < Math.min(1, d.v / 320) ? (i > 16 ? '#ff4a2a' : OR) : '#2a1404'; c.fillRect(440 + i * 7, 142 - i * 0.7, 5, 8 + i * 0.7); } t.needsUpdate = true; return;
     }
-    needle(96, 104, 80, d.v / 360); needle(524, 104, 80, d.energy / 100); for (let i = 0; i < 3; i++) { c.fillStyle = d.energy + 0.01 >= (i + 1) * 100 / 3 ? '#ffb050' : '#34180a'; c.beginPath(); c.roundRect(493 + i * 22, 126, 18, 9, 2); c.fill(); } // three charges
+    needle(96, 104, 80, d.v / 360); al(aB); needle(524, 104, 80, d.energy / 100); for (let i = 0; i < 3; i++) { c.fillStyle = d.energy + 0.01 >= (i + 1) * 100 / 3 ? '#ffb050' : '#34180a'; c.beginPath(); c.roundRect(493 + i * 22, 126, 18, 9, 2); c.fill(); } al(aD); // three charges
     c.fillStyle = '#ffa850'; c.font = mono(62); c.fillText(sp, 310, 76); c.fillStyle = OR; c.font = mono(11); c.fillText('THOUSAND MPH', 310, 92);
-    const n = 30, rev = Math.min(1, d.v / 300 + (d.boost ? 0.14 : 0) + Math.sin(this.T * 20) * 0.01); for (let i = 0; i < n; i++) { const h = 8 + 16 * Math.pow(Math.min(1, i / 20), 1.4); c.fillStyle = i / n < rev ? (i > 24 ? '#ff4a2a' : i > 20 ? '#ffc060' : OR) : '#2a1404'; c.fillRect(194 + i * 7.8, 126 - h, 5.6, h); } c.strokeStyle = OD; c.lineWidth = 1; c.beginPath(); c.moveTo(194, 129); c.lineTo(427, 129); c.stroke();
+    const n = 30, rev = Math.min(1, d.v / 300 + (d.boost ? 0.14 : 0) + Math.sin(this.T * 20) * 0.01); for (let i = 0; i < n; i++) { const h = 8 + 16 * Math.pow(Math.min(1, i / 20), 1.4); c.fillStyle = i / n < rev ? (i > 24 ? '#ff4a2a' : i > 20 ? '#ffc060' : OR) : '#2a1404'; c.fillRect(194 + i * 7.8, 126 - h, 5.6, h); } c.strokeStyle = OD; c.lineWidth = 1; c.beginPath(); c.moveTo(194, 129); c.lineTo(427, 129); c.stroke(); al(1);
     t.needsUpdate = true;
   }
   drawStack(d) {

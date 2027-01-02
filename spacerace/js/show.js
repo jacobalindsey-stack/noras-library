@@ -8,7 +8,7 @@ import { wedge } from './race.js';
 import { makeCar, spinWheels, Cockpit } from './cars.js';
 
 const PI = Math.PI, C = s => new THREE.Color(s), WHITE = C('#ffffff'), HOT = C('#ffe2b0'), ORG = C('#ff9a3c'), RED = C('#ff4a3a'), GOLD = C('#ffc060'), PUR = C('#b06cff'), ICE = C('#dff4ff'), HEAD = C('#fff2d8'), BOLT = C('#ffb060'), SIGHT = C('#ffb84e'), FREE = C('#e8d8c0'), DARK = C('#120600');
-const DANGER = C('#ff3c28'), DODGE = new Set(['ast', 'giant', 'sat', 'spire', 'tooth', 'car', 'haul', 'comet', 'alien', 'gate', 'arm', 'flare']);
+const DANGER = C('#ff3c28'), EMBER = C('#b04a20'), DODGE = new Set(['ast', 'giant', 'sat', 'spire', 'tooth', 'car', 'haul', 'comet', 'alien', 'gate', 'arm', 'flare']);
 export const VIEWS = ['follow', 'cockpit', 'front'];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(), _x = V(), _y = V(), _z = V(), _p = V(), _a = V(), _b = V(), _c = V(), _d = V(), _col = new THREE.Color(), _col2 = new THREE.Color();
 export class Show {
@@ -27,7 +27,7 @@ export class Show {
   }
   frame(dt) {
     const G = this.G, W = this.W; this.t += dt; const me = G.me; this.camera(dt);
-    W.update(dt, this.cam, this.camS, me.v); this.L.begin(); W.lines.begin(); W.over.begin(); W.glows.begin(); for (const k in W.flocks) W.flocks[k].begin();
+    W.night = this.inCar() ? this.cock.nt : 0; W.update(dt, this.cam, this.camS, me.v); this.L.begin(); W.lines.begin(); W.over.begin(); W.glows.begin(); for (const k in W.flocks) W.flocks[k].begin();
     this.objects(dt); this.drawCars(dt); this.weapons(dt); this.fx(dt); if (!this.o.demo) { this.sights(dt); const k = U.uBand.value.y > 0.1 ? 0.5 : 0.22; this.L.add(me.pos.x + me.t.x * 34, me.pos.y + me.t.y * 34, me.pos.z + me.t.z * 34, 26, HEAD, k + (W.inn || 0) * 0.35); }
     for (const k in W.flocks) W.flocks[k].end(); W.lines.end(); W.over.end(); W.glows.end(); this.L.end(this.cam);
     const g = this.gfx, sp = clamp((me.v - 190) / 170, 0, 1); g.kick = Math.max(g.kick, me.shake * 1.6); g.streak = damp(g.streak, this.o.demo ? 0.2 : sp * (0.15 + 0.75 * W.F.T) + (me.boost ? 0.3 : 0) + (me.launchT > 0 ? 0.6 : 0), 6, dt);
@@ -126,10 +126,10 @@ export class Show {
   }
   flare(q, t, L) { // a curtain of fire from the rim to the middle of the road, with a striped warning ahead of it
     const F = this.W.T.at(q.s, this.F2), P = (a, h, z) => V().copy(F.P).addScaledVector(F.r, Math.sin(a) * (F.R - h)).addScaledVector(F.u, -Math.cos(a) * (F.R - h)).addScaledVector(F.t, z), sd = q.side;
-    for (let m = 0; m < 3; m++) { let pr = null; for (let i = 0; i <= 14; i++) { const u = i / 14, a = sd * (0.06 + u * 1.66), h = Math.sin(Math.pow(1 - u, 0.8) * PI * 0.5 + 0.0) * 0 + Math.sin(u * PI * 0.94 + 0.06) * (9 - m * 2.2) + Math.sin(t * 7 + i * 1.3 + m * 2 + q.ph) * 0.9, p = P(a, Math.max(0.1, h), m * 0.8); if (pr) L.vv(pr, p, m ? GOLD : HOT, 1.25 - m * 0.25, 3 - m * 0.7); pr = p; } }
-    for (let i = 0; i < 26; i++) { const u = (i + 0.5) / 26, a = sd * (0.06 + u * 1.66), h = Math.sin(u * PI * 0.94 + 0.06) * 8.4, f = (t * 2.2 + i * 0.37) % 1; L.vv(P(a, 0.1, 0), P(a + 0.03 * Math.sin(t * 9 + i), h * (0.5 + 0.5 * Math.abs(Math.sin(t * 5 + i * 2))), 0), GOLD, 0.5, 1.4); L.vv(P(a, h * f, 0.5), P(a, h * Math.min(1, f + 0.16), 0.5), HOT, 0.9 * (1 - f), 2); }
-    for (let k = 1; k <= 4; k++) { const G2 = this.W.T.at(q.s - k * 26, this.F), pt = a => V().copy(G2.P).addScaledVector(G2.r, Math.sin(a) * (G2.R - 0.3)).addScaledVector(G2.u, -Math.cos(a) * (G2.R - 0.3)); let pr = null; for (let i = 0; i <= 8; i++) { const p = pt(sd * (0.06 + i / 8 * 1.6)); if (pr && i % 2) L.vv(pr, p, ORG, 0.9 - k * 0.12 + 0.3 * Math.sin(t * 10 - k), 3.4); pr = p; } }
-    const c = P(sd * 0.8, 5, 0); this.L.add(c.x, c.y, c.z, 30, GOLD, 1.5);
+    for (let m = 0; m < 3; m++) { let pr = null; for (let i = 0; i <= 14; i++) { const u = i / 14, a = sd * (0.06 + u * 1.66), h = Math.sin(Math.pow(1 - u, 0.8) * PI * 0.5 + 0.0) * 0 + Math.sin(u * PI * 0.94 + 0.06) * (9 - m * 2.2) + Math.sin(t * 7 + i * 1.3 + m * 2 + q.ph) * 0.9, p = P(a, Math.max(0.1, h), m * 0.8); if (pr) L.vv(pr, p, m ? EMBER : DANGER, 0.85 - m * 0.2, 3 - m * 0.7); pr = p; } }
+    for (let i = 0; i < 26; i++) { const u = (i + 0.5) / 26, a = sd * (0.06 + u * 1.66), h = Math.sin(u * PI * 0.94 + 0.06) * 8.4, f = (t * 2.2 + i * 0.37) % 1; L.vv(P(a, 0.1, 0), P(a + 0.03 * Math.sin(t * 9 + i), h * (0.5 + 0.5 * Math.abs(Math.sin(t * 5 + i * 2))), 0), EMBER, 0.42, 1.4); L.vv(P(a, h * f, 0.5), P(a, h * Math.min(1, f + 0.16), 0.5), DANGER, 0.7 * (1 - f), 2); }
+    for (let k = 1; k <= 4; k++) { const G2 = this.W.T.at(q.s - k * 26, this.F), pt = a => V().copy(G2.P).addScaledVector(G2.r, Math.sin(a) * (G2.R - 0.3)).addScaledVector(G2.u, -Math.cos(a) * (G2.R - 0.3)); let pr = null; for (let i = 0; i <= 8; i++) { const p = pt(sd * (0.06 + i / 8 * 1.6)); if (pr && i % 2) L.vv(pr, p, DANGER, 0.55 - k * 0.09 + 0.2 * Math.sin(t * 10 - k), 3); pr = p; } }
+    const c = P(sd * 0.8, 5, 0); this.L.add(c.x, c.y, c.z, 30, EMBER, 0.8);
   }
   // ------------------------------------------------------------------ cars
   drawCars(dt) {
@@ -189,6 +189,10 @@ export class Show {
       }
     } else this.mh = null;
     for (let i = 0; i < this.pend.length; i += 4) O.vv(this.pend[i], this.pend[i + 1], this.pend[i + 2], 1, this.pend[i + 3]); // the bright lines go over every dark edge
-    this.tags.length = 0; let first = null; for (const o of G.cars) if (o !== me && o.s - me.s > 4 && (!first || o.s < first.s)) first = o; for (const o of G.cars) if (o !== me && (o === first || me.lk.q === o)) /* only who you're chasing, and who you're locking on to */ { const d = o.s - me.s; if (d > 4 && d < 1000) { const z = project(_p.copy(o.pos).addScaledVector(o.u, 2.4), cam, this.gfx.w, this.gfx.h, {}); if (z.on) this.tags.push({ i: o.i, name: o.name, x: z.x, y: z.y, d, lk: me.lk.on && me.lk.q === o }); } }
+    // where the others are, always: on the glass if you can see them, otherwise which way to look (hud.js draws the markers)
+    for (const o of G.cars) if (o !== me && !o.done) {
+      const z = project(_p.copy(o.pos).addScaledVector(o.u, 2.2), cam, this.gfx.w, this.gfx.h, {}), v = _a.copy(o.pos).applyMatrix4(inv);
+      this.tags.push({ i: o.i, name: o.name, x: z.x, y: z.y, vis: v.z < -3, lx: v.x, ly: v.y, d: o.s - me.s, lk: me.lk.on && me.lk.q === o });
+    }
   }
 }

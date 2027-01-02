@@ -4,12 +4,12 @@ import { stock, fresh, PART_KEYS, SPECS } from './cars.js';
 import { GLOWS } from './names.js';
 import { clamp, rnd } from './util.js';
 const KEY = 'spacerace.save.v1', GL = { minnow: 'mint', dart: 'ember', moose: 'ice' };
-const blank = () => ({ v: 1, bank: 0, car: 'dart', cars: Object.fromEntries(Object.keys(SPECS).map(k => [k, { lv: stock(), wear: fresh(), glow: GL[k] }])), best: {}, letters: 0, races: 0, wins: 0, opts: { sound: true, music: true, view: 0, diff: 1, rumble: true, invert: false }, seen: {} });
+const blank = () => ({ v: 1, bank: 0, car: 'dart', cars: Object.fromEntries(Object.keys(SPECS).map(k => [k, { lv: stock(), wear: fresh(), glow: GL[k] }])), best: {}, letters: 0, races: 0, wins: 0, opts: { sound: true, music: true, view: 0, diff: 1, rumble: true, invert: false, night: false }, seen: {} });
 const n = (v, a, b, d) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : d);
 function tidy(o) {
   const s = blank(); if (!o || typeof o !== 'object') return s; s.bank = Math.round(n(o.bank, 0, 1e9, 0)); if (SPECS[o.car]) s.car = o.car; s.letters = n(o.letters, 0, 63, 0) | 0; s.races = n(o.races, 0, 1e9, 0); s.wins = n(o.wins, 0, 1e9, 0);
   for (const k in s.cars) { const q = o.cars && o.cars[k]; if (!q) continue; for (const p of PART_KEYS) s.cars[k].lv[p] = Math.round(n(q.lv && q.lv[p], 0, 3, 0)); for (const w in s.cars[k].wear) s.cars[k].wear[w] = n(q.wear && q.wear[w], 0, 1, 0); if (GLOWS[q.glow]) s.cars[k].glow = q.glow; }
-  if (o.best && typeof o.best === 'object') s.best = { ...o.best }; if (o.seen && typeof o.seen === 'object') s.seen = { ...o.seen }; if (o.opts) { const q = o.opts; for (const k of ['sound', 'music', 'rumble', 'invert']) if (typeof q[k] === 'boolean') s.opts[k] = q[k]; s.opts.view = n(q.view, 0, 2, 0) | 0; s.opts.diff = n(q.diff, 0, 2, 1) | 0; }
+  if (o.best && typeof o.best === 'object') s.best = { ...o.best }; if (o.seen && typeof o.seen === 'object') s.seen = { ...o.seen }; if (o.opts) { const q = o.opts; for (const k of ['sound', 'music', 'rumble', 'invert', 'night']) if (typeof q[k] === 'boolean') s.opts[k] = q[k]; s.opts.view = n(q.view, 0, 2, 0) | 0; s.opts.diff = n(q.diff, 0, 2, 1) | 0; }
   return { ...o, ...s }; // anything a newer version added is kept
 }
 export let save = blank();

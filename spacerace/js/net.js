@@ -54,7 +54,7 @@ export class Link {
       document.addEventListener('securitypolicyviolation', this._csp);
     }
     let ws;
-    try { ws = new WebSocket(`${this.base}/spacerace-online/room4/${this.code}?${q}`); }
+    try { ws = new WebSocket(`${this.base}/spacerace-online/room5/${this.code}?${q}`); }
     catch (e) { this._dropped(); return; }
     this.ws = ws; this.lastRx = performance.now();
     ws.onmessage = ev => {

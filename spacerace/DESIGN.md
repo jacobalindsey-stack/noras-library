@@ -47,21 +47,43 @@ Brightness and colour now mean something, so keep to this:
   (`uQuiet`, set in `World.mood()`). `piece(..., look)` picks how quiet: `scene`, `half`
   (mouths and signs), `cage` (lanes) or `''` (bright: lane mouths, launch, finish).
   Rocks and traffic use `calm`. The sun and planets step back where there's dodging.
+- **Scenery has a ceiling.** `quiet()` squashes anything over about 0.42 of its level, so
+  lamps, hoops and the sun can't glow however they were painted (Jacob, fourth round: still
+  too luminous). Sun flares are ember red because they're a hazard; orange is for boosts.
 - `heat()` in `show.js` works out what's on the path you're steering, up to 2.9 seconds
   out, and turns it red. In a highway `warnRoad()` puts three red chevrons ahead,
   pointing the quickest way past, because you can't see round a bend.
-- Only who you're chasing has a name tag. Changes of place jump the big number at the
+- **Rivals always have a marker** (`markers()` in `hud.js`): a chip in their colour with the
+  gap in seconds. In view it floats over the car with a line down to it; out of view it sits
+  at the edge with an arrow; behind you it runs along the bottom on the side they're on, and
+  turns solid when they're close. It keeps clear of the buttons and never overlaps another.
+- Changes of place jump the big number at the
   top left, and messages sit at the top. Nothing goes over the road.
 - Lettering is Chakra Petch (Jacob asked for cooler fonts), slanted for anything short.
   The title is `font.js` and he likes it: leave it alone.
+
+## The night panel (a secret)
+Jacob asked for a Saab-style night button as an Easter egg. In the driver's seat of the Turbo
+there's a small NIGHT PANEL button by the warning lights (tap it, or press N). Every light in
+the cabin goes out but the speedometer, the readouts on the glass and the scenery fade, and the
+other dials wake only when they have something to say (`nt`, `wB`, `wS` in `cars.js`). It stays
+how you left it (`opts.night`). Only the Turbo has it, and nothing in the game mentions it.
 
 ## Pace
 Jacob: no time to react. Measured, most things could be seen for only about a second
 before you reached them. `vk` in `track.js` sets the pace of each kind of road: open space
 0.72, highways 1.1, warp 1.42. Boosts are gentler in space too, driving onto a highway
 gives a surge, and the nose turns further in space so slower doesn't mean clumsier. Easy
-is 10% slower for everyone, Hard 6% faster (`PACE` in `race.js`). A trip is about 115
-seconds on Normal. Best times from before have no `pace: 2` and are ignored.
+is slower for everyone, Hard faster (`PACE` in `race.js`). A trip is about 115
+seconds on Normal at first, about 122 since the fourth round (`PACE` is now 0.86, 0.94, 1).
+Best times carry `pace: 3`; older ones are ignored, so raise it whenever the pace changes.
+
+**Going into a highway** (Jacob: too hard to enter, coming up too fast). `track.js` makes
+the first `FUN` (220) metres of every highway a funnel, `MOUTH` (36) across at the start; you
+still fly there, and the wheels go down part of the way in. Everyone slows to `EASE` from 300
+metres out, and the surge waits until you're through. `Layer.done()` clears the last 260
+metres of obstacles and lays rocks down the middle. Put nothing on the walls in the first 200
+metres. Coming in wide or high slides you onto the road, never a jolt.
 
 ## How a race works
 - Every car is at (s, x, y) on the course's centre line. In open space you fly.

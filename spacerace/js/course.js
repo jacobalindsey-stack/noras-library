@@ -94,6 +94,8 @@ class Layer {
   gate(s, pat, e = {}) { return this.put('gate', s, 0, 0, 0, { pat: pat.slice(), pts: 15, ...e }); }
   done() {
     for (const q of this.lanes) this.inLane(q);
+    // the way into a highway is kept clear, with a line of rocks down the middle to follow in
+    for (const m of this.T.mouths) { this.o = this.o.filter(o => o && !(SOLID.has(o.t) && o.s + o.r > m - 260 && o.s < m + 200)); for (let d = -240; d <= 60; d += 25) this.put('rock', m + d, 0, -3, 1.1, { raw: 1 }); }
     const big = this.o.filter(g => g.t === 'giant'); for (const o of this.o) if (GOODS.has(o.t)) for (const g of big) { const d = Math.hypot(o.x - g.x, o.y - g.y) || 1, w = Math.sqrt(Math.max(0, (g.r + 6) ** 2 - (o.s - g.s) ** 2)); if (d < w) { o.x = g.x + (o.x - g.x) / d * w; o.y = g.y + (o.y - g.y) / d * w; } } // nothing worth having is buried in a rock
     this.o = this.o.filter(Boolean); this.o.sort((a, b) => a.s - b.s); this.o.forEach((o, i) => { o.id = i; }); return this.o; }
 }
@@ -113,8 +115,8 @@ function layMercury(track, seed) {
   L.rocks(2140, 12, 26, (i, u) => ({ x: Math.sin(u * 5) * 16, y: Math.cos(u * 4) * 8 })); L.rocks(2900, 14, 24, (i, u) => ({ x: lerp(-20, 0, u), y: lerp(10, 0, u) }));
   // ---- the turnpike: traffic, glass gates, a turning bar or two
   const P = 3700;
-  pad(L, P + 90, 0); pad(L, P + 90, PI * 0.66); pad(L, P + 90, -PI * 0.66);
-  L.rocks(P + 160, 16, 22, (i, u) => ({ a: lerp(0, 2.4, u) })); L.rocks(P + 160, 16, 22, (i, u) => ({ a: lerp(0, -2.4, u) }));
+  pad(L, P + 260, 0); pad(L, P + 260, PI * 0.66); pad(L, P + 260, -PI * 0.66);
+  L.rocks(P + 210, 16, 22, (i, u) => ({ a: lerp(0, 2.4, u) })); L.rocks(P + 210, 16, 22, (i, u) => ({ a: lerp(0, -2.4, u) }));
   L.gate(P + 620, [1, 1, 1, 1, 1, 1, 1, 1]); L.rocks(P + 660, 8, 20, () => ({ a: 0 }));
   L.field(P + 300, P + 3500, 150, s => { const a = R() * TAU; L.wall('car', s, a, 1.9, 2.4, { a, hp: 1, pts: 80, vs: 105 + R() * 25, drop: 3, v: R.int(0, 1), lo: P + 60, hi: P + 3600 }); });
   L.gate(P + 1010, [0, 1, 2, 1, 0, 1, 2, 1]); L.put('arm', P + 1330, 0, 0, 0, { w: 0.55, hp: 2, pts: 120, ph: 0 });
@@ -131,7 +133,7 @@ function layMercury(track, seed) {
   L.put('ring', 7640, 16, 2, 9); L.field(8130, 8560, 56, s => L.ast(s, R.range(-28, 28), R.range(-18, 18), R() < 0.3 ? 1 : 0)); L.put('ammo', 8300, 0, 8, 1.6);
   // ---- the parkway beside the sun: flares bend over the road, one side then the other
   const S = 8780;
-  L.rocks(S + 80, 18, 22, (i, u) => ({ a: Math.sin(u * 7) * 0.9 })); pad(L, S + 120, 0);
+  L.rocks(S + 210, 12, 22, (i, u) => ({ a: Math.sin(u * 7) * 0.9 })); pad(L, S + 260, 0);
   [420, 640, 860, 1100, 1260, 1420, 1680, 1880, 2080, 2300].forEach((d, i) => L.put('flare', S + d, 0, 0, 0, { side: i % 2 ? 1 : -1, big: true, hp: 1e9, ph: i }));
   [500, 740, 980, 1180, 1340, 1560, 1780, 1980, 2180].forEach((d, i) => L.rocks(S + d, 6, 16, () => ({ a: i % 2 ? 0.8 : -0.8 })));
   [300, 940, 1540, 2400].forEach((d, i) => pad(L, S + d, i % 2 ? 0.9 : -0.9)); L.wall('cell', S + 1480, 0, 6, 1.7); L.wall('ammo', S + 2230, 0, 6, 1.6);

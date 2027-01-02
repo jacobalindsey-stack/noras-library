@@ -15,7 +15,7 @@ const PI = Math.PI;
 export const PLACE_PTS = [1500, 900, 500, 300];
 export const wedge = (x, y) => Math.floor(((Math.atan2(x, -y) + TAU + PI / 8) % TAU) / (PI / 4)) % 8; // which eighth of the tunnel
 const WEAPON_V = 1250, SOFT = new Set(['ast', 'sat', 'car', 'comet', 'tooth', 'spire']); // SOFT: what a blaster can break
-const PACE = [0.9, 1, 1.06]; // Easy is slower for everyone, so there's more time to think
+const PACE = [0.86, 0.94, 1]; // Easy is slower for everyone, so there's more time to think
 export const CHARGE = 100 / 3; // one tap of boost: a third of the tank, all in one go
 
 export class Car {
@@ -87,7 +87,7 @@ export class Race {
     // ---- speed
     c.padT = Math.max(0, c.padT - dt); c.launchT = Math.max(0, c.launchT - dt); c.hitT = Math.max(0, c.hitT - dt); c.spin = Math.max(0, c.spin - dt); c.mCool = Math.max(0, c.mCool - dt);
     this.burn(c, dt);
-    const pk = lerp(0.74, 1, T); let top = tn.top * F.vk * PACE[this.o.diff ?? 1] * (c.band || 1) + c.draft * 16 * pk, acc = tn.acc; if (c.boost) { top += tn.boost * pk; acc *= 2.1; } if (c.padT > 0) { top += 62 * pk; acc *= 3.4; } if (T > 0.5 && !c.inT && c.v > 60) { c.padT = Math.max(c.padT, 0.9); if (c === this.me) { S.pad(true); this.tell('pad'); } } c.inT = T > 0.5; // the on-ramp: a highway pulls you up to speed if (c.launchT > 0) { top = 380; acc = 260; } if (c.lane && c.lane.k === 'fast') top += 26; const e0 = Math.hypot(c.x, c.y), air = T * smooth((F.R - 2.6 - e0) / 8); top *= 1 - 0.1 * air; if (c.done) { top = 110; } // the wall is the fast place to be
+    const pk = lerp(0.74, 1, T); let top = tn.top * F.vk * PACE[this.o.diff ?? 1] * (c.band || 1) + c.draft * 16 * pk, acc = tn.acc; if (c.boost) { top += tn.boost * pk; acc *= 2.1; } if (c.padT > 0) { top += 62 * pk; acc *= 3.4; } if (T > 0.96 && !c.inT && c.v > 60) { c.padT = Math.max(c.padT, 0.9); if (c === this.me) { S.pad(true); this.tell('pad'); } } c.inT = T > 0.96; // the on-ramp: once you're through the funnel, a highway pulls you up to speed if (c.launchT > 0) { top = 380; acc = 260; } if (c.lane && c.lane.k === 'fast') top += 26; const e0 = Math.hypot(c.x, c.y), air = T * smooth((F.R - 2.6 - e0) / 8); top *= 1 - 0.1 * air; if (c.done) { top = 110; } // the wall is the fast place to be
     if (c.v < top) c.v = Math.min(top, c.v + acc * clamp((top - c.v) / 46, 0.06, 1) * dt); else c.v += (top - c.v) * (c.done ? 0.9 : lerp(1.7, 1.15, T)) * dt; // and space slows you down again
     // the nose turns and the car goes where it points. Weaving costs distance; the inside of a bend is the short way round.
     const sq = a => Math.sign(a) * Math.pow(Math.abs(a), 1.35), ix = clamp(sq(I.x) * ctl + tn.pull * Math.sin(this.t * 2.2 + c.i), -1, 1), iy = sq(I.y) * ctl;
@@ -100,19 +100,20 @@ export class Race {
     let vr = c.vx * rx + c.vy * ry, vu = c.vx * ux + c.vy * uy; const tr = tx * rx + ty * ry, tu = tx * ux + ty * uy;
     vr += (tr - vr) * k * dt;
     const d = Math.hypot(c.x, c.y), R = F.R - 1.15, hgt = d > 0.5 ? R - d : R, h0 = T > 0.5 ? clamp((I.y * ctl - 0.25) / 0.7, 0, 1) * (R - 1) : 0; // pull up and you leave the wall, as far as the middle and over to the other side
-    vu += lerp((tu - vu) * k, (h0 - Math.max(-2, hgt)) * 46 - vu * 11, T) * dt;
+    vu += lerp((tu - vu) * k, clamp(h0 - Math.max(-2, hgt), -12, 15) * 46 - vu * 11, T) * dt;
     c.vx = rx * vr + ux * vu; c.vy = ry * vr + uy * vu;
     // the bends throw everyone outward
     const fl = lerp(0.08, 0.46, T) * c.v * c.v / (tn.grip * 0.5 + 0.5); c.vx += F.kx * fl * dt; c.vy -= F.ky * fl * dt * lerp(1, 0.4, T);
     c.x += c.vx * dt; c.y += c.vy * dt;
     // ---- the edge: a wall in a tunnel, a springy limit in open space
     let e = Math.hypot(c.x, c.y); const rim = K.rim;
-    if (T < 0.4) { const lim = F.R - 4; if (e > lim) { const q = (e - lim), nx = c.x / e, ny = c.y / e; c.vx -= nx * q * 26 * dt; c.vy -= ny * q * 26 * dt; if (e > lim + 7) { c.x = nx * (lim + 7); c.y = ny * (lim + 7); } } }
+    if (T < 0.4) { const lim = F.R - 4; if (e > lim) { const q = (e - lim), nx = c.x / e, ny = c.y / e; c.vx -= nx * q * 26 * dt; c.vy -= ny * q * 26 * dt; const cap = lim + 7 * (1 - T / 0.4) + 2.85 * (T / 0.4); if (e > cap) { c.x = nx * cap; c.y = ny * cap; } } }
     else if (e > R) {
       const nx = c.x / e, ny = c.y / e, out = c.vx * nx + c.vy * ny; c.x = nx * R; c.y = ny * R;
       if (out > 0) { c.vx -= nx * out * (out > 14 ? 1.35 : 1); c.vy -= ny * out * (out > 14 ? 1.35 : 1); if (out > 14) { this.thud(c, clamp(out / 60, 0.15, 0.7)); this.sparkle(c, 8, '#fff0d0'); c.wearAdd.tire += 0.02; } }
     }
-    if (rim && T > 0.6) { const a = Math.atan2(c.x, -c.y); if (Math.abs(a) > rim - 0.1 && e > 4) { const b = Math.sign(a) * (rim - 0.1); c.x = Math.sin(b) * e; c.y = -Math.cos(b) * e; const out = (c.vx * Math.cos(b) + c.vy * Math.sin(b)) * Math.sign(a); if (out > 0) { c.vx -= Math.cos(b) * out * Math.sign(a) * 1.3; c.vy -= Math.sin(b) * out * Math.sign(a) * 1.3; } c.scrape = 0.15; c.v -= c.v * 0.1 * dt; } }
+    if (rim && T > 0.6) { const a = Math.atan2(c.x, -c.y); const ov = Math.abs(a) - (rim - 0.1); if (c.over === undefined) c.over = Math.max(0, ov); c.over = Math.max(0, c.over - 2.4 * dt); /* come in over the top and you slide down onto the road */ if (ov > c.over && e > 4) { const b = Math.sign(a) * (rim - 0.1 + c.over), g = Math.min(e, R); c.x = Math.sin(b) * g; c.y = -Math.cos(b) * g; const out = (c.vx * Math.cos(b) + c.vy * Math.sin(b)) * Math.sign(a); if (out > 0) { c.vx -= Math.cos(b) * out * Math.sign(a) * 1.3; c.vy -= Math.sin(b) * out * Math.sign(a) * 1.3; } if (!c.over) { c.scrape = 0.15; c.v -= c.v * 0.1 * dt; } } }
+    else c.over = undefined;
     if (c.scrape > 0) { c.scrape -= dt; if (rnd() < 0.5) this.sparkle(c, 1, '#ffe0a0'); }
     if (T < 0.5) this.cage(c, s0); else c.lane = null;
     // which way is up: the middle of the tunnel, or the top of the sky

@@ -90,7 +90,7 @@ export class World {
   mouth(s, dir, k, col) {
     const T = this.T, F = T.at(s, newFrame()), p = new Poly(), P = (a, r, z) => V().copy(F.P).addScaledVector(F.r, Math.sin(a) * r).addScaledVector(F.u, -Math.cos(a) * r).addScaledVector(F.t, z * dir); p.gloss = 0.25;
     if (k === 'cave') { // a mountain of a rock with a hole through it
-      const R = rng(s), n = 30, prof = [[F.R * 1.05, 2], [24, -10], [31, -17], [40, -19], [52, -16], [66, -8], [80, 6], [94, 26], [106, 56], [114, 92], [116, 130]], rings = prof.map(([r, z], m) => Array.from({ length: n }, (_, j) => { const a = j / n * TAU, w = fbm(Math.cos(a) * 2.2 + 5, Math.sin(a) * 2.2 + 5, m * 0.5 + s), f = fbm(Math.cos(a) * 7, Math.sin(a) * 7 + 4, m * 1.3); return P(a, r * (m ? 0.78 + w * 0.42 + f * 0.14 : 1.25), z + (m ? (w - 0.5) * 26 + (f - 0.5) * 9 : 0)); })), mid = P(0, 0, 90);
+      const R = rng(s), n = 30, big = F.R - 18, prof = [[F.R * 1.05 - big, 2], [24, -10], [31, -17], [40, -19], [52, -16], [66, -8], [80, 6], [94, 26], [106, 56], [114, 92], [116, 130]], rings = prof.map(([r, z], m) => Array.from({ length: n }, (_, j) => { const a = j / n * TAU, w = fbm(Math.cos(a) * 2.2 + 5, Math.sin(a) * 2.2 + 5, m * 0.5 + s), f = fbm(Math.cos(a) * 7, Math.sin(a) * 7 + 4, m * 1.3); return P(a, big + r * (m ? 0.78 + w * 0.42 + f * 0.14 : 1.12), z + (m ? (w - 0.5) * 26 + (f - 0.5) * 9 : 0)); })), mid = P(0, 0, 90);
       const cf = v => { const w = fbm(v.x * 0.03, v.y * 0.03, v.z * 0.03), g = fbm(v.x * 0.11, v.y * 0.11, v.z * 0.11); return mixc(ramp(['#5a2c24', '#a85a3c', '#d89458', '#8a5664'], w * 1.8 - 0.4), g > 0.5 ? '#f4d0a0' : '#2c1c28', Math.abs(g - 0.5) * 1.3); };
       for (let m = 0; m < prof.length - 1; m++) for (let j = 0; j < n; j++) { const j2 = (j + 1) % n, a = rings[m][j], b = rings[m][j2], c = rings[m + 1][j2], d = rings[m + 1][j], o = { k: 0.24 + R() * 0.06, cf, sm: true, g: 0.04, w: 0.8 }; p.out([a, b, c], mid, '#f0b080', o); p.out([a, c, d], mid, '#f0b080', o); }
       for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, c = P(a, F.R + 2.2, -6); p.at(c.x, c.y, c.z).ball(1, 2, '#ffd890', { k: 0.95, w: 0.6 }).home(); }
@@ -99,9 +99,9 @@ export class World {
       const rings = [[F.R + 0.2, 0], [F.R + 1.2, -1.6], [F.R + 3.4, -1.6], [F.R + 4.2, 0], [F.R + 4.2, 3], [F.R + 3.4, 3.6], [F.R + 3.4, 8], [F.R + 0.2, 8]].map(([r, z]) => arc(r, z)), tone = ['#f4ecd8', col, deep, col, '#f4ecd8', deep, deep];
       for (let m = 0; m < 7; m++) for (let j = 0; j < n - (cl ? 0 : 1); j++) { const i = (j + 1) % n, cen = V().addVectors(rings[0][j], rings[6][j]).multiplyScalar(0.5); p.out([rings[m][j], rings[m][i], rings[m + 1][i], rings[m + 1][j]], cen, tone[m], { k: 0.34, sm: true, w: 0.9 }); }
       for (let j = 0; j < n; j += 2) { const a = an(j), c = P(a, F.R + 2.3, -1.9); p.M = new THREE.Matrix4().makeBasis(P(a + PI / 2, 1, 0).sub(F.P), P(a, 1, 0).sub(F.P), F.t.clone()).setPosition(c); p.box(1.5, 1.1, 0.7, j % 4 ? '#8fa0b4' : '#fff0c8', { k: j % 4 ? 0.3 : 0.95, w: 0.6 }); p.home(); }
-      if (dir > 0) for (let m = 1; m <= 5; m++) { const sm = s - m * 46; if (sm < 0) break; const G = T.at(sm, this.F), r = G.R + 2, h = Array.from({ length: n }, (_, j) => { const a = an(j); return V().copy(G.P).addScaledVector(G.r, Math.sin(a) * r).addScaledVector(G.u, -Math.cos(a) * r); }), gm = V().copy(G.P); for (let j = 0; j < n - (cl ? 0 : 1); j++) this.beam(p, h[j], h[(j + 1) % n], gm, 0.8, 0.7, m % 2 ? ORANGE : col, { k: j % 4 === 0 ? 0.95 : 0.4, w: 1.1 }); }
+      if (dir > 0) for (let m = 1; m <= 6; m++) { const sm = s - m * 48; if (sm < 0) break; const G = T.at(sm, this.F), r = G.R + 2, h = Array.from({ length: n }, (_, j) => { const a = an(j); return V().copy(G.P).addScaledVector(G.r, Math.sin(a) * r).addScaledVector(G.u, -Math.cos(a) * r); }), gm = V().copy(G.P); for (let j = 0; j < n - (cl ? 0 : 1); j++) this.beam(p, h[j], h[(j + 1) % n], gm, 0.8, 0.7, m % 2 ? ORANGE : col, { k: j % 4 === 0 ? 0.95 : 0.4, w: 1.1 }); }
     }
-    this.piece(p, s - 240, s + 20, 'half');
+    this.piece(p, s - 300, s + 20, 'half');
   }
   // open space: lit rails either side to steer by, a marker light on a float, and a wide hoop now and then
   lane(run, hex) {
@@ -164,7 +164,7 @@ export class World {
     this.pB.rotation.y += dt * 0.004; if (this.arr) this.pA.rotation.y += dt * 0.003; else this.pB.visible = s < 1150 || s > 6500;
     this.sun.ball.rotation.y += dt * 0.03; this.corona();
     const k = this.T.at(Math.max(0, s), this.F).kind; this.hush = lerp(this.hush ?? 1, k === 'cave' ? 0 : k === 'warp' ? 0.25 : 1, 1 - Math.exp(-3 * dt));
-    this.far.visible = this.hush > 0.03; { const show = k === 'orbit' ? (this.arr && s > this.arr - 400 ? 0.55 : 0.95) : k === 'half' ? 0.7 : 0.5; this.bow = lerp(this.bow ?? show, show, 1 - Math.exp(-1.2 * dt)); } // planets and the sun are for looking at where there's little to dodge; elsewhere they step back
+    this.far.visible = this.hush > 0.03; { const show = k === 'orbit' ? (this.arr && s > this.arr - 400 ? 0.34 : 0.8) : k === 'half' ? 0.55 : 0.42; this.bow = lerp(this.bow ?? show, show, 1 - Math.exp(-1.2 * dt)); } // planets and the sun are for looking at where there's little to dodge; elsewhere they step back
     U.uFarDim.value = this.hush * this.bow; this.stars.dim(this.hush * lerp(0.62, 0.9, this.bow)); this.mood(dt, s, k);
   }
   // the light of each stretch: what the sun, the shade and the distance are coloured
@@ -172,7 +172,7 @@ export class World {
     const c = paletteAt(this.C, s + 120, this.pal), in_ = k === 'cave' ? 1 : k === 'pike' ? 0.7 : k === 'warp' ? 0.85 : k === 'half' ? 0.12 : 0, e = 1 - Math.exp(-2.5 * dt), T = clamp(this.F.T, 0, 1), half = k === 'half'; this.inn = lerp(this.inn ?? in_, in_, e); const n = this.inn, near = this.C.id === 'mercury' ? clamp(1 - Math.abs(s - 10200) / 2600, 0, 1) : 0;
     _v.set(1.0 + near * 0.1, 0.93 - near * 0.03, 0.82 - near * 0.2).multiplyScalar(1 - 0.5 * n); U.uKeyC.value.copy(_v);
     U.uFillC.value.set(0.2, 0.31, 0.5).multiplyScalar(1 - 0.35 * n); U.uAmbC.value.set(lerp(0.3, 0.3 + c.r * 0.42, 0.3 + 0.7 * n), lerp(0.33, 0.3 + c.g * 0.42, 0.3 + 0.7 * n), lerp(0.42, 0.3 + c.b * 0.42, 0.3 + 0.7 * n));
-    { const y = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k2 = 0.5; U.uTone.value.set(lerp(1, c.r / y, k2), lerp(1, c.g / y, k2), lerp(1, c.b / y, k2)); U.uQuiet.value.set(0.82, lerp(0.62, k === 'cave' ? 0.78 : 0.56, n)); } // one colour for the scenery
+    { const y = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k2 = 0.5; U.uTone.value.set(lerp(1, c.r / y, k2), lerp(1, c.g / y, k2), lerp(1, c.b / y, k2)); U.uQuiet.value.set(0.82, lerp(0.62, k === 'cave' ? 0.78 : 0.56, n) * (1 - 0.3 * (this.night || 0))); } // one colour for the scenery
     U.uHaze.value.set(c.r, c.g, c.b).multiplyScalar(half ? 0.16 : 0.2 * T); U.uBand.value.set((-s * 0.021) % 1, lerp(U.uBand.value.y, k === 'cave' ? 0.12 : T > 0.5 ? 1 : 0, e));
   }
   corona() { // tongues of light round the edge of the sun

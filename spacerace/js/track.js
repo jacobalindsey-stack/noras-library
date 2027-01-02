@@ -15,6 +15,9 @@ export const KINDS = {
   cave: { R: 17, T: 1, vk: 0.92 },
   warp: { R: 13, T: 1, vk: 1.42 },
 };
+// The way into a highway is a funnel you fly down: MOUTH across where the walls begin, closing to the
+// road's own size over FUN metres, and only then do the wheels go down. Everyone eases off for it.
+export const MOUTH = 36, FUN = 220, EASE = 0.58;
 const DS = 4, KN = Object.keys(KINDS);
 export const newFrame = () => ({ P: V(), t: V(), r: V(), u: V(), R: 42, T: 0, kx: 0, ky: 0, kind: 'open', K: KINDS.open, zone: 0, vk: 1 });
 export class Track {
@@ -30,9 +33,14 @@ export class Track {
     const box = (src, w) => { const o = new Float32Array(N); let s = 0; for (let i = -w; i <= w; i++) s += src[clamp(i, 0, N - 1)]; for (let i = 0; i < N; i++) { o[i] = s / (2 * w + 1); s += src[clamp(i + w + 1, 0, N - 1)] - src[clamp(i - w, 0, N - 1)]; } return o; };
     const sm = (f, w) => box(box(raw.map(f), w), w);
     const kx = sm(q => q.yaw, 6), ky = sm(q => q.pit, 6), kr = sm(q => q.rol, 6);
+    const vk = raw.map(q => KINDS[q.kind].vk), tt = raw.map(q => KINDS[q.kind].T), wide = raw.map(q => KINDS[q.kind].R); this.mouths = [];
+    for (let i = 1; i < N; i++) if (KINDS[raw[i].kind].T && !KINDS[raw[i - 1].kind].T) {
+      this.mouths.push(i * DS); for (let j = Math.max(0, i - Math.round(300 / DS)); j < i + 120 / DS; j++) vk[j] = EASE;
+      for (let j = i; j < i + FUN / DS; j++) { const d = (j - i) * DS; wide[j] = lerp(MOUTH, wide[j], smooth(d / FUN)); tt[j] = smooth((d - 50) / 120); }
+    }
     // open space narrows slowly into a tunnel, like a funnel, so there's time to get back to the middle
-    const lim = raw.map(q => KINDS[q.kind].R); for (let i = 1; i < N; i++) lim[i] = Math.min(lim[i], lim[i - 1] + 0.2 * DS); for (let i = N - 2; i >= 0; i--) lim[i] = Math.min(lim[i], lim[i + 1] + 0.11 * DS);
-    this.RR = box(box(lim, 12), 12); this.TT = sm(q => KINDS[q.kind].T, 7); this.VK = sm(q => KINDS[q.kind].vk, 20);
+    const lim = wide; for (let i = 1; i < N; i++) lim[i] = Math.min(lim[i], lim[i - 1] + 0.2 * DS); for (let i = N - 2; i >= 0; i--) lim[i] = Math.min(lim[i], lim[i + 1] + 0.11 * DS);
+    this.RR = box(box(lim, 12), 12); this.TT = box(box(tt, 7), 7); this.VK = box(box(vk, 20), 20);
     this.KIND = raw.map(q => KN.indexOf(q.kind)); this.ZONE = raw.map(q => q.zone); this.KX = kx.map(v => v / DS); this.KY = ky.map(v => v / DS);
     for (const k of ['P', 'FT', 'FR', 'FU']) this[k] = new Float32Array(N * 3);
     const p = V(), t = V(0, 0, 1), u = V(0, 1, 0), r = V(-1, 0, 0), q = new THREE.Quaternion();

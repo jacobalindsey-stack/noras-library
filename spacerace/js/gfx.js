@@ -56,7 +56,9 @@ void dissolve(){ if (vF < bayer(gl_FragCoord.xy)) discard; }`;
 // quiet: scenery is pulled towards one colour and turned down, so what you need to see stands out.
 // Heat (0-1) rides in a spare corner of each copy's matrix and turns it red.
 const LOUD = { value: new THREE.Vector2(0, 1) };
-const QUIET = 'uniform vec2 uQ; uniform vec3 uTone, uHotC; vec3 quiet(vec3 c){ return mix(c, dot(c, vec3(0.3, 0.59, 0.11)) * uTone, uQ.x) * uQ.y; }';
+// quiet(): settle towards one colour, turn down, and a ceiling: however bright a thing was painted,
+// scenery never gets brighter than about 0.42 of uQ.y, so it can't glow. Only what matters glows.
+const QUIET = 'uniform vec2 uQ; uniform vec3 uTone, uHotC; vec3 quiet(vec3 c){ const vec3 Y = vec3(0.3, 0.59, 0.11); if (uQ.x <= 0.0) return c; vec3 q = mix(c, dot(c, Y) * uTone, uQ.x) * uQ.y; float l = max(0.0, dot(q, Y)) / (uQ.y * 0.42); return q / sqrt(1.0 + l * l); }';
 const HEAT = 'mat4 im = instanceMatrix; vHot = im[0][3]; im[0][3] = 0.0; m = m * im;';
 function fillMat(o = {}) {
   return new THREE.ShaderMaterial({
