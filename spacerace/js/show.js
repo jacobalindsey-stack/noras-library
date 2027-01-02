@@ -6,15 +6,15 @@ import { newFrame } from './track.js';
 import { paletteAt } from './course.js';
 import { makeCar, spinWheels, Cockpit } from './cars.js';
 
-const PI = Math.PI, C = s => new THREE.Color(s), WHITE = C('#ffffff'), HOT = C('#ffe2b0'), ORG = C('#ff9a3c'), RED = C('#ff4a3a'), GOLD = C('#ffc060'), PUR = C('#b06cff'), ICE = C('#dff4ff'), BOLT = C('#ffb060');
+const PI = Math.PI, C = s => new THREE.Color(s), WHITE = C('#ffffff'), HOT = C('#ffe2b0'), ORG = C('#ff9a3c'), RED = C('#ff4a3a'), GOLD = C('#ffc060'), PUR = C('#b06cff'), ICE = C('#dff4ff'), HEAD = C('#fff2d8'), BOLT = C('#ffb060');
 export const VIEWS = ['follow', 'cockpit', 'front'];
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(), _x = V(), _y = V(), _z = V(), _p = V(), _a = V(), _b = V(), _c = V(), _d = V(), _col = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(), _x = V(), _y = V(), _z = V(), _p = V(), _a = V(), _b = V(), _c = V(), _d = V(), _col = new THREE.Color(), _col2 = new THREE.Color();
 export class Show {
   constructor(race, world, gfx, o = {}) {
     this.G = race; this.W = world; this.gfx = gfx; this.o = o; this.cam = new THREE.PerspectiveCamera(68, 1, 0.4, 2600); this.F = newFrame(); this.F2 = newFrame(); this.L = new Lights(); this.view = o.view || 0; this.t = 0; this.up = V(0, 1, 0); this.cx = 0; this.cy = 0; this.fov = 68; this.cut = null; this.demoT = 0; this.demoI = 0;
     this.cars = race.cars.map(c => { const m = makeCar(c.p.car, { lv: c.p.lv, glow: c.p.glow, wear: c.p.wear, road: true }); world.scene.add(m); m.trail = []; return m; });
     this.dust = Array.from({ length: 130 }, () => V(1e6, 0, 0)); this.tags = []; this.target = null; this.talk = 0;
-    if (!o.demo) { const p = race.me.p; this.cock = new Cockpit(p.car, p.lv); this.cock.setBugs(p.wear ? p.wear.glass : 0); }
+    if (!o.demo) { const p = race.me.p; this.cock = new Cockpit(p.car, p.lv, p.glow); this.cock.setBugs(p.wear ? p.wear.glass : 0); }
   }
   free() { this.cars.forEach(m => m.removeFromParent()); }
   setView(i) { this.view = (i + 3) % 3; }
@@ -26,10 +26,10 @@ export class Show {
   frame(dt) {
     const G = this.G, W = this.W; this.t += dt; const me = G.me; this.camera(dt);
     W.update(dt, this.cam, this.camS, me.v); this.L.begin(); W.lines.begin(); for (const k in W.flocks) W.flocks[k].begin();
-    this.objects(dt); this.drawCars(dt); this.weapons(dt); this.fx(dt); if (!this.o.demo) this.sights();
+    this.objects(dt); this.drawCars(dt); this.weapons(dt); this.fx(dt); if (!this.o.demo) { this.sights(); const k = U.uBand.value.y > 0.1 ? 0.5 : 0.22; this.L.add(me.pos.x + me.t.x * 34, me.pos.y + me.t.y * 34, me.pos.z + me.t.z * 34, 26, HEAD, k + (W.inn || 0) * 0.35); }
     for (const k in W.flocks) W.flocks[k].end(); W.lines.end(); this.L.end(this.cam);
     const g = this.gfx, sp = clamp((me.v - 190) / 170, 0, 1); g.kick = Math.max(g.kick, me.shake * 1.6); g.streak = damp(g.streak, this.o.demo ? 0.2 : sp * 0.9 + (me.launchT > 0 ? 0.6 : 0), 6, dt);
-    const layers = W.layers(this.cam); if (this.inCar()) { const c = this.cock; c.update(dt, { v: me.v, boost: me.boost || me.padT > 0, energy: me.energy, missiles: me.missiles, tubes: me.T.tubes, steer: me.in.x, lift: me.in.y, place: me.place, prog: clamp(me.s / G.C.finish, 0, 1), rocks: G.pts.rocks, warn: !!G.warned, talk: (this.talk = Math.max(0, this.talk - dt)) > 0, shake: me.shake + (me.boost ? 0.12 : 0.03) }); const a = g.w / g.h; c.camera.fov = a < 1 ? clamp(2 * Math.atan(Math.tan(0.66) / a) * 57.3, 70, 112) : 66; c.camera.aspect = a; c.camera.updateProjectionMatrix(); layers.push({ scene: c.scene, camera: c.camera }); }
+    const layers = W.layers(this.cam); if (this.inCar()) { const c = this.cock; c.update(dt, { v: me.v, boost: me.boost || me.padT > 0, energy: me.energy, missiles: me.missiles, tubes: me.T.tubes, steer: me.in.x, lift: me.in.y, place: me.place, prog: clamp(me.s / G.C.finish, 0, 1), rocks: G.pts.rocks, warn: !!G.warned, talk: (this.talk = Math.max(0, this.talk - dt)) > 0, shake: me.shake + (me.boost ? 0.12 : 0.03), cam: this.cam, lights: this.L.list, s: me.s, tun: clamp(W.F.T, 0, 1), behind: G.cars.filter(o => o !== me && me.s - o.s > 1 && me.s - o.s < 260).sort((a, b) => a.s - b.s).map(o => ({ d: me.s - o.s, x: o.x - me.x, y: o.y - me.y, c: o.p.glow || '#ff9a3c' })) }); const a = g.w / g.h; c.camera.fov = a < 1 ? clamp(2 * Math.atan(Math.tan(0.66) / a) * 57.3, 70, 112) : 66; c.camera.aspect = a; c.camera.updateProjectionMatrix(); layers.push({ scene: c.scene, camera: c.camera }); }
     g.layers = layers;
   }
   inCar() { return !this.o.demo && this.cock && this.view === 1 && !this.cine; }
@@ -68,18 +68,18 @@ export class Show {
   }
   // ------------------------------------------------------------------ everything on the road
   objects(dt) {
-    const G = this.G, t = this.t, s0 = this.camS - 50, s1 = this.camS + 1120, pal = paletteAt(G.C, this.camS + 200, _col).clone(), L = this.W.lines, pulse = 0.75 + 0.35 * Math.sin(t * 9), cS = this.camS;
+    const G = this.G, t = this.t, s0 = this.camS - 50, s1 = this.camS + 1120, pal = paletteAt(G.C, this.camS + 200, _col).clone(), soft = _col2.copy(pal).lerp(WHITE, 0.62), L = this.W.lines, pulse = 0.75 + 0.35 * Math.sin(t * 9), cS = this.camS;
     for (const list of [G.obj, G.extra]) for (const q of list) {
       if (!q.live || q.s < s0 || q.s > s1) continue; const hot = q.flash > 0 ? 1 + q.flash * 6 : 1;
       switch (q.t) {
         case 'rock': this.put('rock', q.s, q.x, q.y, 0, 1.15, 0, q.rot + t * 2.2, 0.2, WHITE, 1 + 0.25 * Math.sin(t * 6 + q.rot)); break;
-        case 'ast': this.put('ast' + q.v, q.s, q.x, q.y, 0, q.r, q.rot * q.ax, q.rot * q.ay, 0, pal, hot); break;
-        case 'giant': this.put('giant' + q.v, q.s, q.x, q.y, 0, q.r, q.rot * q.ax, q.rot * q.ay, 0, pal, hot); break;
-        case 'sat': this.put('sat', q.s, q.x, q.y, 0, 1.45, q.rot * q.ax, q.rot * q.ay, 0, pal, hot * 1.1); break;
+        case 'ast': this.put('ast' + q.v + (q.s - cS > 260 ? '_' : ''), q.s, q.x, q.y, 0, q.r, q.rot * q.ax, q.rot * q.ay, 0, soft, hot); break;
+        case 'giant': this.put('giant' + q.v, q.s, q.x, q.y, 0, q.r, q.rot * q.ax, q.rot * q.ay, 0, soft, hot); break;
+        case 'sat': this.put('sat', q.s, q.x, q.y, 0, 1.45, q.rot * q.ax, q.rot * q.ay, 0, WHITE, hot); break;
         case 'spire': { const p = this.put('spire', q.s, q.x, q.y, 0, 5.4 * q.sc, q.rot * q.ax, q.rot * q.ay, 0, WHITE, hot); if (q.s - cS < 220) this.L.add(p.x, p.y, p.z, 22, PUR, 0.5); break; }
-        case 'tooth': this.put('tooth', q.s, q.x, q.y, Math.atan2(q.x, -q.y), q.sc, 0, q.rot, 0, pal, hot); break;
-        case 'car': { if (q.k < 0.03) break; this.put('car' + q.v, q.s, q.x, q.y, q.a, q.k, 0, 0, Math.sin(t * 2 + q.id) * 0.06, pal, hot * 1.15); break; }
-        case 'haul': if (q.k > 0.03) this.put('haul' + q.v, q.s, q.x, q.y, 0, q.k, 0, q.walk > 0 ? PI : 0, 0, pal, hot * 1.05); break;
+        case 'tooth': this.put('tooth', q.s, q.x, q.y, Math.atan2(q.x, -q.y), q.sc, 0, q.rot, 0, soft, hot); break;
+        case 'car': { if (q.k < 0.03) break; this.put('car' + q.v, q.s, q.x, q.y, q.a, q.k, 0, 0, Math.sin(t * 2 + q.id) * 0.06, WHITE, hot); break; }
+        case 'haul': if (q.k > 0.03) this.put(q.v ? 'haul' + (1 + Math.round(q.ph / 29) % 4) : 'haul0', q.s, q.x, q.y, 0, q.k, 0, q.walk > 0 ? PI : 0, 0, WHITE, hot); break;
         case 'comet': if (q.k > 0.03) { const p = this.put('comet', q.s, q.x, q.y, 0, q.r * q.k, t, t * 0.7, 0, WHITE, hot), F = this.F, dx = Math.cos(q.an), dy = Math.sin(q.an); this.L.add(p.x, p.y, p.z, 40, ICE, 0.8 * q.k); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + t, r = q.r * 0.8, ln = (46 + 22 * Math.sin(i * 7 + t * 9)) * q.k; _a.copy(p).addScaledVector(F.r, -dy * Math.cos(a) * r).addScaledVector(F.u, dx * Math.cos(a) * r).addScaledVector(F.t, Math.sin(a) * r); _b.copy(p).addScaledVector(F.r, -dx * ln - dy * Math.cos(a) * r * 2.4).addScaledVector(F.u, -dy * ln + dx * Math.cos(a) * r * 2.4).addScaledVector(F.t, Math.sin(a) * r * 2.4); _c.lerpVectors(_a, _b, 0.35); L.vv(_a, _c, ICE, 0.9, 1.8); L.vv(_c, _b, ICE, 0.35, 1); } } break;
         case 'alien': case 'guard': { const g = q.t === 'guard', p = this.put(g ? 'guard' : 'alien' + q.v, q.s, q.x, q.y, 0, (g ? 1.9 : 1.6) * (q.k ?? 1), q.free ? q.rot : 0, q.free ? q.rot * 0.7 : 0, q.free ? 0 : Math.sin(t * 5 + q.id) * 0.1, WHITE, 1); if (q.flash > 0 || q.free) this.put('bubble', q.s, q.x, q.y + 1, 0, 1.7, t, t, 0, WHITE, q.free ? 0.8 : q.flash * 3); break; }
         case 'pad': this.put('pad', q.s, q.x, q.y, q.a, 1, 0, 0, 0, WHITE, pulse); break;
@@ -87,11 +87,12 @@ export class Show {
         case 'ammo': this.put('ammo', q.s, q.x, q.y, q.a || 0, 1, 0, t * 2, 0, WHITE, 1); break;
         case 'cell': this.put('cell', q.s, q.x, q.y, q.a || 0, 1, 0, t * 2, 0, WHITE, 1); break;
         case 'letter': if (G.o.demo) break; { const p = this.put('L' + q.ch, q.s, q.x, q.y, q.a || 0, 1, 0, Math.sin(t * 1.6) * 0.5, 0, WHITE, 1.25); this.L.add(p.x, p.y, p.z, 14, PUR, 0.8); } break;
-        case 'gate': { const sc = this.W.T.at(q.s, this.F).R / 15; for (let w = 0; w < 8; w++) if (q.pat[w]) this.put(q.pat[w] === 2 ? 'paneS' : 'paneG', q.s, 0, 0, 0, sc, 0, 0, -w * PI / 4, q.pat[w] === 2 ? pal : WHITE, q.pat[w] === 2 ? hot * 1.2 : hot * 0.9); break; }
+        case 'gate': { const sc = this.W.T.at(q.s, this.F).R / 15; for (let w = 0; w < 8; w++) if (q.pat[w]) this.put(q.pat[w] === 2 ? 'paneS' : 'paneG', q.s, 0, 0, 0, sc, 0, 0, -w * PI / 4, WHITE, hot); break; }
         case 'arm': { const sc = this.W.T.at(q.s, this.F).R / 15; this.put('arm', q.s, 0, 0, 0, sc, 0, 0, -q.ang, WHITE, hot); break; }
         case 'flare': this.flare(q, t, L); break;
       }
     }
+    for (const b of this.W.buoys || []) if (b.s > s0 && b.s < s1) this.put('buoy', b.s, b.x, b.y, 0, 0.8, 0, 0, Math.sin(t * 1.3 + b.s) * 0.08, WHITE, 1);
     if (G.pops) for (const a of G.pops) { _m.makeBasis(_x.copy(this.cam.up).cross(a.v).normalize(), this.cam.up, _z.copy(a.v).normalize()); _q.setFromRotationMatrix(_m); _m.compose(a.p, _q, _s.setScalar(Math.min(1, a.t * 5))); this.W.flocks.alien2.put(_m, 1, 1, 1); this.W.flocks.bubble.put(_m, 1, 1, 1); }
   }
   flare(q, t, L) { // a curtain of fire from the rim to the middle of the road, with a striped warning ahead of it

@@ -15,7 +15,7 @@ export const COURSES = {
     id: 'mercury', from: 'Mercury', to: 'Venus', rivals: true, finish: 24900, launch: 1420,
     planetA: { name: 'mercury', R: 1500, orbit: M_ORBIT }, planetB: { name: 'venus', R: 2600, orbit: V_ORBIT },
     // the colour of the lines, by how far along you are
-    pal: [[0, '#9db4c2'], [3400, '#8fb0c0'], [7400, '#9ab2bc'], [9000, '#d8c8a4'], [11600, '#e0c080'], [13200, '#a8a8a4'], [17200, '#9a9aa0'], [18600, '#a8b4bc'], [20600, '#e0b866'], [22400, '#ecb258'], [27000, '#f0b050']],
+    pal: [[0, '#86aed0'], [3300, '#3fa4d8'], [5600, '#36b0c8'], [7400, '#48b8b0'], [8700, '#f0a848'], [11600, '#f2a04a'], [13000, '#d07a4c'], [16200, '#c46a50'], [16700, '#4a8cff'], [20200, '#4a9cff'], [21000, '#f2a84a'], [27000, '#f4ac48']],
     segs: [
       { len: 1420, pitch: arc(1420, M_ORBIT), kind: 'orbit', zone: 'orbit', even: true },
       { len: 980, pitch: 44, yaw: 10, kind: 'open' },
@@ -45,7 +45,7 @@ export const COURSES = {
   zoozve: {
     id: 'zoozve', from: 'Venus', to: 'Zoozve', rivals: false, finish: 7150, launch: 0,
     planetA: { name: 'venus', R: 2600, orbit: 5200, far: true }, planetB: { name: 'zoozve', R: 420, orbit: 640, far: true },
-    pal: [[0, '#d8a878'], [1500, '#c49ab0'], [3200, '#b48ad8'], [5200, '#b48ad8'], [7600, '#d8a888']],
+    pal: [[0, '#f0a460'], [1500, '#d890a0'], [3200, '#b884d8'], [5200, '#b884d8'], [7600, '#f0a078']],
     segs: [
       { len: 1500, yaw: 30, pitch: 10, kind: 'open', zone: 'z0' },
       { len: 700, yaw: -50, pitch: -20, kind: 'cave', zone: 'z1' },

@@ -6,15 +6,35 @@ standard race. Eight planets in all; the first trip, Mercury to Venus, is built
 in full as the test before the rest.
 
 ## The look
-- Glowing vector lines on black (AutoCAD, Asteroids, Tron), slightly pixelated.
-  The picture is drawn 600 rows tall (470 on phones) and scaled up (`gfx.js`).
+- Solid, painted, lit things drawn in glowing lines, slightly pixelated. (First
+  version was lines on black; Jacob, Jan 2 2027: too black, objects need colour,
+  light and detail to stand off from space.) The picture is drawn 680 rows tall
+  (520 on phones) and scaled up (`gfx.js`).
+- **The cars are the balance to keep** (Jacob, same day, after an all-solid
+  version overshot): halfway between a solid render and a glowing vector drawing.
+  Their paint is turned down (`neon` in `MAT.carFill`) and the lit lines lead
+  (`MAT.carLine`, `contour()` and the pillar lines in `cabin()` in `cars.js`).
+  Fine lines fade with distance (`fine`), or a small car burns to a white blur.
+- Light: a sun, a cool fill, an ambient and a haze (`U.uKeyC`, `uFillC`, `uAmbC`,
+  `uHaze`), set for each stretch of road by `World.mood()` and for the workshop in
+  `hangar.js`. Space is a dim coloured nebula (`sky()` in `shapes.js`), never
+  flat black, and always darker than the things in it.
+- Painting a facet (`Poly`): `k` is paint strength (0.05 dark metal, 0.2 plain,
+  0.5 bright, 0.7 and up a lamp), `g` gloss, `e` how much it glows by itself,
+  `cf` a colour per corner, `sm: true` shaded round with only an outline,
+  `sm: 'facet'` crisp facets with only an outline.
 - Outlines are heavier than inner lines. The line shader knows both facets of an
   edge, so the silhouette is found on the graphics chip as things turn.
-- Solids are filled with a dim version of their line colour (`fillK`).
 - Cars are white, readouts are orange, purple is only rocks (and Zoozve).
   A trip's other colours come from its planets (`pal` in `course.js`).
+- Each car has its own cockpit trim (`CABIN` in `cars.js`): cream and walnut,
+  Saab blue, tan and wood. The mirror works, and the alien on the dash wobbles.
 - No pictures or models: everything is built from `Poly` shapes, lettering too
-  (`font.js`).
+  (`font.js`). Things on the road, planets and sky are in `shapes.js`; they are
+  built once and kept (`shape()`, `planet()`, `sun()`, `sky()`).
+- **Mind the iPad's memory:** about 60 MB of shapes now. `put()` packs corners
+  small and lets go of them once drawn. A view is 40-110 draws and up to 270
+  thousand triangles; asteroids far off use their plain versions (`ast0_`).
 
 ## How a race works
 - Every car is at (s, x, y) on the course's centre line. In open space you fly.

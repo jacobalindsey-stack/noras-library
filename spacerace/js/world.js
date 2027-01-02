@@ -1,98 +1,21 @@
 // Space Race: building what you see along a course: the planets, the sun and
 // stars, every kind of highway, the signs, and the shape of each thing on it.
-import { THREE, V, U, MAT, Poly, Flock, Lines, dimmed, dispose } from './gfx.js';
-import { KINDS, newFrame } from './track.js';
+import { THREE, V, U, Poly, Flock, Lines, dispose } from './gfx.js';
+import { newFrame } from './track.js';
 import { paletteAt } from './course.js';
 import { clamp, lerp, rng, TAU, smooth } from './util.js';
 import { writeOn, textWidth } from './font.js';
-import { STAGES } from './names.js';
-
-export const PURPLE = '#b06cff', ORANGE = '#ff9a3c';
+import { SHAPES, shape, PURPLE, ORANGE, sky, planet, sun, mixc, ramp, fbm } from './shapes.js';
+export { PURPLE, ORANGE };
 const PI = Math.PI;
 
-// ------------------------------------------------------------------ planets, far away in a picture of their own
-function planet(name, R) {
-  const p = new Poly(), r = rng(name.length * 77), g = new THREE.Group();
-  const at = (la, lo, k = 1) => V(Math.cos(la) * Math.cos(lo) * R * k, Math.sin(la) * R * k, Math.cos(la) * Math.sin(lo) * R * k);
-  if (name === 'zoozve') { p.fillK = 0.17; p.ball(R, 3, '#b48ad8', { flat: 0.72, bump: v => { const u = v.clone().normalize(); return 1 + 0.16 * Math.sin(u.x * 5 + 1) * Math.cos(u.y * 4) + 0.1 * Math.sin(u.z * 9 + u.x * 4) + (u.x > 0.2 ? 0.22 * (u.x - 0.2) : 0); } }); }
-  else {
-    const venus = name === 'venus', nA = 24, nO = 48, col = venus ? '#e8b052' : '#93a6b4'; p.fillK = venus ? 0.2 : 0.13;
-    const band = venus ? i => 0.13 + 0.12 * (0.5 + 0.5 * Math.sin(i * 1.9)) + 0.03 * (i % 3) : () => 0.12;
-    for (let i = 0; i < nA; i++) for (let j = 0; j < nO; j++) { const a0 = -PI / 2 + i / nA * PI, a1 = -PI / 2 + (i + 1) / nA * PI, b0 = j / nO * TAU, b1 = (j + 1) / nO * TAU, q = [at(a0, b0), at(a0, b1), at(a1, b1), at(a1, b0)].filter((v, n, arr) => arr.findIndex(z => z.distanceTo(v) < 1) === n); p.out(q, V(), col, { k: band(i) * (venus ? 1 : 0.8 + r() * 0.5), w: venus ? 0.55 : 0.6 }); }
-    if (venus) { // cloud bands that wander
-      for (let k = 0; k < 20; k++) { const la = -1.3 + k * 0.137, n = 90, ph = r() * 9, am = 0.02 + r() * 0.035, pts = []; for (let i = 0; i <= n; i++) { const lo = i / n * TAU; pts.push(at(la + Math.sin(lo * 3 + ph) * am + Math.sin(lo * 7 + ph * 2) * am * 0.4, lo, 1.004)); } p.path(pts, k % 3 ? '#f2c878' : '#ffe2a8', k % 3 ? 1 : 1.6); }
-    } else for (let k = 0; k < 230; k++) { // craters: a rim, sometimes an inner ring, sometimes bright rays
-      const la = Math.asin(r() * 2 - 1), lo = r() * TAU, c = at(la, lo, 1.003), n = c.clone().normalize(), x = V(-n.z, 0, n.x).normalize(), y = V().crossVectors(n, x), rad = R * (0.008 + Math.pow(r(), 3) * 0.085), m = rad > R * 0.04 ? 16 : 9, cir = q => Array.from({ length: m }, (_, i) => c.clone().addScaledVector(x, Math.cos(i / m * TAU) * q).addScaledVector(y, Math.sin(i / m * TAU) * q).normalize().multiplyScalar(R * 1.003));
-      p.path(cir(rad), '#b8c8d2', rad > R * 0.04 ? 1.4 : 0.9, true); if (rad > R * 0.035) p.path(cir(rad * 0.72), '#7f909c', 0.8, true); if (rad > R * 0.06) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + r(), q = d => c.clone().addScaledVector(x, Math.cos(a) * d).addScaledVector(y, Math.sin(a) * d).normalize().multiplyScalar(R * 1.003); p.wire(q(rad * 1.15), q(rad * (1.6 + r())), '#7f909c', 0.8); }
-    }
-  }
-  g.add(p.mesh({ fillMat: MAT.farFill, lineMat: MAT.farLine, crease: 0.99999 })); g.R = R; return g;
-}
-function sun(R) {
-  const p = new Poly(); p.fillK = 0.42; p.ball(R, 3, '#ffb54a', { w: 0.9 });
-  const g = new THREE.Group(), m = p.mesh({ fillMat: MAT.newFill({ far: true, amb: 1, dim: U.uFarDim }), lineMat: MAT.newLine({ far: true, near: 6000, dim: U.uFarDim }) }); g.add(m); g.ball = m; g.R = R; return g;
-}
-function stars() {
-  const r = rng(99), n = 1500, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const z = r() * 2 - 1, a = r() * TAU, q = Math.sqrt(1 - z * z), b = Math.pow(r(), 3) * 0.85 + 0.12; pos.set([q * Math.cos(a) * 3e4, z * 3e4, q * Math.sin(a) * 3e4], i * 3); const w = r(); col.set([b * (w > 0.8 ? 1 : 0.85), b * 0.9, b * (w < 0.3 ? 0.8 : 1)], i * 3); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.3, sizeAttenuation: false, vertexColors: true, depthWrite: false })); m.frustumCulled = false; return m;
-}
-
-// ------------------------------------------------------------------ the shapes of things on the road
-const rocky = (seed, amt) => { const r = rng(seed), k = [r() * 9, r() * 9, r() * 9]; return v => { const u = v.clone().normalize(); return 1 + amt * (Math.sin(u.x * 3.1 + k[0]) * Math.cos(u.y * 2.7 + k[1]) + 0.6 * Math.sin(u.z * 5.3 + k[2] + u.x * 2)); }; };
-export const SHAPES = {
-  ast0: [() => { const p = new Poly(); p.fillK = 0.16; return p.ball(1, 1, '#ffffff', { bump: rocky(3, 0.16), w: 0.9 }); }, 120],
-  ast1: [() => { const p = new Poly(); p.fillK = 0.16; return p.ball(1, 1, '#ffffff', { bump: rocky(8, 0.2), flat: 0.8, w: 0.9 }); }, 120],
-  ast2: [() => { const p = new Poly(); p.fillK = 0.16; return p.ball(1, 1, '#ffffff', { bump: rocky(21, 0.24), w: 0.9 }); }, 120],
-  giant0: [() => { const p = new Poly(); p.fillK = 0.12; return p.ball(1, 2, '#ffffff', { bump: rocky(5, 0.13) }); }, 8],
-  giant1: [() => { const p = new Poly(); p.fillK = 0.12; return p.ball(1, 2, '#ffffff', { bump: rocky(14, 0.16), flat: 0.85 }); }, 8],
-  // a purple space rock: two pyramids, base to base
-  rock: [() => { const p = new Poly(); p.fillK = 0.5; const r = Array.from({ length: 5 }, (_, i) => V(Math.cos(i / 5 * TAU) * 0.72, 0, Math.sin(i / 5 * TAU) * 0.72)); for (let i = 0; i < 5; i++) { p.out([r[i], r[(i + 1) % 5], V(0, 1.1, 0)], V(), PURPLE); p.out([r[i], r[(i + 1) % 5], V(0, -1.1, 0)], V(), PURPLE); } return p; }, 260],
-  spire: [() => { const p = new Poly(); p.fillK = 0.34; const r = rng(4); for (let k = 0; k < 6; k++) { const t = 0.4 + r() * 0.5, h = 0.6 + r() * 0.5; p.at(0, 0, 0, r() * 6, r() * 6, 0); p.loft([[0, 1, 2, 3, 4].map(i => V(Math.cos(i / 5 * TAU) * 0.16 * t, 0, Math.sin(i / 5 * TAU) * 0.16 * t)), [0, 1, 2, 3, 4].map(i => V(Math.cos(i / 5 * TAU) * 0.26 * t, h * 0.7, Math.sin(i / 5 * TAU) * 0.26 * t)), [0, 1, 2, 3, 4].map(i => V(Math.cos(i / 5 * TAU) * 0.01, h * 1.15, Math.sin(i / 5 * TAU) * 0.01))], PURPLE); } return p.home(); }, 40],
-  tooth: [() => { const p = new Poly(); p.fillK = 0.16; const s = (r, y, o) => Array.from({ length: 6 }, (_, i) => V(Math.cos(i / 6 * TAU + o) * r, y, Math.sin(i / 6 * TAU + o) * r * 0.85)); return p.loft([s(2.3, -3.4, 0), s(1.5, -0.6, 0.2), s(0.85, 2, 0.1), s(0.05, 4, 0)], '#ffffff'); }, 40],
-  sat: [() => { const p = new Poly(); p.fillK = 0.16; p.at(0, 0, 0, PI / 2).cyl(0.8, 0.8, 2.2, 8, '#ffffff').home(); for (const s of [-1, 1]) { p.at(s * 2.3, 0, 0).box(2.4, 0.08, 1.3, '#ffffff', { k: 0.22 }).home(); for (let i = -1; i <= 1; i++) p.wire([s * 2.3 + i * 0.6, 0.06, -0.65], [s * 2.3 + i * 0.6, 0.06, 0.65], '#ffffff', 0.7); } p.at(0, 0, 1.5, PI / 2).cyl(0.2, 0.9, 0.5, 8, '#ffffff').home(); return p.wire([0, 0.8, 0], [0, 2.2, -0.4], '#ffffff', 0.9); }, 40],
-  // traffic on the turnpike: a taxi and a little delivery van
-  car0: [() => { const p = new Poly(), c = '#ffffff'; p.fillK = 0.16; p.box(2.6, 0.9, 5, c).at(0, 0.85, -0.3).box(2.2, 0.8, 2.6, c, { taper: 0.9 }).at(0, 1.45, -0.2).box(1.1, 0.34, 0.5, ORANGE, { k: 0.8 }).home(); for (const x of [-1.05, 1.05]) for (const z of [-1.5, 1.5]) p.at(x, -0.66, z).cyl(0.5, 0.5, 0.2, 8, c).home(); p.wire([-1, 0.1, -2.55], [1, 0.1, -2.55], '#ff5a4a', 2.4); return p; }, 20],
-  car1: [() => { const p = new Poly(), c = '#ffffff'; p.fillK = 0.16; p.at(0, 0.7, -0.5).box(2.7, 2.6, 3.8, c).at(0, 0, 2.1).box(2.5, 1.3, 1.4, c, { taper: 0.8 }).home(); writeOn(p, 'PIZZA', V(0, 1, -2.45), V(-1, 0, 0), V(0, 1, 0), 0.62, ORANGE, 1.1); p.wire([-1.1, -0.3, -2.45], [1.1, -0.3, -2.45], '#ff5a4a', 2.4); for (const x of [-1.05, 1.05]) for (const z of [-1.6, 1.7]) p.at(x, -0.8, z).cyl(0.5, 0.5, 0.2, 8, c).home(); return p; }, 20],
-  // a freighter crossing: a tug, then its boxes
-  haul0: [() => { const p = new Poly(), c = '#ffffff'; p.fillK = 0.14; p.box(20, 11, 11, c, { taper: 0.94 }).at(13, 1, 0, 0, PI / 2).box(8, 7, 9, c, { taper: 0.6 }).home(); p.at(15, 3.4, 0).box(2.4, 1.4, 4.6, ORANGE, { k: 0.7 }).home(); for (const z of [-3, 3]) p.at(-11.4, 0, z, 0, 0, PI / 2).cyl(2.6, 1.8, 3, 8, c).home(); return p; }, 6],
-  haul1: [() => { const p = new Poly(), c = '#ffffff'; p.fillK = 0.14; p.box(34, 14, 13, c); for (let i = -3; i <= 3; i++) for (const z of [-6.55, 6.55]) p.wire([i * 4.6, -7, z], [i * 4.6, 7, z], c, 0.8); p.wire([17, 0, 0], [29, 0, 0], c, 1.6); for (const z of [-6.7, 6.7]) writeOn(p, 'THIS SIDE UP', V(0, -3.6, z), V(Math.sign(z), 0, 0), V(0, -1, 0), 2, ORANGE, 1.2); return p; }, 12],
-  comet: [() => { const p = new Poly(); p.fillK = 0.55; return p.ball(1, 1, '#e8f6ff', { bump: rocky(9, 0.14) }); }, 10],
-  // three kinds of pedestrian
-  alien0: [() => alien('#a8f0b8', 0), 8], alien1: [() => alien('#9ce8d8', 1), 8], alien2: [() => alien('#c8f0a0', 2), 8],
-  guard: [() => { const p = alien('#a8f0b8', 3); p.at(1.5, 1.9, 0, PI / 2).cyl(0.95, 0.95, 0.1, 8, '#ff6a5a', { k: 0.5 }).home(); p.wire([1.5, -0.6, 0], [1.5, 1, 0], '#ffffff', 1.5); return writeOn(p, 'STOP', V(1.5, 1.9, -0.08), V(-1, 0, 0), V(0, 1, 0), 0.42, '#ffffff', 1); }, 1],
-  pad: [() => { const p = new Poly(); p.fillK = 0.45; for (let i = 0; i < 3; i++) { const z = (i - 1) * 2.6; p.face([[-2.3, 0, z - 1.2], [0, 0, z + 0.6], [2.3, 0, z - 1.2], [2.3, 0, z - 0.1], [0, 0, z + 1.7], [-2.3, 0, z - 0.1]], ORANGE); } return p; }, 40],
-  ring: [() => { const p = new Poly(); p.fillK = 0.3; const q = (r, z) => Array.from({ length: 8 }, (_, i) => V(Math.cos((i + 0.5) / 8 * TAU) * r, Math.sin((i + 0.5) / 8 * TAU) * r, z)), a = q(9, -0.6), b = q(9, 0.6), c = q(10.2, 0); for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; p.face([a[i], a[j], b[j], b[i]], ORANGE); p.face([a[i], a[j], c[j], c[i]], ORANGE); p.face([b[i], b[j], c[j], c[i]], ORANGE); } return p; }, 10],
-  ammo: [() => { const p = new Poly(); p.fillK = 0.3; p.at(0, 0, 0, 0.5).lathe([[-1.3, 0.4], [0.5, 0.4], [1.4, 0.03]], 6, '#ffffff'); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; p.face([[Math.cos(a) * 0.4, Math.sin(a) * 0.4, -0.5], [Math.cos(a) * 1, Math.sin(a) * 1, -1.5], [Math.cos(a) * 0.4, Math.sin(a) * 0.4, -1.3]], ORANGE); } p.home(); return p.path(Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * TAU) * 2.1, Math.sin(i / 12 * TAU) * 2.1, 0]), ORANGE, 1, true); }, 8],
-  cell: [() => { const p = new Poly(); p.fillK = 0.5; p.cyl(0.7, 0.7, 1.8, 6, '#7ff0e0'); p.at(0, 1.05, 0).cyl(0.35, 0.35, 0.3, 6, '#ffffff').home(); return p.path(Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * TAU) * 2, Math.sin(i / 12 * TAU) * 2, 0]), '#7ff0e0', 1, true); }, 6],
-  missile: [() => { const p = new Poly(); p.fillK = 0.3; p.lathe([[-0.9, 0.16], [0.6, 0.18], [1.1, 0.02]], 6, '#ffffff'); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; p.face([[Math.cos(a) * 0.16, Math.sin(a) * 0.16, -0.4], [Math.cos(a) * 0.5, Math.sin(a) * 0.5, -1], [Math.cos(a) * 0.16, Math.sin(a) * 0.16, -0.9]], ORANGE); } return p; }, 10],
-  shard: [() => { const p = new Poly(); p.fillK = 0.22; return p.ball(1, 0, '#ffffff', { bump: rocky(2, 0.35) }); }, 220],
-  glass: [() => { const p = new Poly(); p.fillK = 0.2; return p.out([[-1, -0.7, 0], [1.1, -0.5, 0], [0.1, 1, 0]], V(0, 0, -1), '#d8f4ff'); }, 200],
-  box: [() => { const p = new Poly(); p.fillK = 0.2; return p.box(1, 1, 1, '#ffffff'); }, 40],
-  // an eighth of a gate: glass you can see through, or a solid shutter with hazard stripes (made for a tunnel 15 across)
-  paneG: [() => { const p = new Poly(), A = PI / 8, q = (a, r, z = 0) => V(Math.sin(a) * r, -Math.cos(a) * r, z); p.w = 1; p.path([q(-A, 1.6), q(-A, 14.8), q(A, 14.8), q(A, 1.6)], '#bfe6ff', 1.3, true); for (let i = 1; i < 5; i++) p.wire(q(-A + i * A * 0.4, 14.6), q(-A + i * A * 0.4 + 0.12, 14.6 - i * 2.2), '#bfe6ff', 0.6); p.path([q(-A * 0.5, 9), q(0, 11.5), q(A * 0.5, 9)], ORANGE, 1.1); return p; }, 64],
-  paneS: [() => { const p = new Poly(), A = PI / 8, q = (a, r, z) => V(Math.sin(a) * r, -Math.cos(a) * r, z); p.fillK = 0.16; p.loft([[q(-A, 1.6, -0.4), q(A, 1.6, -0.4), q(A, 14.8, -0.4), q(-A, 14.8, -0.4)], [q(-A, 1.6, 0.4), q(A, 1.6, 0.4), q(A, 14.8, 0.4), q(-A, 14.8, 0.4)]], '#ffffff'); for (let i = 0; i < 4; i++) { const r = 4 + i * 2.8; p.face([q(-A * 0.86, r, -0.45), q(A * 0.86, r + 1.3, -0.45), q(A * 0.86, r + 2.3, -0.45), q(-A * 0.86, r + 1, -0.45)], ORANGE, { k: 0.55, w: 0.7 }); } return p; }, 40],
-  arm: [() => { const p = new Poly(); p.fillK = 0.2; p.box(1.7, 29.4, 1.7, '#ffffff'); p.at(0, 0, 0, PI / 2).cyl(2.4, 2.4, 2.6, 8, ORANGE, { k: 0.5 }).home(); for (let i = -4; i <= 4; i++) if (i) p.face([[-0.86, i * 3.1 - 0.7, -0.9], [0.86, i * 3.1, -0.9], [0.86, i * 3.1 + 0.9, -0.9], [-0.86, i * 3.1 + 0.2, -0.9]], ORANGE, { k: 0.6, w: 0.7 }); return p; }, 8],
-  bubble: [() => { const p = new Poly(), c = '#bff4ff'; for (const [x, y] of [[0, 1], [1, 0], [0.7, 0.7], [-0.7, 0.7]]) p.path(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU; return [Math.cos(a) * 2.4 * x, Math.sin(a) * 2.4, Math.cos(a) * 2.4 * y]; }), c, 0.7, true); return p; }, 6],
-};
-'ZOVE'.split('').forEach(ch => { SHAPES['L' + ch] = [() => { const p = new Poly(); p.w = 1; writeOn(p, ch, V(0, 0, 0.3), V(-1, 0, 0), V(0, 1, 0), 3.2, '#d8b4ff', 2); writeOn(p, ch, V(0, 0, -0.3), V(-1, 0, 0), V(0, 1, 0), 3.2, PURPLE, 1.4); return p.path(Array.from({ length: 8 }, (_, i) => [Math.cos((i + 0.5) / 8 * TAU) * 3, Math.sin((i + 0.5) / 8 * TAU) * 3, 0]), PURPLE, 1, true); }, 3]; });
-function alien(c, kind) {
-  const p = new Poly(); p.fillK = 0.24; p.at(0, -0.3, 0).lathe([[-0.45, 0.6, 1], [0.45, 0.6, 1]], 7, c).home(); p.at(0, 1.35, 0).ball(0.95, 1, c, { flat: 0.82 }).home();
-  for (const s of [-1, 1]) { p.at(s * 0.36, 1.45, -0.84).ball(0.2, 0, '#ffffff', { k: 0.9 }).at(s * 0.36, 1.45, 0.84).ball(0.2, 0, '#ffffff', { k: 0.9 }).home(); p.wire([s * 0.3, 2, 0], [s * 0.62, 2.9, 0], c, 1); p.at(s * 0.62, 3, 0).ball(0.16, 0, c, { k: 0.9 }).home(); p.wire([s * 0.28, -1.2, 0], [s * 0.34, -1.9, 0.1], c, 1.4); p.wire([s * 0.55, 0.1, 0], [s * 1.1, -0.35 + (kind === 3 && s > 0 ? 0.2 : 0), 0.1], c, 1.4); }
-  if (kind === 0) p.at(-1.2, -0.9, 0.1).box(0.9, 0.7, 0.3, '#ffffff').home(); // off to work
-  if (kind === 1) { p.wire([1.1, -0.35, 0.1], [1.1, 2.6, 0.1], '#ffffff', 1); p.at(1.1, 2.7, 0.1).cyl(1.3, 0.05, 0.6, 8, '#ffffff').home(); } // an umbrella, in space
-  if (kind === 2) { p.at(0, 2.05, 0).cyl(0.5, 0.4, 0.5, 7, '#ffffff').home().wire([-0.75, 1.85, 0], [0.75, 1.85, 0], '#ffffff', 1.4); } // a good hat
-  if (kind === 3) p.at(0, 2.02, 0).cyl(0.72, 0.5, 0.36, 7, ORANGE, { k: 0.5 }).home();
-  return p;
-}
-
+const _v = V();
 // ------------------------------------------------------------------ the world for one course
 export class World {
   constructor(track) {
     const C = this.C = track.C, T = this.T = track; this.scene = new THREE.Scene(); this.far = new THREE.Scene(); this.chunks = []; this.F = newFrame();
     this.camFar = new THREE.PerspectiveCamera(70, 1, 20, 90000);
-    this.stars = stars(); this.far.add(this.stars); this.farLines = new Lines(this.far, 420, { far: true });
+    this.stars = sky(); this.far.add(this.stars); this.farLines = new Lines(this.far, 420, { far: true });
     // the planets: the one you leave is tucked under the start, the one you're going to waits under the finish
     const F = newFrame(), setP = (q, s) => { T.at(s, F); const g = planet(q.name, q.R); g.position.copy(F.P).addScaledVector(F.u, -q.orbit); this.far.add(g); return g; };
     if (C.id === 'mercury') { this.pA = setP(C.planetA, 0); this.arr = T.zones.find(z => z.key === 'arrive').s; this.pB = setP(C.planetB, this.arr); }
@@ -100,79 +23,108 @@ export class World {
     this.sun = sun(C.id === 'mercury' ? 2700 : 900); const sz = T.zones.find(z => z.key === 'sun'); T.at(sz ? sz.s + 1500 : 3000, F); this.sun.position.copy(F.P).addScaledVector(F.r, sz ? 9600 : 30000).addScaledVector(F.u, 1500).addScaledVector(F.t, sz ? 3500 : 0); this.far.add(this.sun);
     T.at(0, F); U.uSun.value.copy(this.sun.position).sub(F.P).normalize();
     this.road(); this.signs();
-    this.flocks = {}; for (const k in SHAPES) this.flocks[k] = new Flock(this.scene, SHAPES[k][0](), SHAPES[k][1]);
+    this.flocks = {}; for (const k in SHAPES) this.flocks[k] = new Flock(this.scene, shape(k), SHAPES[k][1]);
     this.lines = new Lines(this.scene, 3200); this.pal = new THREE.Color(); this.t = 0;
   }
-  piece(poly, s0, s1) { const g = poly.mesh({ crease: 0.99 }); g.children.forEach(m => m.geometry.computeBoundingSphere()); g.userData = { s0, s1 }; g.matrixAutoUpdate = false; this.scene.add(g); this.chunks.push(g); return g; }
+  piece(poly, s0, s1) { const g = poly.mesh({ crease: 0.99 }); g.userData = { s0, s1 }; g.matrixAutoUpdate = false; this.scene.add(g); this.chunks.push(g); return g; }
   // ---- the road
+  // one wall panel: a frame, and a plate set into it (d > 0 sunk, d < 0 raised), all facing the middle of the road
+  panel(p, q, mid, c, o) {
+    const cen = V(); q.forEach(v => cen.add(v)); cen.multiplyScalar(1 / q.length); const inn = V().subVectors(mid, cen).normalize(), u = o.in ?? 0.16, f = q.map(v => V().copy(v).lerp(cen, u).addScaledVector(inn, -(o.d ?? 0.3)));
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; p.into([q[i], q[j], f[j], f[i]], mid, o.rim || c, { k: o.kr ?? 0.2, line: false }); }
+    p.into(f, mid, c, { k: o.k, g: o.g, e: o.e, w: 0.5, line: o.line ?? true }); return f;
+  }
+  // a beam between two points, standing up towards the middle
+  beam(p, a, b, mid, w, h, c, o) { const d = V().subVectors(b, a).normalize(), up = V().subVectors(mid, a); up.addScaledVector(d, -up.dot(d)).normalize(); const sd = V().crossVectors(d, up), e = (v, x, y) => V().copy(v).addScaledVector(sd, x).addScaledVector(up, y); p.loft([a, b].map(v => [e(v, -w, 0), e(v, w, 0), e(v, w * 0.7, h), e(v, -w * 0.7, h)]), c, { open0: true, open1: true, w: 0.7, ...o }); }
   road() {
     const T = this.T, C = this.C, F = newFrame(), c = new THREE.Color(), q = (F_, a, r) => V().copy(F_.P).addScaledVector(F_.r, Math.sin(a) * r).addScaledVector(F_.u, -Math.cos(a) * r), R = rng(7);
     const hex = (s, k = 1) => '#' + paletteAt(C, s, c).multiplyScalar(k).getHexString();
     for (const run of T.runs()) {
-      const k = run.kind, st = k === 'cave' ? 22 : k === 'warp' ? 32 : 24, a0 = run.a, a1 = Math.min(run.b + 4, T.L - 1);
+      const k = run.kind, st = k === 'cave' ? 12 : k === 'warp' ? 24 : 20, a0 = run.a, a1 = Math.min(run.b + 4, T.L - 1);
       if (k === 'open' || k === 'orbit') { this.lane(run, hex); continue; }
-      const n = Math.round((a1 - a0) / st), step = (a1 - a0) / n, NS = k === 'pike' ? 16 : k === 'half' ? 13 : k === 'cave' ? 11 : 12, per = 8;
+      const n = Math.round((a1 - a0) / st), step = (a1 - a0) / n, NS = k === 'pike' ? 16 : k === 'half' ? 15 : k === 'cave' ? 20 : 16, per = k === 'cave' ? 14 : 9;
       const lim = k === 'half' ? 1.75 : PI, ang = j => (k === 'half' ? -lim + 2 * lim * j / (NS - 1) : j / NS * TAU + (k === 'pike' ? PI / 16 : 0));
-      const rr = {}, rad = (i, j) => { if (k !== 'cave') return F.R + 0.1; const id = i + ',' + (j % NS); return rr[id] ?? (rr[id] = F.R * (1.0 + Math.pow(R(), 1.6) * 0.42)); };
-      let prev = null, poly = new Poly(), cs = a0;
+      const rad = (i, j) => { if (k !== 'cave') return F.R + 0.1; const a = (j % NS) / NS * TAU, x = Math.cos(a) * 1.7, y = Math.sin(a) * 1.7, z = i * 0.34; return F.R * (1.0 + 0.62 * Math.pow(fbm(x + 9, y + 9, z), 1.5) + 0.1 * fbm(x * 4, y * 4 + 5, z * 3)); };
+      let prev = null, pm = null, poly = new Poly(), cs = a0; poly.gloss = 0.14;
       for (let i = 0; i <= n; i++) {
-        const s = a0 + i * step; T.at(s, F); const Rg = Array.from({ length: NS }, (_, j) => q(F, ang(j), rad(i, j))), col = hex(s), lo = hex(s, 0.62), J = k === 'half' ? NS - 1 : NS;
-        if (prev) for (let j = 0; j < J; j++) {
-          const j2 = (j + 1) % NS, quad = [prev[j], prev[j2], Rg[j2], Rg[j]], floor = k === 'half' ? j > 2 && j < 9 : false;
+        const s = a0 + i * step; T.at(s, F); const mid = V().copy(F.P), Rg = Array.from({ length: NS }, (_, j) => q(F, ang(j), rad(i, j))), col = hex(s), J = k === 'half' ? NS - 1 : NS, deep = mixc(col, '#10243c', 0.5), pale = mixc(col, '#ffffff', 0.45);
+        if (prev) { const m = V().addVectors(mid, pm).multiplyScalar(0.5); for (let j = 0; j < J; j++) {
+          const j2 = (j + 1) % NS, quad = [prev[j], prev[j2], Rg[j2], Rg[j]];
           if (k === 'pike') {
-            const win = Math.floor(i / 5) % 4 === 2 && (j % 4 === 1 || j % 4 === 2), lamp = j % 4 === 3 && i % 2 === 0;
-            if (!win) poly.face(quad, lamp ? '#ffffff' : col, { line: false, k: lamp ? 0.2 : 0.05 + 0.05 * ((i + j) % 2) + R() * 0.03, fill: undefined });
-            else if (i % 5 === 1) poly.wire(quad[0], quad[2], lo, 0.5);
-          } else if (k === 'half') poly.face(quad, col, { line: false, k: floor ? 0.06 + 0.035 * (i % 2) : 0.1 + R() * 0.04 });
-          else if (k === 'cave') { const kk = 0.06 + R() * 0.11, d = R() < 0.5; if (d) { poly.face([quad[0], quad[1], quad[2]], col, { k: kk, w: 0.7 }); poly.face([quad[0], quad[2], quad[3]], col, { k: kk * 0.7, w: 0.7 }); } else { poly.face([quad[0], quad[1], quad[3]], col, { k: kk, w: 0.7 }); poly.face([quad[1], quad[2], quad[3]], col, { k: kk * 0.7, w: 0.7 }); } }
-          else poly.face(quad, col, { line: false, k: 0.018 + 0.03 * ((i + j) % 2) });
+            const win = Math.floor(i / 5) % 4 === 2 && (j % 4 === 1 || j % 4 === 2), lamp = j % 4 === 3;
+            if (win) { if (i % 5 === 1) poly.wire(quad[0], quad[2], deep, 0.6); }
+            else if (lamp) { if (i % 2) this.panel(poly, quad, m, '#f2fbff', { k: 0.92, e: 1, in: 0.3, d: 0.1, rim: '#8fa8c0', kr: 0.3 }); else this.panel(poly, quad, m, '#ff9a3c', { k: 0.16, in: 0.34, d: 0.5, rim: '#8fa8c0', kr: 0.3 }); }
+            else if (i % 8 === 3 && j % 4 === 1) { const f = this.panel(poly, quad, m, '#101c2c', { k: 0.08, in: 0.14, d: 0.7, rim: pale, kr: 0.22 }); for (let z = 1; z < 6; z++) { const u = z / 6; this.beam(poly, V().copy(f[0]).lerp(f[3], u), V().copy(f[1]).lerp(f[2], u), m, 0.35, 0.5, pale, { k: 0.24, w: 0.4 }); } } // a vent
+            else { const v = R(), stripe = i % 8 === 5; this.panel(poly, quad, m, stripe ? (j % 2 ? ORANGE : '#f4ecd8') : v < 0.2 ? pale : v < 0.5 ? deep : col, { k: stripe ? 0.34 : 0.13 + R() * 0.07, in: 0.07 + 0.05 * (v > 0.7), d: v > 0.7 ? -0.35 : 0.3, rim: deep, kr: 0.12 }); if (v > 0.86) { const e = V().copy(quad[0]).lerp(quad[2], 0.5), z = V().subVectors(m, e).normalize(); poly.M = new THREE.Matrix4().compose(e.addScaledVector(z, 0.4), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), z), V(1, 1, 1)); poly.box(1.8, 0.7, 1.8, pale, { k: 0.26, w: 0.6 }); poly.at().home(); } }
+          } else if (k === 'half') {
+            const floor = j > 3 && j < 10, lane = j === 6 || j === 7;
+            if (floor) poly.into(quad, m, lane ? '#6a5a64' : '#54485a', { k: 0.12 + 0.03 * ((i + j) % 2), line: false, g: 0.35 }); else { const v = R(); this.panel(poly, quad, m, j === 3 || j === 10 ? (i % 2 ? '#f0dcb8' : '#d84a30') : v < 0.25 ? '#f6d8a0' : v < 0.5 ? '#c8683c' : col, { k: j === 3 || j === 10 ? 0.34 : 0.17 + R() * 0.07, in: 0.06, d: 0.3, rim: '#8a4a34', kr: 0.16 }); }
+          } else if (k === 'cave') {
+            const cf = v => { const w = fbm(v.x * 0.05, v.y * 0.05, v.z * 0.05), g = fbm(v.x * 0.16 + 3, v.y * 0.16, v.z * 0.16), d = clamp((v.distanceTo(mid) / F.R - 1) * 2.1, 0, 1); return mixc(ramp(['#7a3a2c', '#c06a40', '#e0a060', '#9c5a6a', '#5a4a72'], w * 1.7 - 0.35), d > 0.5 ? '#2a1a2c' : '#ffd8a0', Math.abs(d - 0.5) * 0.8 + (g - 0.5) * 0.4); };
+            const kk = 0.15 + R() * 0.07, d = R() < 0.5; for (const t of d ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) poly.into(t.map(z => quad[z]), m, col, { k: kk, cf, sm: 'facet', w: 0.6, g: 0.04 });
+          } else { const glow = (i + j * 3) % 8 === 0; this.panel(poly, quad, m, glow ? (j % 4 ? '#7fe0ff' : '#ffffff') : ramp(['#123a9c', '#1f6ae0', '#26b0e8', '#1c4cc0'], (Math.sin(s * 0.012 + j * PI / 8) + 1) / 2), { k: glow ? 0.9 : 0.15 + 0.06 * ((i + j) % 2), e: glow ? 1 : 0.15, in: glow ? 0.34 : 0.05, d: glow ? 0.1 : 0.25, rim: '#0c2460', kr: 0.16, line: false }); }
+        } }
+        // the structure: ribs across, rails along
+        if (k === 'pike') {
+          const big = i % 8 === 0; if (big) { for (let j = 0; j < NS; j++) this.beam(poly, Rg[j], Rg[(j + 1) % NS], mid, 0.9, 1.0, pale, { k: 0.28 }); for (let j = 3; j < NS; j += 4) poly.path([Rg[j], Rg[(j + 1) % NS]], '#ffffff', 2); } else poly.path(Rg, deep, 0.6, true);
+          if (prev) for (let j = 0; j < NS; j++) if (j % 4 === 3 || j % 4 === 0) this.beam(poly, prev[j], Rg[j], mid, 0.28, 0.5, col, { k: 0.34, w: 1 });
         }
-        // the lines: rings across, rails along
-        if (k === 'pike') { const big = i % 8 === 0; poly.path(Rg, big ? col : lo, big ? 2.1 : 0.75, true); if (prev) for (let j = 0; j < NS; j++) { const rail = j % 4 === 3 || j % 4 === 0; poly.wire(prev[j], Rg[j], rail ? col : lo, rail ? 1.25 : 0.5); } }
-        if (k === 'half') { poly.path(Rg, i % 4 ? lo : col, i % 4 ? 0.7 : 1.3); if (prev) for (let j = 0; j < NS; j++) { const rim = j === 0 || j === NS - 1, mid = j === 6; if (mid && i % 2) continue; poly.wire(prev[j], Rg[j], rim ? '#fff0cc' : mid ? ORANGE : lo, rim ? 2.6 : mid ? 1.8 : 0.5); } if (i % 8 === 4) { const t = [Rg[0]]; for (let m = 1; m < 10; m++) t.push(q(F, -lim - (TAU - 2 * lim) * m / 10, F.R + 2)); t.push(Rg[NS - 1]); poly.path(t, col, 1.6); } }
-        if (k === 'warp') { poly.path(Rg, i % 3 ? lo : col, i % 3 ? 0.8 : 2.2, true); if (prev) for (let m = 0; m < 4; m++) { const A = s * 0.011 + m * PI / 2, B = (s - step) * 0.011 + m * PI / 2; poly.wire(q(T.at(s - step, this.F), B, F.R), q(T.at(s, F), A, F.R), m % 2 ? '#ffffff' : col, 1.9); } }
-        if (k === 'cave' && R() < 0.5) { const j = Math.floor(R() * NS), base = Rg[j], inn = V().copy(F.P).sub(base).normalize(), sd = V().crossVectors(inn, F.t); for (let m = 0; m < 3; m++) { const h = 1.6 + R() * 2.2, o = (m - 1) * 1.1, tip = base.clone().addScaledVector(inn, h).addScaledVector(sd, o * 1.5), e = [-0.5, 0.5].map(z => base.clone().addScaledVector(sd, o + z).addScaledVector(inn, -0.4)), f = base.clone().addScaledVector(F.t, 0.8).addScaledVector(sd, o).addScaledVector(inn, -0.4); poly.face([e[0], e[1], tip], PURPLE, { k: 0.5 }); poly.face([e[1], f, tip], PURPLE, { k: 0.35 }); poly.face([f, e[0], tip], PURPLE, { k: 0.4 }); } }
-        prev = Rg;
-        if (i && (i % per === 0 || i === n)) { this.piece(poly, cs, s); poly = new Poly(); cs = s; }
+        if (k === 'half') {
+          if (i % 4 === 0) for (let j = 0; j < NS - 1; j++) { if (j > 3 && j < 10) continue; this.beam(poly, Rg[j], Rg[j + 1], mid, 0.5, 0.6, '#f6d8a0', { k: 0.3 }); }
+          if (prev) { for (const j of [0, NS - 1]) { this.beam(poly, prev[j], Rg[j], mid, 0.7, 1.3, '#ffe4b0', { k: 0.4, w: 1.2 }); } poly.wire(V().copy(prev[7]).lerp(pm, 0.008), V().copy(Rg[7]).lerp(mid, 0.008), i % 2 ? '#fff4dc' : '#5a4a50', i % 2 ? 2.2 : 0.4); for (const j of [4, 10]) this.beam(poly, prev[j], Rg[j], mid, 0.2, 0.24, ORANGE, { k: 0.8, w: 1.1 }); }
+          if (i % 8 === 4) { const t = [Rg[0]]; for (let m = 1; m < 16; m++) t.push(q(F, -lim - (TAU - 2 * lim) * m / 16, F.R + 2)); t.push(Rg[NS - 1]); for (let m = 0; m < t.length - 1; m++) this.beam(poly, t[m], t[m + 1], mid, 0.7, -1, '#f4ecd8', { k: 0.4, w: 1 }); for (const m of [5, 8, 11]) { const e = t[m]; poly.at(e.x, e.y, e.z).ball(0.9, 1, '#fff0c8', { k: 0.95 }).home(); } }
+        }
+        if (k === 'warp') { if (i % 3 === 0) for (let j = 0; j < NS; j++) this.beam(poly, Rg[j], Rg[(j + 1) % NS], mid, 0.35, 0.5, '#bfe8ff', { k: 0.9, w: 1.5 }); if (prev) for (let m = 0; m < 4; m++) { const A = s * 0.011 + m * PI / 2, B = (s - step) * 0.011 + m * PI / 2; this.beam(poly, q(T.at(s - step, this.F), B, F.R - 0.3), q(T.at(s, F), A, F.R - 0.3), mid, 0.3, 0.3, m % 2 ? '#ffffff' : '#5ad0ff', { k: 0.95, w: 1.6 }); } }
+        if (k === 'cave') {
+          if (R() < 0.3) { const j = Math.floor(R() * NS), base = Rg[j], inn = V().copy(F.P).sub(base).normalize(), sd = V().crossVectors(inn, F.t); for (let m = 0; m < 4; m++) { const h = 1.4 + R() * 2.6, o = (m - 1.5) * 1.0, r0 = 0.34 + R() * 0.22, lean = V().copy(inn).addScaledVector(sd, o * 0.34).normalize(), ring = (z, r) => Array.from({ length: 6 }, (_, e) => base.clone().addScaledVector(sd, o + Math.cos(e / 6 * TAU) * r).addScaledVector(F.t, Math.sin(e / 6 * TAU) * r + (m % 2)).addScaledVector(lean, z)); poly.loft([ring(-0.6, r0 * 0.8), ring(h * 0.7, r0), ring(h, 0.02)], m % 2 ? PURPLE : '#c890ff', { k: 0.5, e: 0.35, g: 0.9, w: 0.8 }); } }
+          if (i && i % 16 === 0) { const a = R() * TAU, e = q(F, a, F.R * 1.02); poly.at(e.x, e.y, e.z).ball(0.8, 2, '#ffd890', { k: 0.95, w: 0.6 }).home(); } // a lamp on the rock
+        }
+        prev = Rg; pm = mid;
+        if (i && (i % per === 0 || i === n)) { this.piece(poly, cs, s); poly = new Poly(); poly.gloss = 0.14; cs = s; }
       }
       this.mouth(a0, 1, k, hex(a0)); this.mouth(a1, -1, k, hex(a1));
     }
   }
   // the doorway at each end of a highway
   mouth(s, dir, k, col) {
-    const T = this.T, F = T.at(s, newFrame()), p = new Poly(), P = (a, r, z) => V().copy(F.P).addScaledVector(F.r, Math.sin(a) * r).addScaledVector(F.u, -Math.cos(a) * r).addScaledVector(F.t, z * dir);
-    if (k === 'cave') { const R = rng(s), n = 11, rings = [[F.R * 1.02, 0], [32, -16], [62, -14], [104, 34], [120, 120]].map(([r, z], m) => Array.from({ length: n }, (_, j) => P(j / n * TAU, r * (m ? 0.85 + R() * 0.35 : 1.25), z + (m ? R() * 16 : 0)))); p.fillK = 0.12; for (let m = 0; m < 4; m++) for (let j = 0; j < n; j++) { const j2 = (j + 1) % n, a = rings[m][j], b = rings[m][j2], c = rings[m + 1][j2], d = rings[m + 1][j]; p.face([a, b, c], col, { k: 0.07 + R() * 0.09, keep: true }); p.face([a, c, d], col, { k: 0.07 + R() * 0.09, keep: true }); } }
-    else { // a funnel of hoops, then a heavy octagon
-      const n = k === 'half' ? 13 : 16, lim = k === 'half' ? 1.75 : PI, arc = (r, z) => Array.from({ length: n }, (_, j) => P(k === 'half' ? -lim + 2 * lim * j / (n - 1) : j / n * TAU, r, z)), cl = k !== 'half';
-      const A = arc(F.R + 0.2, 0), B = arc(F.R + 3, -1), D = arc(F.R + 3, 7), E = arc(F.R + 0.2, 7); p.fillK = 0.22;
-      for (let j = 0; j < n - (cl ? 0 : 1); j++) { const i = (j + 1) % n; p.face([A[j], A[i], B[i], B[j]], col, { k: 0.3 }); p.face([B[j], B[i], D[i], D[j]], col); p.face([D[j], D[i], E[i], E[j]], col); }
-      if (dir > 0) for (let m = 1; m <= 5; m++) { const sm = s - m * 46; if (sm < 0) break; const G = T.at(sm, this.F), r = G.R + 2; p.path(Array.from({ length: n }, (_, j) => { const a = cl ? j / n * TAU : -lim + 2 * lim * j / (n - 1); return V().copy(G.P).addScaledVector(G.r, Math.sin(a) * r).addScaledVector(G.u, -Math.cos(a) * r); }), m % 2 ? ORANGE : col, 1.5 - m * 0.16, cl); }
+    const T = this.T, F = T.at(s, newFrame()), p = new Poly(), P = (a, r, z) => V().copy(F.P).addScaledVector(F.r, Math.sin(a) * r).addScaledVector(F.u, -Math.cos(a) * r).addScaledVector(F.t, z * dir); p.gloss = 0.25;
+    if (k === 'cave') { // a mountain of a rock with a hole through it
+      const R = rng(s), n = 30, prof = [[F.R * 1.05, 2], [24, -10], [31, -17], [40, -19], [52, -16], [66, -8], [80, 6], [94, 26], [106, 56], [114, 92], [116, 130]], rings = prof.map(([r, z], m) => Array.from({ length: n }, (_, j) => { const a = j / n * TAU, w = fbm(Math.cos(a) * 2.2 + 5, Math.sin(a) * 2.2 + 5, m * 0.5 + s), f = fbm(Math.cos(a) * 7, Math.sin(a) * 7 + 4, m * 1.3); return P(a, r * (m ? 0.78 + w * 0.42 + f * 0.14 : 1.25), z + (m ? (w - 0.5) * 26 + (f - 0.5) * 9 : 0)); })), mid = P(0, 0, 90);
+      const cf = v => { const w = fbm(v.x * 0.03, v.y * 0.03, v.z * 0.03), g = fbm(v.x * 0.11, v.y * 0.11, v.z * 0.11); return mixc(ramp(['#5a2c24', '#a85a3c', '#d89458', '#8a5664'], w * 1.8 - 0.4), g > 0.5 ? '#f4d0a0' : '#2c1c28', Math.abs(g - 0.5) * 1.3); };
+      for (let m = 0; m < prof.length - 1; m++) for (let j = 0; j < n; j++) { const j2 = (j + 1) % n, a = rings[m][j], b = rings[m][j2], c = rings[m + 1][j2], d = rings[m + 1][j], o = { k: 0.24 + R() * 0.06, cf, sm: true, g: 0.04, w: 0.8 }; p.out([a, b, c], mid, '#f0b080', o); p.out([a, c, d], mid, '#f0b080', o); }
+      for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, c = P(a, F.R + 2.2, -6); p.at(c.x, c.y, c.z).ball(1, 2, '#ffd890', { k: 0.95, w: 0.6 }).home(); }
+    } else { // a funnel of hoops, then a great machined collar with lamps
+      const half = k === 'half', n = half ? 25 : 32, lim = half ? 1.75 : PI, an = j => (half ? -lim + 2 * lim * j / (n - 1) : j / n * TAU), arc = (r, z) => Array.from({ length: n }, (_, j) => P(an(j), r, z)), cl = !half, deep = mixc(col, '#10243c', 0.5), mid = P(0, 0, 4);
+      const rings = [[F.R + 0.2, 0], [F.R + 1.2, -1.6], [F.R + 3.4, -1.6], [F.R + 4.2, 0], [F.R + 4.2, 3], [F.R + 3.4, 3.6], [F.R + 3.4, 8], [F.R + 0.2, 8]].map(([r, z]) => arc(r, z)), tone = ['#f4ecd8', col, deep, col, '#f4ecd8', deep, deep];
+      for (let m = 0; m < 7; m++) for (let j = 0; j < n - (cl ? 0 : 1); j++) { const i = (j + 1) % n, cen = V().addVectors(rings[0][j], rings[6][j]).multiplyScalar(0.5); p.out([rings[m][j], rings[m][i], rings[m + 1][i], rings[m + 1][j]], cen, tone[m], { k: 0.34, sm: true, w: 0.9 }); }
+      for (let j = 0; j < n; j += 2) { const a = an(j), c = P(a, F.R + 2.3, -1.9); p.M = new THREE.Matrix4().makeBasis(P(a + PI / 2, 1, 0).sub(F.P), P(a, 1, 0).sub(F.P), F.t.clone()).setPosition(c); p.box(1.5, 1.1, 0.7, j % 4 ? '#8fa0b4' : '#fff0c8', { k: j % 4 ? 0.3 : 0.95, w: 0.6 }); p.home(); }
+      if (dir > 0) for (let m = 1; m <= 5; m++) { const sm = s - m * 46; if (sm < 0) break; const G = T.at(sm, this.F), r = G.R + 2, h = Array.from({ length: n }, (_, j) => { const a = an(j); return V().copy(G.P).addScaledVector(G.r, Math.sin(a) * r).addScaledVector(G.u, -Math.cos(a) * r); }), gm = V().copy(G.P); for (let j = 0; j < n - (cl ? 0 : 1); j++) this.beam(p, h[j], h[(j + 1) % n], gm, 0.8, 0.7, m % 2 ? ORANGE : col, { k: j % 4 === 0 ? 0.95 : 0.4, w: 1.1 }); }
     }
     this.piece(p, s - 240, s + 20);
   }
-  // open space: a lane of dashes either side to steer by, and a wide hoop now and then
+  // open space: lit rails either side to steer by, a marker light on a float, and a wide hoop now and then
   lane(run, hex) {
-    const T = this.T, F = newFrame(), at = (x, y) => V().copy(F.P).addScaledVector(F.r, x).addScaledVector(F.u, y);
-    let p = new Poly(), cs = run.a, i = 0;
+    const T = this.T, F = newFrame(), at = (x, y) => V().copy(F.P).addScaledVector(F.r, x).addScaledVector(F.u, y), E = this.buoys || (this.buoys = []);
+    let p = new Poly(), cs = run.a, i = 0; p.gloss = 0.3;
     for (let s = run.a; s < run.b; s += 48, i++) {
-      const c = hex(s), lo = hex(s, 0.6); T.at(s, F); const w = Math.min(20, F.R * 0.5), y = -Math.min(13, F.R * 0.36), A = [at(-w, y), at(w, y)]; T.at(s + 20, F); const B = [at(-w, y), at(w, y)];
-      p.wire(A[0], B[0], c, 1.4); p.wire(A[1], B[1], c, 1.4);
-      if (i % 2 === 0) { const m0 = V().addVectors(A[0], A[1]).multiplyScalar(0.5), m1 = V().addVectors(B[0], B[1]).multiplyScalar(0.5); p.wire(m0, m1, lo, 0.9); }
-      if (i % 10 === 5 && run.kind !== 'orbit') { const r = F.R + 4; p.path(Array.from({ length: 6 }, (_, j) => at(Math.cos(j / 6 * TAU) * r, Math.sin(j / 6 * TAU) * r)), lo, 0.9, true); }
-      if (i % 6 === 5) { this.piece(p, cs, s + 48); p = new Poly(); cs = s + 48; }
+      const c = hex(s), lo = hex(s, 0.6); T.at(s, F); const w = Math.min(20, F.R * 0.5), y = -Math.min(13, F.R * 0.36), up = V().copy(F.P).addScaledVector(F.u, 400), A = [at(-w, y), at(w, y)], m0 = at(0, y); T.at(s + 20, F); const B = [at(-w, y), at(w, y)], m1 = at(0, y);
+      for (const k of [0, 1]) this.beam(p, A[k], B[k], up, 0.34, 0.3, c, { k: 0.62, w: 1.1, open0: false, open1: false });
+      if (i % 2 === 0) p.wire(m0, m1, lo, 0.9); T.at(s + 34, F); E.push({ s: s + 34, x: -w, y }, { s: s + 34, x: w, y });
+      if (i % 10 === 5 && run.kind !== 'orbit') { const r = F.R + 4, h = Array.from({ length: 12 }, (_, j) => at(Math.cos(j / 12 * TAU) * r, Math.sin(j / 12 * TAU) * r)), gm = V().copy(F.P); for (let j = 0; j < 12; j++) { this.beam(p, h[j], h[(j + 1) % 12], gm, 0.8, 0.8, j % 3 ? c : '#f4ecd8', { k: 0.32, w: 0.9 }); if (j % 3 === 0) { const e = h[j]; p.at(e.x, e.y, e.z).ball(1.3, 2, '#fff0c8', { k: 0.95, w: 0.6 }).home(); } } }
+      if (i % 6 === 5) { this.piece(p, cs, s + 48); p = new Poly(); p.gloss = 0.3; cs = s + 48; }
     }
-    if (p.wires.length) this.piece(p, cs, run.b);
+    if (p.faces.length) this.piece(p, cs, run.b);
   }
   // the crossing's stripes, the burn hoops and the chequered finish
   marks() {
     const T = this.T, C = this.C, at = (F, x, y, z = 0) => V().copy(F.P).addScaledVector(F.r, x).addScaledVector(F.u, y).addScaledVector(F.t, z);
     if (C.id === 'mercury') {
-      const F = T.at(7950, newFrame()), p = new Poly(); p.fillK = 0.34; for (let i = -6; i <= 6; i++) p.face([at(F, i * 7 - 1.9, -8.4, -15), at(F, i * 7 + 1.9, -8.4, -15), at(F, i * 7 + 1.9, -8.4, 15), at(F, i * 7 - 1.9, -8.4, 15)], '#ffffff');
-      for (const x of [-38, 38]) { p.wire(at(F, x, -8, -18), at(F, x, 16, -18), '#ffffff', 1.4); const c = at(F, x, 19, -18), q = (a, r) => V().copy(c).addScaledVector(F.r, Math.cos(a) * r).addScaledVector(F.u, Math.sin(a) * r); p.face([0, 1, 2, 3].map(i => q(i * PI / 2, 6.4)), ORANGE, { k: 0.16, w: 1.4 }); writeOn(p, 'XING', at(F, x, 18.6, -18.3), F.r, F.u, 1.9, ORANGE, 1.4); }
+      const F = T.at(7950, newFrame()), p = new Poly(); p.fillK = 0.34; for (let i = -6; i <= 6; i++) p.loft([[at(F, i * 7 - 1.9, -8.4, -15), at(F, i * 7 + 1.9, -8.4, -15), at(F, i * 7 + 1.9, -9, -15), at(F, i * 7 - 1.9, -9, -15)], [at(F, i * 7 - 1.9, -8.4, 15), at(F, i * 7 + 1.9, -8.4, 15), at(F, i * 7 + 1.9, -9, 15), at(F, i * 7 - 1.9, -9, 15)]], '#ffffff', { k: 0.5 }); p.loft([[at(F, -49, -9, -17), at(F, 49, -9, -17), at(F, 49, -9.8, -17), at(F, -49, -9.8, -17)], [at(F, -49, -9, 17), at(F, 49, -9, 17), at(F, 49, -9.8, 17), at(F, -49, -9.8, 17)]], '#3f8c94', { k: 0.16 });
+      for (const x of [-38, 38]) { p.loft([-8, 14].map(y => [at(F, x - 0.4, y, -18.4), at(F, x + 0.4, y, -18.4), at(F, x + 0.4, y, -17.6), at(F, x - 0.4, y, -17.6)]), '#dfe8f4', { k: 0.4, w: 0.9 }); const c = at(F, x, 19, -18), q = (a, r) => V().copy(c).addScaledVector(F.r, Math.cos(a) * r).addScaledVector(F.u, Math.sin(a) * r); p.face([0, 1, 2, 3].map(i => q(i * PI / 2, 6.4)), '#ffc030', { k: 0.5, w: 1.4 }); writeOn(p, 'XING', at(F, x, 18.6, -18.3), F.r, F.u, 1.9, '#20242c', 1.8); }
       this.piece(p, 7930, 7970);
     }
-    for (const s of [C.launch, C.finish]) { if (!s) continue; const fin = s === C.finish, F = T.at(s, newFrame()), p = new Poly(), n = 16, P = (i, r, z) => at(F, Math.cos(i / n * TAU) * r, Math.sin(i / n * TAU) * r, z); p.fillK = 0.3;
-      for (let i = 0; i < n; i++) for (let k = 0; k < (fin ? 3 : 1); k++) { const r0 = 30 + k * 2.6, r1 = r0 + 2.4, on = (i + k) % 2 === 0; p.face([P(i, r0, 0), P(i + 1, r0, 0), P(i + 1, r1, 0), P(i, r1, 0)], fin ? '#ffffff' : ORANGE, { k: on ? 0.75 : 0.06, w: 0.8 }); }
+    for (const s of [C.launch, C.finish]) { if (!s) continue; const fin = s === C.finish, F = T.at(s, newFrame()), p = new Poly(), n = 32, P = (i, r, z) => at(F, Math.cos(i / n * TAU) * r, Math.sin(i / n * TAU) * r, z); p.fillK = 0.3;
+      for (let i = 0; i < n; i++) for (let k = 0; k < (fin ? 3 : 1); k++) { const r0 = 30 + k * 2.6, r1 = r0 + 2.4, on = (i + k) % 2 === 0; p.loft([[P(i, r0, 0), P(i + 1, r0, 0), P(i + 1, r1, 0), P(i, r1, 0)], [P(i, r0, 2.4), P(i + 1, r0, 2.4), P(i + 1, r1, 2.4), P(i, r1, 2.4)]], fin ? (on ? '#ffffff' : '#20242c') : on ? ORANGE : '#f4ecd8', { k: on ? 0.75 : fin ? 0.06 : 0.4, w: 0.8 }); }
       for (const m of [1, 2, 3]) p.path(Array.from({ length: n }, (_, i) => P(i, 30 - m * 1.3, -m * 30)), fin ? '#ffffff' : ORANGE, 1.5 - m * 0.25, true);
       writeOn(p, fin ? 'FINISH' : 'ESCAPE BURN', at(F, 0, 25.5, -1), F.r, F.u, 4.2, fin ? '#ffffff' : ORANGE, 2); this.piece(p, s - 110, s + 10); }
   }
@@ -180,10 +132,11 @@ export class World {
     this.marks();
     this.C.signs.forEach(([s, txt], n) => {
       const F = this.T.at(s, newFrame()), h = 4.4, w = textWidth(txt) * h / 6, tube = F.T > 0.5, y = tube ? F.R + 9 : Math.min(24, F.R * 0.6) + 4, c = V().copy(F.P).addScaledVector(F.u, y), p = new Poly(), hw = w / 2 + 3, back = V().copy(F.t);
-      const q = (x, yy, z) => V().copy(c).addScaledVector(F.r, x).addScaledVector(F.u, yy).addScaledVector(F.t, z); p.fillK = 0.07;
-      p.loft([[q(-hw, -4, 0), q(hw, -4, 0), q(hw, 4, 0), q(-hw, 4, 0)], [q(-hw, -4, 1.2), q(hw, -4, 1.2), q(hw, 4, 1.2), q(-hw, 4, 1.2)]], '#ffffff');
-      writeOn(p, txt, q(0, 0, -0.15), F.r, F.u, h, ORANGE, 1.7);
-      for (const x of [-hw * 0.7, hw * 0.7]) { p.at().home(); const a = q(x, 4, 0.6), b = q(x, 8, 0.6); p.wire(a, b, '#ffffff', 1); p.wire(q(x - 2.4, 8, 0.6), q(x + 2.4, 8, 0.6), ORANGE, 1.6); }
+      const q = (x, yy, z) => V().copy(c).addScaledVector(F.r, x).addScaledVector(F.u, yy).addScaledVector(F.t, z); p.gloss = 0.3;
+      const slab = (x0, x1, y0, y1, z0, z1, col, o) => p.loft([[q(x0, y0, z0), q(x1, y0, z0), q(x1, y1, z0), q(x0, y1, z0)], [q(x0, y0, z1), q(x1, y0, z1), q(x1, y1, z1), q(x0, y1, z1)]], col, o);
+      slab(-hw, hw, -4, 4, 0, 1, '#14705c', { k: 0.34 }); slab(-hw - 0.5, hw + 0.5, 4, 4.7, -0.3, 1.3, '#f4ecd8', { k: 0.5, w: 0.8 }); slab(-hw - 0.5, hw + 0.5, -4.7, -4, -0.3, 1.3, '#f4ecd8', { k: 0.5, w: 0.8 }); for (const x of [-1, 1]) slab(x * hw - 0.5, x * hw + 0.5, -4.7, 4.7, -0.3, 1.3, '#f4ecd8', { k: 0.5, w: 0.8 });
+      p.path([q(-hw + 1.2, -3, -0.1), q(hw - 1.2, -3, -0.1), q(hw - 1.2, 3, -0.1), q(-hw + 1.2, 3, -0.1)], '#dff8ec', 0.9, true); writeOn(p, txt, q(0, 0, -0.2), F.r, F.u, h, '#ffb45a', 1.9);
+      for (let x = -hw + 4; x < hw - 2; x += 8) { slab(x - 0.2, x + 0.2, 4.6, 6.4, -0.2, 0.2, '#8fa0b4', { k: 0.3, w: 0.5 }); slab(x - 1.4, x + 1.4, 6, 6.6, -2, -0.2, '#fff0c8', { k: 0.95, w: 0.7 }); } for (const x of [-hw * 0.7, hw * 0.7]) { slab(x - 0.6, x + 0.6, -5, 9, 1.3, 2.4, '#8fa0b4', { k: 0.3, w: 0.8 }); slab(x - 2.4, x + 2.4, 9, 10, 0.6, 3, ORANGE, { k: 0.8 }); }
       this.piece(p, s - 60, s + 10);
     });
   }
@@ -197,7 +150,14 @@ export class World {
     this.pB.rotation.y += dt * 0.004; if (this.arr) this.pA.rotation.y += dt * 0.003; else this.pB.visible = s < 1150 || s > 6500;
     this.sun.ball.rotation.y += dt * 0.03; this.corona();
     const k = this.T.at(Math.max(0, s), this.F).kind; this.hush = lerp(this.hush ?? 1, k === 'cave' ? 0 : k === 'warp' ? 0.25 : 1, 1 - Math.exp(-3 * dt));
-    this.far.visible = this.hush > 0.03; U.uFarDim.value = this.hush; this.stars.material.color.setScalar(this.hush);
+    this.far.visible = this.hush > 0.03; U.uFarDim.value = this.hush; this.stars.dim(this.hush); this.mood(dt, s, k);
+  }
+  // the light of each stretch: what the sun, the shade and the distance are coloured
+  mood(dt, s, k) {
+    const c = paletteAt(this.C, s + 120, this.pal), in_ = k === 'cave' ? 1 : k === 'pike' ? 0.7 : k === 'warp' ? 0.85 : k === 'half' ? 0.12 : 0, e = 1 - Math.exp(-2.5 * dt), T = clamp(this.F.T, 0, 1), half = k === 'half'; this.inn = lerp(this.inn ?? in_, in_, e); const n = this.inn, near = this.C.id === 'mercury' ? clamp(1 - Math.abs(s - 10200) / 2600, 0, 1) : 0;
+    _v.set(1.0 + near * 0.1, 0.93 - near * 0.03, 0.82 - near * 0.2).multiplyScalar(1 - 0.5 * n); U.uKeyC.value.copy(_v);
+    U.uFillC.value.set(0.2, 0.31, 0.5).multiplyScalar(1 - 0.35 * n); U.uAmbC.value.set(lerp(0.3, 0.3 + c.r * 0.42, 0.3 + 0.7 * n), lerp(0.33, 0.3 + c.g * 0.42, 0.3 + 0.7 * n), lerp(0.42, 0.3 + c.b * 0.42, 0.3 + 0.7 * n));
+    U.uHaze.value.set(c.r, c.g, c.b).multiplyScalar(half ? 0.16 : 0.2 * T); U.uBand.value.set((-s * 0.021) % 1, lerp(U.uBand.value.y, k === 'cave' ? 0.12 : T > 0.5 ? 1 : 0, e));
   }
   corona() { // tongues of light round the edge of the sun
     const L = this.farLines, S = this.sun.position, R = this.sun.R, t = this.t; L.begin();
