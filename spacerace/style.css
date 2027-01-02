@@ -28,8 +28,8 @@ header{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--st)) c
 .scroll{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
 /* title */
 #ui.title{justify-content:space-between;align-items:center;padding:calc(5vh + var(--st)) 20px calc(5vh + var(--sb))}
-.logo{width:min(760px,84vw);filter:drop-shadow(0 0 10px rgba(255,255,255,.35))}
-.logo h1{display:flex;gap:3.5%;align-items:flex-end}.logo .vt{min-width:0;height:auto}.logo .l1{flex:5 1 0;color:#fff}.logo .l2{flex:4.05 1 0;color:var(--or);filter:drop-shadow(0 0 12px rgba(255,140,40,.7))}
+.logo{width:min(760px,84vw);filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 7px rgba(10,4,0,.95)) drop-shadow(0 2px 14px rgba(10,4,0,.7))}
+.logo h1{display:flex;gap:3.5%;align-items:flex-end}.logo .vt{min-width:0;height:auto}.logo .l1{flex:5 1 0;color:#fff}.logo .l2{flex:4.05 1 0;color:#ffa64d}
 .title nav{display:flex;gap:14px;align-items:stretch;flex-wrap:wrap;justify-content:center}.title nav .big{min-width:190px}
 .corner{position:absolute;right:calc(10px + var(--sr));bottom:calc(10px + var(--sb));display:flex}.homelink{position:absolute;left:calc(10px + var(--sl));bottom:calc(10px + var(--sb))}
 /* map and rooms */

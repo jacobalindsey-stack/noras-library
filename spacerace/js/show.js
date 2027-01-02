@@ -64,7 +64,9 @@ export class Show {
   }
   demoCam(dt, asp, base) {
     const G = this.G, cam = this.cam; this.demoT -= dt; if (this.demoT <= 0) { this.demoT = 7; this.demoI++; this.shot = this.demoI % 4; G.me = G.cars[this.demoI % G.cars.length]; } const c = G.me, k = 7 - this.demoT; const P = (r, u, t) => V().copy(c.r).multiplyScalar(r).addScaledVector(c.u, u).addScaledVector(c.t, t);
-    const off = [() => P(6 - k * 0.7, 2.2, 10 - k * 0.5), () => P(-7, 1.6 + k * 0.2, -6 + k * 1.1), () => P(Math.sin(k * 0.3) * 4, 4.4, -13), () => P(5, 3.4, -8 + k * 0.9)][this.shot](); cam.position.copy(c.pos).add(off); const F = this.W.T.at(c.s + off.dot(c.t), this.F2); if (F.T > 0.4) { _d.copy(cam.position).sub(F.P); const e = _d.length(); if (e > F.R - 1.5) cam.position.copy(F.P).addScaledVector(_d, (F.R - 1.5) / e); } cam.up.copy(c.u); cam.lookAt(_a.copy(c.pos).addScaledVector(c.u, 0.5).addScaledVector(c.t, this.shot === 2 ? 14 : 1)); this.camS = c.s - 14; this.fov = base; this.setFov(base + 4, asp);
+    const off = [() => P(6 - k * 0.7, 2.2, 10 - k * 0.5), () => P(-7, 1.6 + k * 0.2, -6 + k * 1.1), () => P(Math.sin(k * 0.3) * 4, 4.4, -13), () => P(5, 3.4, -8 + k * 0.9)][this.shot](); cam.position.copy(c.pos).add(off); const F = this.W.T.at(c.s + off.dot(c.t), this.F2), wall = () => { if (F.T > 0.4) { _d.copy(cam.position).sub(F.P); const e = _d.length(); if (e > F.R - 1.5) cam.position.copy(F.P).addScaledVector(_d, (F.R - 1.5) / e); } }; wall();
+    for (const o of G.cars) { _d.copy(cam.position).sub(o.pos); const e = _d.length(); if (e < 7 && e > 0.01) { cam.position.copy(o.pos).addScaledVector(_d, 7 / e); wall(); } } // make room for a car coming past
+    cam.up.copy(c.u); cam.lookAt(_a.copy(c.pos).addScaledVector(c.u, 0.5).addScaledVector(c.t, this.shot === 2 ? 14 : 1)); this.camS = c.s - 14; this.fov = base; this.setFov(base + 4, asp);
   }
   // ------------------------------------------------------------------ everything on the road
   objects(dt) {
@@ -106,7 +108,7 @@ export class Show {
   drawCars(dt) {
     const G = this.G, L = this.W.lines, t = this.t;
     G.cars.forEach((c, i) => {
-      const m = this.cars[i], far = Math.abs(c.s - this.camS) > 1150, hide = c === G.me && !this.cine && this.view > 0 && !this.o.demo; m.visible = !far && !hide; if (far) { m.trail.length = 0; return; }
+      const m = this.cars[i], far = Math.abs(c.s - this.camS) > 1150, hide = c === G.me && !this.cine && this.view > 0 && !this.o.demo; m.visible = !far && !hide && !(this.o.demo && c.pos.distanceToSquared(this.cam.position) < 14); if (far) { m.trail.length = 0; return; }
       _x.copy(c.r).negate(); _m.makeBasis(_x, c.u, c.t); m.quaternion.setFromRotationMatrix(_m); const k = c.spin > 0 ? smooth(1 - c.spin) * TAU * c.spinD : 0, bob = Math.sin(t * 2.7 + i * 2) * 0.09; _e.set(-c.nose + Math.sin(t * 2.1 + i) * 0.012, -c.sway + k, c.bank + Math.sin(t * 1.7 + i * 3) * 0.02 + (c.hitT > 0 ? Math.sin(t * 50) * 0.1 * c.hitT : 0), 'YXZ'); m.quaternion.multiply(_q2.setFromEuler(_e)); m.position.copy(c.pos).addScaledVector(c.u, bob + 0.1); if (c.shake > 0.02) m.position.addScaledVector(c.r, rnd(-0.1, 0.1) * c.shake).addScaledVector(c.u, rnd(-0.1, 0.1) * c.shake); m.updateMatrixWorld(); spinWheels(m, t, c.v, c.in.x);
       if (hide) return;
       // thrusters: a flame that lengthens with speed and roars on a boost

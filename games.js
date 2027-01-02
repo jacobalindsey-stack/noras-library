@@ -346,5 +346,24 @@ window.NORA_GAMES = [
     stamp: '#f7d169',
     face: 'mountains',
     emblem: '<path d="M5 48h42a8 8 0 0 0 8-8"/><path d="M15 48v-4M39 48v-4"/><path d="M9 44V28a4 4 0 0 1 4-4h3v8h20l8 6v6z"/><rect x="21" y="16" width="12" height="10"/><path d="M27 16v10M21 21h12"/><path d="M27 16c-2-4-6-4-5-1M27 16c2-4 6-4 5-1"/><path d="M51 4l1.8 4.2 4.2 1.8-4.2 1.8L51 16l-1.8-4.2L45 10l4.2-1.8z" fill="currentColor" stroke="none"/>'
+  },
+  {
+    key: 'spacerace',
+    title: 'Space Race',
+    kind: 'Flying car racer',
+    shelf: 'action',
+    made: '2027-01-02',
+    beta: true,
+    platforms: ['iPad', 'PC', 'iPhone'],
+    players: '1-4 players · online',
+    blurb: "Race a flying car from Mercury to Venus. Mind the aliens at the crossing.",
+    shots: ['previews/spacerace-play.jpg', 'previews/spacerace-title.jpg'],
+    href: 'spacerace/',
+    ground: '#07121c',
+    foil: '#ff9a3c',
+    cloth: '#14222e',
+    stamp: '#ff9a3c',
+    face: 'jersey',
+    emblem: '<path d="M6 41h7M25 41h15M52 41h5c2 0 3-1 3-3v-4c0-2-1-3-3-3l-10-2-8-9H22l-7 9-7 2c-2 0-3 2-3 4v3c0 2 0 3 1 3"/><path d="M15 29h32M31 20v9"/><ellipse cx="19" cy="45" rx="7" ry="2.5"/><ellipse cx="46" cy="45" rx="7" ry="2.5"/><path d="M11 53h10M27 53h16M49 53h6"/><path d="M50 6l1.8 4.2 4.2 1.8-4.2 1.8L50 18l-1.8-4.2L44 12l4.2-1.8z" fill="currentColor" stroke="none"/><circle cx="12" cy="11" r="4"/>'
   }
 ];
